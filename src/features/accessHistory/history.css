@@ -17,7 +17,6 @@
 }
 
 .history-list-bar,
-.history-views,
 .history-live,
 .history-pagination,
 .history-filter-actions {
@@ -136,82 +135,6 @@
 
 .history-table-scroll > .js-scroll-area__viewport {
   max-height: min(64dvh, 760px);
-}
-
-.history-outbound-ranking {
-  display: grid;
-  gap: 8px;
-  min-width: 0;
-}
-
-.history-outbound-summary {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.history-outbound-summary select {
-  max-width: 100%;
-}
-
-.history-outbound-summary strong {
-  color: var(--ink);
-}
-
-.history-ranking-table {
-  width: 100%;
-  table-layout: fixed;
-  border-collapse: collapse;
-  text-align: start;
-}
-
-.history-ranking-table thead {
-  position: sticky;
-  top: 0;
-  background: var(--card);
-}
-
-.history-ranking-table th,
-.history-ranking-table td {
-  padding: 8px;
-  border-bottom: 1px solid var(--stroke);
-  text-align: start;
-}
-
-.history-ranking-table th:first-child {
-  width: 4em;
-}
-
-.history-ranking-table th:last-child {
-  width: 7em;
-}
-
-.history-ranking-table th:last-child,
-.history-ranking-table td:last-child {
-  text-align: end;
-}
-
-.history-ranking-table tbody th {
-  overflow-wrap: anywhere;
-}
-
-.history-ranking-bar {
-  height: 4px;
-  margin-top: 5px;
-  border-radius: 999px;
-  overflow: hidden;
-  background: var(--stroke);
-}
-
-.history-ranking-bar span {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent-6);
 }
 
 .history-table.table {
@@ -376,17 +299,6 @@
     grid-area: count;
     justify-self: end;
   }
-  .history-blocked {
-    grid-area: blocked;
-    justify-self: end;
-  }
-  .history-table.has-blocked-counts .row {
-    grid-template-areas:
-      'domain count'
-      'ip blocked'
-      'outbound rule'
-      'time first';
-  }
   .history-ip {
     grid-area: ip;
   }
@@ -444,13 +356,6 @@
     grid-template-areas:
       'domain count'
       'ip outbound'
-      'time first';
-  }
-  .history-table.has-blocked-counts .row:has(.history-rule.history-detail-missing) {
-    grid-template-areas:
-      'domain count'
-      'ip blocked'
-      'outbound outbound'
       'time first';
   }
 
