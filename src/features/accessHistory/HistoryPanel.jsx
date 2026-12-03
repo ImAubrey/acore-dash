@@ -297,6 +297,8 @@ export function HistoryPanel({
           grouping={!!status.grouping}
           multiSelect={!!status.multiSelect}
           detailedFilters={!!status.detailedFilters}
+          blockedCounts={!!status.blockedCounts}
+          blockedDomainRanking={!!status.blockedDomainRanking}
           zh={zh}
           explain={explain}
         />

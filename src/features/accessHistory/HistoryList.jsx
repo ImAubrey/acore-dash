@@ -10,6 +10,7 @@ import { HistorySearchChip } from './HistorySearchChip';
 import { ConnectionSearchInput } from '../connections/ConnectionSearchInput';
 import { HistoryPopover } from './HistoryPopover';
 import { HistoryGroupPreview } from './HistoryGroupPreview';
+import { HistoryBlockedRanking } from './HistoryBlockedRanking';
 import { HistoryFacetPicker } from './HistoryFacetPicker';
 import { historyRequest, queryWindow } from './historyApi';
 import {
@@ -28,7 +29,9 @@ const defaults = {
   view: 'events',
   sort: 'time',
   order: 'desc',
+  ranking: false,
 };
+const pageSize = 50;
 const timeLabel = new Intl.DateTimeFormat(undefined, {
   hour: '2-digit',
   minute: '2-digit',
@@ -73,6 +76,8 @@ export function HistoryList({
   grouping,
   multiSelect,
   detailedFilters,
+  blockedCounts,
+  blockedDomainRanking,
   zh,
   explain,
 }) {
@@ -97,9 +102,11 @@ export function HistoryList({
   const [auto, setAuto] = useState(true);
   const loading = useRef(false);
   const { options, bounds, cursors, page } = state;
+  const ranking = options.ranking;
   const byDomain = options.view === 'domains';
   const bySource = options.view === 'sources';
   const grouped = options.view !== 'events' || !browse;
+  const blockedLabel = t('封禁次数', 'Blocked');
   const modes = [
     ['events', t('访问明细', 'Access log')],
     ['pairs', t('按连接组合', 'By source and domain')],
@@ -120,17 +127,25 @@ export function HistoryList({
       return;
     }
     const ctrl = new AbortController();
-    const body = { ...bounds, limit: 50 };
+    const body = { ...bounds, limit: pageSize };
     if (options.domain) body.domain = options.domain;
     if (options.sourceIp) body.sourceIp = options.sourceIp;
     if (multiSelect) Object.assign(body, historySearchFilters(options.search, detailedFilters));
     else if (grouping && additionalSearch) body.search = activeSearch;
-    if (browse)
+    if (ranking) {
+      Object.assign(body, {
+        view: 'domains',
+        sort: 'blocked',
+        order: 'desc',
+        blockedOnly: true,
+      });
+    } else if (browse) {
       Object.assign(body, {
         view: options.view,
         sort: options.sort,
         order: options.order,
       });
+    }
     if (cursors[page]) body.cursor = cursors[page];
     loading.current = true;
     setBusy(true);
@@ -171,10 +186,12 @@ export function HistoryList({
     legacyEmpty,
     additionalSearch,
     activeSearch,
+    ranking,
   ]);
   const live =
     browse &&
     page === 0 &&
+    !ranking &&
     !grouped &&
     options.order === 'desc' &&
     options.range !== 'custom';
@@ -223,7 +240,7 @@ export function HistoryList({
       setError('');
       setDraft((current) =>
         preserveDraft
-          ? { ...current, view: next.view, sort: next.sort, order: next.order }
+          ? { ...current, view: next.view, sort: next.sort, order: next.order, ranking: next.ranking }
           : next,
       );
       if (!retainRows) setData(null);
@@ -293,11 +310,13 @@ export function HistoryList({
     );
   }
   function heading(label, sort) {
-    const active = browse && options.sort === sort;
+    const sortable = browse && Boolean(sort);
+    const active = sortable && options.sort === sort;
     return (
       <th
         role="columnheader"
         scope="col"
+        className={sort ? undefined : 'history-static-heading'}
         aria-sort={
           active
             ? options.order === 'desc'
@@ -306,7 +325,7 @@ export function HistoryList({
             : undefined
         }
       >
-        {browse ? (
+        {sortable ? (
           <button
             type="button"
             className={`sort-header ${active ? 'active' : ''}`}
@@ -429,62 +448,87 @@ export function HistoryList({
       ...state,
       page: to,
       cursors: cursor ? [...cursors.slice(0, to), cursor] : cursors,
+      rankingMax: ranking && page === 0 ? data.rows[0]?.blocked : state.rankingMax,
     });
   }
   return (
     <>
       <div className="history-list-bar">
-        {grouping ? (
-          <HistoryPopover
-            className="ghost small history-view-trigger"
-            label={
-              <>
-                {modes.find(([view]) => view === options.view)?.[1]}{' '}
-                <span aria-hidden="true">▾</span>
-              </>
-            }
-            title={t('聚合方式', 'Group by')}
-          >
-            {(close) => (
-              <div className="history-view-options">
-                {modes.map(([view, label]) => (
-                  <button
-                    key={view}
-                    type="button"
-                    className={`view-pill ${options.view === view ? 'active' : ''}`}
-                    aria-pressed={options.view === view}
-                    onClick={() => {
-                      close();
-                      setMode(view);
-                    }}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
-          </HistoryPopover>
-        ) : (
-          browse && (
-            <div
-              className="view-toggle history-modes"
-              role="group"
-              aria-label={t('视图', 'View')}
-            >
-              {modes.slice(0, 2).map(([view, label]) => (
+        <div className="history-views">
+          {blockedDomainRanking && (
+            <div className="view-toggle" role="group" aria-label={t('历史视图', 'History view')}>
+              {[
+                [false, t('访问记录', 'Access records')],
+                [true, t('封禁排行', 'Block ranking')],
+              ].map(([showRanking, label]) => (
                 <button
-                  key={view}
+                  key={label}
                   type="button"
-                  className={`view-pill ${options.view === view ? 'active' : ''}`}
-                  aria-pressed={options.view === view}
-                  onClick={() => setMode(view)}
+                  className={`view-pill ${ranking === showRanking ? 'active' : ''}`}
+                  aria-pressed={ranking === showRanking}
+                  onClick={() => {
+                    if (ranking !== showRanking) {
+                      apply({ ...options, ranking: showRanking }, { keepWindow: true, preserveDraft: true });
+                    }
+                  }}
                 >
                   {label}
                 </button>
               ))}
             </div>
-          )
-        )}
+          )}
+          {!ranking && (grouping ? (
+            <HistoryPopover
+              className="ghost small history-view-trigger"
+              label={
+                <>
+                  {modes.find(([view]) => view === options.view)?.[1]}{' '}
+                  <span aria-hidden="true">▾</span>
+                </>
+              }
+              title={t('聚合方式', 'Group by')}
+            >
+              {(close) => (
+                <div className="history-view-options">
+                  {modes.map(([view, label]) => (
+                    <button
+                      key={view}
+                      type="button"
+                      className={`view-pill ${options.view === view ? 'active' : ''}`}
+                      aria-pressed={options.view === view}
+                      onClick={() => {
+                        close();
+                        setMode(view);
+                      }}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </HistoryPopover>
+          ) : (
+            browse && (
+              <div
+                className="view-toggle history-modes"
+                role="group"
+                aria-label={t('视图', 'View')}
+              >
+                {modes.slice(0, 2).map(([view, label]) => (
+                  <button
+                    key={view}
+                    type="button"
+                    className={`view-pill ${options.view === view ? 'active' : ''}`}
+                    aria-pressed={options.view === view}
+                    onClick={() => setMode(view)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )
+          ))}
+        </div>
         <div className="history-live">
           {live && (
             <button
@@ -642,6 +686,7 @@ export function HistoryList({
                     view: options.view,
                     sort: options.sort,
                     order: options.order,
+                    ranking,
                   },
                   { retainRows: true },
                 )
@@ -667,14 +712,21 @@ export function HistoryList({
       )}
       {!legacyEmpty && (
         <div className="history-results" aria-busy={busy}>
-          {data?.rows.length ? (
+          {ranking && data?.rows.length ? (
+            <HistoryBlockedRanking
+              rows={data.rows}
+              offset={page * pageSize}
+              maxBlocked={page === 0 ? data.rows[0].blocked : state.rankingMax}
+              t={t}
+            />
+          ) : data?.rows.length ? (
             <ScrollArea
               className="history-table-scroll"
               axis="both"
               ariaLabel={t('访问记录列表', 'Access history rows')}
             >
               <table
-                className={`table history-table ${grouped ? 'is-grouped' : ''}`}
+                className={`table history-table ${grouped ? 'is-grouped' : ''} ${blockedCounts ? 'has-blocked-counts' : ''}`}
                 role="table"
               >
                 <colgroup>
@@ -684,6 +736,7 @@ export function HistoryList({
                   <col className="history-col-outbound" />
                   <col className="history-col-rule" />
                   <col className="history-col-count" />
+                  {blockedCounts && <col className="history-col-count" />}
                   {grouped && <col className="history-col-time" />}
                 </colgroup>
                 <thead role="rowgroup">
@@ -730,17 +783,8 @@ export function HistoryList({
                         ? t('最近命中规则', 'Last matched rules')
                         : t('命中规则', 'Matched rules')}
                     </th>
-                    {grouped ? (
-                      heading(t('连接次数', 'Connections'), 'connections')
-                    ) : (
-                      <th
-                        scope="col"
-                        role="columnheader"
-                        className="history-static-heading"
-                      >
-                        {t('连接次数', 'Connections')}
-                      </th>
-                    )}
+                    {heading(t('连接次数', 'Connections'), grouped ? 'connections' : undefined)}
+                    {blockedCounts && heading(blockedLabel, grouped ? 'blocked' : undefined)}
                     {grouped && heading(t('首次访问', 'First seen'), 'first')}
                   </tr>
                 </thead>
@@ -893,6 +937,15 @@ export function HistoryList({
                       >
                         {row.connections}
                       </td>
+                      {blockedCounts && (
+                        <td
+                          className="history-blocked mono"
+                          role="cell"
+                          data-label={blockedLabel}
+                        >
+                          {row.blocked}
+                        </td>
+                      )}
                       {grouped && (
                         <td
                           className="history-first"
@@ -915,10 +968,12 @@ export function HistoryList({
                   message={
                     busy
                       ? t('正在读取访问记录…', 'Loading access history…')
-                      : t(
-                          '这个时间段和筛选条件下没有已结束的连接。',
-                          'No completed connections match this time range and filters.',
-                        )
+                      : ranking
+                        ? t('当前筛选条件下没有域名封禁记录。', 'No blocked domains match these filters.')
+                        : t(
+                            '这个时间段和筛选条件下没有已结束的连接。',
+                            'No completed connections match this time range and filters.',
+                          )
                   }
                 />
               </div>
