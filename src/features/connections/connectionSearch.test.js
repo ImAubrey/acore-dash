@@ -28,3 +28,12 @@ test('matches connection conditions with AND semantics across the full search te
   assert.equal(matchesConnectionSearch('39.110.230.51 UDP outbound port 443', terms), false);
   assert.equal(matchesConnectionSearch('TCP outbound port 80', terms), false);
 });
+
+test('filters an id condition by the exact identifier instead of matching it anywhere in the row', () => {
+  const connection = { id: 'group', details: [{ id: '42' }, { id: '142' }] };
+  assert.equal(matchesConnectionSearch('tcp', 'id:42 tcp', connection), true);
+  assert.equal(matchesConnectionSearch('tcp', 'id:42 udp', connection), false);
+  assert.equal(matchesConnectionSearch('42 142 tcp', 'id:42', connection.details[1]), false);
+  assert.equal(matchesConnectionSearch('42 142 tcp', 'id:42', connection.details[0]), true);
+  assert.equal(matchesConnectionSearch('', 'ID:ABC-012', { uuid: 'ABC-012', id: '42' }), true);
+});

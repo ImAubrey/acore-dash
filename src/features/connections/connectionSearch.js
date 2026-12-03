@@ -1,5 +1,16 @@
 const toText = (value) => String(value ?? '');
 
+export const getConnectionSearchId = (connection) => toText(
+  connection?.uuid ?? connection?.id ?? connection?.ID ?? connection?.connectionId ?? connection?.connectionID
+).trim();
+
+export const isConnectionIdSearch = (term) => term.startsWith('id:') && term.length > 3;
+
+const matchesConnectionId = (connection, id) => (
+  getConnectionSearchId(connection).toLowerCase() === id
+  || (Array.isArray(connection?.details) && connection.details.some((detail) => getConnectionSearchId(detail).toLowerCase() === id))
+);
+
 export const getConnectionSearchTerms = (value) => (
   toText(value)
     .trim()
@@ -8,13 +19,15 @@ export const getConnectionSearchTerms = (value) => (
     .filter(Boolean)
 );
 
-export const matchesConnectionSearch = (value, terms) => {
+export const matchesConnectionSearch = (value, terms, connection) => {
   const normalizedTerms = Array.isArray(terms)
     ? terms
     : getConnectionSearchTerms(terms);
   if (normalizedTerms.length === 0) return true;
   const haystack = toText(value).toLowerCase();
-  return normalizedTerms.every((term) => haystack.includes(term));
+  return normalizedTerms.every((term) => isConnectionIdSearch(term)
+    ? matchesConnectionId(connection, term.slice(3))
+    : haystack.includes(term));
 };
 
 export const splitConnectionSearchValue = (value) => {

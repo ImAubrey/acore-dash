@@ -12,7 +12,7 @@ import { useControlActions } from './features/settings/useControlActions';
 import { useDnsQueryTool } from './features/dashboard/useDnsQueryTool';
 import { useConnectionsViewModel } from './features/connections/useConnectionsViewModel';
 import { useConnectionTelemetry } from './features/connections/useConnectionTelemetry';
-import { getConnectionSearchTerms } from './features/connections/connectionSearch';
+import { getConnectionSearchTerms, isConnectionIdSearch, matchesConnectionSearch } from './features/connections/connectionSearch';
 import { getConnectionProtocolView } from './features/connections/connectionProtocol';
 import { useRulesModalCrud } from './features/rules/useRulesModalCrud';
 import { useLogsStream } from './features/logs/useLogsStream';
@@ -1222,11 +1222,15 @@ export default function App() {
 
   const closeAllConnectionIds = useMemo(() => {
     const ids = [];
+    const exactSearch = connSearchTerms.some(isConnectionIdSearch);
     (filteredConnections || []).forEach((conn) => {
-      ids.push(...getGroupCloseIds(conn));
+      const target = exactSearch
+        ? { details: conn.details?.filter((detail) => matchesConnectionSearch(toSearchText(detail), connSearchTerms, detail)) }
+        : conn;
+      ids.push(...getGroupCloseIds(target));
     });
     return normalizeConnectionIds(ids);
-  }, [filteredConnections]);
+  }, [filteredConnections, connSearchTerms]);
 
   const visibleConnectionsForExpand = useMemo(
     () => (connListMode === 'blocked'
@@ -2114,6 +2118,7 @@ export default function App() {
     page: displayPage,
     connListMode,
     setConnListMode,
+    liveConnectionsSnapshot: connections,
     rulesData,
     rulesStatus,
     connSearchQuery,

@@ -244,7 +244,7 @@ export function useConnectionsViewModel({
     if (!isConnectionsPage) return [];
     if (connectionSearchTerms.length === 0) return sortedConnections;
     return sortedConnections.filter((conn) => (
-      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms)
+      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms, conn)
     ));
   }, [connectionSearchTerms, isConnectionsPage, sortedConnections]);
 
@@ -252,7 +252,7 @@ export function useConnectionsViewModel({
     if (!isConnectionsPage) return [];
     if (connectionSearchTerms.length === 0) return sortedClosedConnections;
     return sortedClosedConnections.filter((conn) => (
-      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms)
+      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms, conn)
     ));
   }, [connectionSearchTerms, isConnectionsPage, sortedClosedConnections]);
 

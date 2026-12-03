@@ -4,7 +4,8 @@ import { ScrollArea } from '../common/ScrollArea';
 import { getVisibleTriggerBuckets } from '../rules/dynamicRules';
 import { BlockedRulesView } from './BlockedRulesView';
 import { ConnectionSearchInput } from './ConnectionSearchInput';
-import { getConnectionSearchTerms, matchesConnectionSearch } from './connectionSearch';
+import { getConnectionSearchTerms, isConnectionIdSearch, matchesConnectionSearch } from './connectionSearch';
+import { indexLiveFlowsBySource } from './limitedFlows';
 import { CloseIcon, InfoIcon } from './actionIcons';
 import {
   getConnectionRateKey,
@@ -145,6 +146,7 @@ export function ConnectionsPanel({
   page,
   connListMode,
   setConnListMode,
+  liveConnectionsSnapshot,
   rulesData,
   rulesStatus,
   connSearchQuery,
@@ -198,10 +200,18 @@ export function ConnectionsPanel({
   ZEBRA_DETAIL_BACKGROUNDS,
   renderDetailCell
 }) {
+  const isBlockedMode = connListMode === 'blocked';
   const [triggerClock, setTriggerClock] = React.useState(() => Date.now());
   const visibleTriggers = React.useMemo(
     () => getVisibleTriggerBuckets(rulesData, Math.max(triggerClock, rulesData?.receivedAt ?? 0)),
     [rulesData, triggerClock]
+  );
+  const limitSnapshot = isBlockedMode && !connStreamPaused && visibleTriggers.some((trigger) => trigger.effectAction === 'speed')
+    ? liveConnectionsSnapshot
+    : null;
+  const liveFlowsBySource = React.useMemo(
+    () => indexLiveFlowsBySource(limitSnapshot),
+    [limitSnapshot]
   );
   const hasVisibleTriggers = visibleTriggers.length > 0;
   React.useEffect(() => {
@@ -213,8 +223,8 @@ export function ConnectionsPanel({
   if (page !== 'connections') return null;
 
   const isClosedMode = connListMode === 'closed';
-  const isBlockedMode = connListMode === 'blocked';
   const connectionSearchTerms = getConnectionSearchTerms(normalizedConnSearchQuery);
+  const isExactFlowSearch = !isClosedMode && connectionSearchTerms.some(isConnectionIdSearch);
   const visibleConnections = isBlockedMode
     ? []
     : isClosedMode
@@ -257,8 +267,12 @@ export function ConnectionsPanel({
     </div>
   );
   const handleToggleExpandedRow = (id) => {
-    if (preventManualExpandToggle) return;
+    if (preventManualExpandToggle || isExactFlowSearch) return;
     toggleExpanded(id);
+  };
+  const openLiveFlow = (id) => {
+    setConnSearchQuery(`id:${id} `);
+    setConnListMode('live');
   };
   const connectionHeaderNote = isBlockedMode
     ? 'Traffic currently blocked or rate limited by firewall triggers.'
@@ -383,7 +397,13 @@ export function ConnectionsPanel({
         {!isBlockedMode ? renderDetailColumnControls('connections-columns-toolbar') : null}
       </div>
       {isBlockedMode ? (
-        <BlockedRulesView buckets={visibleTriggers} status={rulesStatus} />
+        <BlockedRulesView
+          buckets={visibleTriggers}
+          status={rulesStatus}
+          liveFlowsBySource={liveFlowsBySource}
+          detailRates={detailRates}
+          onOpenLiveFlow={openLiveFlow}
+        />
       ) : (
       <div className={`connections-table-wrap${connectionsPerfMode ? ' connections-table-wrap-perf' : ''}`}>
         <div className="table connections-table">
@@ -399,15 +419,15 @@ export function ConnectionsPanel({
             <span></span>
           </div>
           {renderedConnections.map((conn, connIndex) => {
-            const groupCloseIds = isClosedMode ? [] : getGroupCloseIds(conn);
-            const canClose = groupCloseIds.length > 0;
             const connId = getConnectionRateKey(conn);
-            const isExpanded = connId ? expandedConnections.has(connId) : false;
+            const isExpanded = isExactFlowSearch || (connId ? expandedConnections.has(connId) : false);
             const visibleDetails = connectionSearchTerms.length > 0
               ? (conn.details || []).filter((detail) => (
-                matchesConnectionSearch(toSearchText(detail), connectionSearchTerms)
+                matchesConnectionSearch(toSearchText(detail), connectionSearchTerms, detail)
               ))
               : (conn.details || []);
+            const groupCloseIds = isClosedMode ? [] : getGroupCloseIds(isExactFlowSearch ? { details: visibleDetails } : conn);
+            const canClose = groupCloseIds.length > 0;
             const details = conn.details || [];
             const connIsSplice = isSpliceType(conn?.metadata?.type)
               || (details.length > 0 && details.every((detail) => isSpliceType(detail?.metadata?.type)));
@@ -436,7 +456,7 @@ export function ConnectionsPanel({
                   className={joinClassNames(
                     'row',
                     isClosedMode ? '' : 'activity-row',
-                    preventManualExpandToggle ? '' : 'clickable',
+                    preventManualExpandToggle || isExactFlowSearch ? '' : 'clickable',
                     isExpanded ? 'expanded' : ''
                   )}
                   style={connStyle}

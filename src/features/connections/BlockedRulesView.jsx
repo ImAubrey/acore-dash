@@ -1,5 +1,8 @@
 import { EmptyState } from '../common/panelPrimitives';
 import { formatActiveTriggerBucket, formatByteRate } from '../rules/dynamicRules';
+import { getDetailKey, getInlineRatePair, getResolvedRatePair } from '../../dashboardShared';
+import { getConnectionSearchId } from './connectionSearch';
+import { findLimitedLiveFlow } from './limitedFlows';
 
 const BANDWIDTH_DIRECTIONS = { upload: 'Upload', download: 'Download', total: 'Upload + download' };
 
@@ -22,7 +25,7 @@ const formatEndpoint = (address, port) => {
   return `${host.includes(':') ? `[${host}]` : host}:${normalizedPort}`;
 };
 
-export function BlockedRulesView({ buckets, status }) {
+export function BlockedRulesView({ buckets, status, liveFlowsBySource, detailRates, onOpenLiveFlow }) {
   return (
     <section className="blocked-rules-view" aria-label="Active firewall blocks and bandwidth limits">
       {status ? <p className="group-meta" role="status">{status}</p> : null}
@@ -35,20 +38,26 @@ export function BlockedRulesView({ buckets, status }) {
               <span>Rule</span>
               <span>Source</span>
               <span>Destination</span>
-              <span>Trigger</span>
+              <span>Traffic</span>
               <span>Effect</span>
               <span>Remaining</span>
               <span>Effect ends</span>
             </div>
             {buckets.map((item, index) => {
               const bandwidth = item.metric === 'bandwidth';
-              const effect = item.effectAction === 'speed' ? 'Rate limited' : 'Blocked';
+              const limited = item.effectAction === 'speed';
+              const flow = limited ? findLimitedLiveFlow(item, liveFlowsBySource) : null;
+              const id = getConnectionSearchId(flow);
+              const rates = flow ? getResolvedRatePair(getInlineRatePair(flow), detailRates.get(getDetailKey('', flow, 0))) : null;
+              const effect = limited ? 'Rate limited' : 'Blocked';
               const direction = BANDWIDTH_DIRECTIONS[item.direction] || 'Bandwidth';
               const metric = bandwidth ? direction : formatMode(item);
               const trigger = bandwidth
                 ? `${formatByteRate(item.currentBps)} / ${formatByteRate(item.thresholdBps)}`
                 : `${item.count} > ${item.max}`;
-              const details = bandwidth ? `${direction} rate / trigger threshold` : formatMode(item);
+              const details = limited
+                ? `${rates?.resolved ? 'Live download and upload' : 'Live rate unavailable'} · Trigger sample ${trigger}`
+                : bandwidth ? `${direction} rate / trigger threshold` : formatMode(item);
               const title = item.ruleTag || `Firewall trigger ${index + 1}`;
               const bucket = formatActiveTriggerBucket(item);
               const source = formatEndpoint(item.sourceIp, item.sourcePort);
@@ -59,19 +68,35 @@ export function BlockedRulesView({ buckets, status }) {
               const endsAt = formatTimestamp(item.blockedUntil);
               return (
                 <div
-                  className="row blocked-rule-row"
+                  className={`row blocked-rule-row${limited ? ' is-rate-limited' : ''}${id ? ' clickable' : ''}`}
                   key={`${item.key}:${item.triggerKey}:${bucket}:${index}`}
-                  title={bucket}
+                  title={id ? `Find connection ${id} in Live` : bucket}
+                  role={id ? 'button' : undefined}
+                  aria-label={id ? `${title}: find connection ${id} in Live` : undefined}
+                  tabIndex={id ? 0 : undefined}
+                  onClick={id ? () => onOpenLiveFlow(id) : undefined}
+                  onKeyDown={id ? (event) => {
+                    if (event.key !== 'Enter' && event.key !== ' ') return;
+                    event.preventDefault();
+                    onOpenLiveFlow(id);
+                  } : undefined}
                 >
-                  <span className="mono rule-cell" title={title}>{title}</span>
-                  <span className="mono blocked-rule-endpoint" title={source}>{source}</span>
-                  <span className="mono blocked-rule-endpoint" title={destinationTitle}>{destination}</span>
-                  <span className="mono" title={`${details} · Bucket key: ${item.triggerKey}`}>{trigger}</span>
-                  <span className="blocked-rule-mode" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
-                  <span>
+                  <span className="mono rule-cell" data-label="Rule" title={title}>{title}</span>
+                  <span className="mono blocked-rule-endpoint" data-label="Source" title={source}>{source}</span>
+                  <span className="mono blocked-rule-endpoint" data-label="Destination" title={destinationTitle}>{destination}</span>
+                  <span className="mono" data-label="Traffic" title={`${details} · Bucket key: ${item.triggerKey}`}>
+                    {limited ? rates?.resolved ? (
+                      <span className="limited-flow-rates">
+                        <span aria-label={`Download ${formatByteRate(rates.download)}`}>↓ {formatByteRate(rates.download)}</span>
+                        <span aria-label={`Upload ${formatByteRate(rates.upload)}`}>↑ {formatByteRate(rates.upload)}</span>
+                      </span>
+                    ) : '—' : trigger}
+                  </span>
+                  <span className="blocked-rule-mode" data-label="Effect" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
+                  <span data-label="Remaining">
                     <span className="meta-pill active-trigger-ttl-pill">{item.ttl.label}</span>
                   </span>
-                  <span className="blocked-rule-until" title={endsAt}>{endsAt}</span>
+                  <span className="blocked-rule-until" data-label="Effect ends" title={endsAt}>{endsAt}</span>
                 </div>
               );
             })}
