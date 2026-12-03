@@ -3189,10 +3189,6 @@ select {
   white-space: nowrap;
 }
 
-.blocked-rule-row.is-expired {
-  opacity: 0.68;
-}
-
 .blocked-rule-endpoint,
 .blocked-rule-until,
 .blocked-rule-mode {
@@ -3212,10 +3208,6 @@ select {
   color: #9f352c;
   text-transform: none;
   letter-spacing: 0;
-}
-
-.active-trigger-ttl-pill.is-expired {
-  opacity: 0.68;
 }
 
 .dynamic-rule-priority-note {

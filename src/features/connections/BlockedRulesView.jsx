@@ -1,10 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
 import { EmptyState } from '../common/panelPrimitives';
-import {
-  formatActiveTriggerBucket,
-  getRemainingTtl,
-  normalizeActiveTriggers
-} from '../rules/dynamicRules';
+import { formatActiveTriggerBucket, formatByteRate } from '../rules/dynamicRules';
+
+const BANDWIDTH_DIRECTIONS = { upload: 'Upload', download: 'Download', total: 'Upload + download' };
 
 const formatTimestamp = (value) => {
   const timestamp = Date.parse(String(value || ''));
@@ -25,23 +22,12 @@ const formatEndpoint = (address, port) => {
   return `${host.includes(':') ? `[${host}]` : host}:${normalizedPort}`;
 };
 
-export function BlockedRulesView({ rulesData }) {
-  const [now, setNow] = useState(() => Date.now());
-  const activeTriggers = useMemo(
-    () => normalizeActiveTriggers(rulesData?.activeTriggers),
-    [rulesData?.activeTriggers]
-  );
-
-  useEffect(() => {
-    if (activeTriggers.length === 0 || typeof window === 'undefined') return undefined;
-    const timer = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [activeTriggers.length]);
-
+export function BlockedRulesView({ buckets, status }) {
   return (
-    <section className="blocked-rules-view" aria-label="Blocked rules">
-      {activeTriggers.length === 0 ? (
-        <EmptyState small message="No blocked rule is active." />
+    <section className="blocked-rules-view" aria-label="Active firewall blocks and bandwidth limits">
+      {status ? <p className="group-meta" role="status">{status}</p> : null}
+      {buckets.length === 0 ? (
+        status ? null : <EmptyState small message="No active firewall blocks or bandwidth limits." />
       ) : (
         <div className="connections-table-wrap blocked-rules-table-wrap">
           <div className="table connections-table blocked-rules-table">
@@ -50,45 +36,42 @@ export function BlockedRulesView({ rulesData }) {
               <span>Source</span>
               <span>Destination</span>
               <span>Trigger</span>
-              <span>Mode</span>
+              <span>Effect</span>
               <span>Remaining</span>
-              <span>Blocked until</span>
+              <span>Effect ends</span>
             </div>
-            {activeTriggers.map((item, index) => {
-              const snapshotAt = Number(rulesData?.receivedAt);
-              const serverRemainingMs = Number(item.remainingMs);
-              const effectiveExpiry = Number.isFinite(snapshotAt)
-                && snapshotAt > 0
-                && Number.isFinite(serverRemainingMs)
-                && serverRemainingMs >= 0
-                ? snapshotAt + serverRemainingMs
-                : item.blockedUntil;
-              const ttl = getRemainingTtl(effectiveExpiry, now);
-              const title = item.ruleTag || `blocked rule ${index + 1}`;
+            {buckets.map((item, index) => {
+              const bandwidth = item.metric === 'bandwidth';
+              const effect = item.effectAction === 'speed' ? 'Rate limited' : 'Blocked';
+              const direction = BANDWIDTH_DIRECTIONS[item.direction] || 'Bandwidth';
+              const metric = bandwidth ? direction : formatMode(item);
+              const trigger = bandwidth
+                ? `${formatByteRate(item.currentBps)} / ${formatByteRate(item.thresholdBps)}`
+                : `${item.count} > ${item.max}`;
+              const details = bandwidth ? `${direction} rate / trigger threshold` : formatMode(item);
+              const title = item.ruleTag || `Firewall trigger ${index + 1}`;
               const bucket = formatActiveTriggerBucket(item);
               const source = formatEndpoint(item.sourceIp, item.sourcePort);
-              const destination = formatEndpoint(item.destinationIp, item.destinationPort);
+              const destination = formatEndpoint(item.destinationDomain || item.destinationIp, item.destinationPort);
+              const destinationTitle = item.destinationDomain && item.destinationIp
+                ? `${destination} (${formatEndpoint(item.destinationIp, item.destinationPort)})`
+                : destination;
+              const endsAt = formatTimestamp(item.blockedUntil);
               return (
                 <div
-                  className={`row blocked-rule-row${ttl.expired ? ' is-expired' : ''}`}
+                  className="row blocked-rule-row"
                   key={`${item.key}:${item.triggerKey}:${bucket}:${index}`}
                   title={bucket}
                 >
                   <span className="mono rule-cell" title={title}>{title}</span>
                   <span className="mono blocked-rule-endpoint" title={source}>{source}</span>
-                  <span className="mono blocked-rule-endpoint" title={destination}>{destination}</span>
-                  <span className="mono" title={`Bucket key: ${item.triggerKey}`}>
-                    {item.count} &gt; {item.max}
-                  </span>
-                  <span className="blocked-rule-mode" title={formatMode(item)}>{formatMode(item)}</span>
+                  <span className="mono blocked-rule-endpoint" title={destinationTitle}>{destination}</span>
+                  <span className="mono" title={`${details} · Bucket key: ${item.triggerKey}`}>{trigger}</span>
+                  <span className="blocked-rule-mode" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
                   <span>
-                    <span className={`meta-pill active-trigger-ttl-pill${ttl.expired ? ' is-expired' : ''}`}>
-                      {ttl.label}
-                    </span>
+                    <span className="meta-pill active-trigger-ttl-pill">{item.ttl.label}</span>
                   </span>
-                  <span className="blocked-rule-until" title={formatTimestamp(item.blockedUntil)}>
-                    {formatTimestamp(item.blockedUntil)}
-                  </span>
+                  <span className="blocked-rule-until" title={endsAt}>{endsAt}</span>
                 </div>
               );
             })}

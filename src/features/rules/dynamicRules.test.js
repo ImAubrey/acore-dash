@@ -6,6 +6,7 @@ import {
   getConfiguredDynamicRuleTriggers,
   getFirewallTriggerDetail,
   getRemainingTtl,
+  getVisibleTriggerBuckets,
   normalizeDynamicRules,
   normalizeActiveTriggers,
   validateFirewallTrigger
@@ -66,6 +67,29 @@ test('normalizes and formats active firewall trigger buckets', () => {
   assert.equal(result[0].count, 11);
   assert.equal(formatActiveTriggerBucket(result[0]), 'src=192.168.69.92 · dport=8030');
   assert.equal(formatActiveTriggerBucket({ triggerKey: 'ruleWide' }), 'Whole rule');
+});
+
+test('shows active bandwidth effects and connection blocks, and drops monitoring and expired buckets', () => {
+  const receivedAt = Date.parse('2026-08-10T00:00:00Z');
+  const bandwidth = { metric: 'bandwidth', effectAction: 'speed', direction: 'download', thresholdBps: 6250000, currentBps: 0 };
+  const rulesData = {
+    receivedAt,
+    activeTriggers: [
+      { ...bandwidth, ruleTag: 'monitoring', remainingMs: 0 },
+      { ...bandwidth, ruleTag: 'limiting', effectActive: true, remainingMs: 60000 },
+      { ...bandwidth, ruleTag: 'expired', effectActive: true, remainingMs: 500 },
+      { ...bandwidth, ruleTag: 'inactive', effectActive: false, remainingMs: 60000 },
+      { ...bandwidth, ruleTag: 'bandwidth-block', effectAction: 'block', remainingMs: 40000 },
+      { ruleTag: 'connection-block', count: 11, max: 10, blockedUntil: '2026-08-10T00:01:00Z' }
+    ]
+  };
+
+  const buckets = getVisibleTriggerBuckets(rulesData, receivedAt + 1000);
+  assert.deepEqual(buckets.map((item) => item.ruleTag), ['limiting', 'bandwidth-block', 'connection-block']);
+  assert.equal(buckets[0].effectAction, 'speed');
+  assert.equal(buckets[0].ttl.remainingMs, 59000);
+  assert.equal(buckets[2].count, 11);
+  assert.deepEqual(getVisibleTriggerBuckets(rulesData, receivedAt + 60000), []);
 });
 
 test('formats a live and expired remaining TTL', () => {

@@ -1,6 +1,7 @@
 import React from 'react';
 import { PanelHeader, joinClassNames } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
+import { getVisibleTriggerBuckets } from '../rules/dynamicRules';
 import { BlockedRulesView } from './BlockedRulesView';
 import { ConnectionSearchInput } from './ConnectionSearchInput';
 import { getConnectionSearchTerms, matchesConnectionSearch } from './connectionSearch';
@@ -145,6 +146,7 @@ export function ConnectionsPanel({
   connListMode,
   setConnListMode,
   rulesData,
+  rulesStatus,
   connSearchQuery,
   setConnSearchQuery,
   connViewMode,
@@ -196,6 +198,18 @@ export function ConnectionsPanel({
   ZEBRA_DETAIL_BACKGROUNDS,
   renderDetailCell
 }) {
+  const [triggerClock, setTriggerClock] = React.useState(() => Date.now());
+  const visibleTriggers = React.useMemo(
+    () => getVisibleTriggerBuckets(rulesData, Math.max(triggerClock, rulesData?.receivedAt ?? 0)),
+    [rulesData, triggerClock]
+  );
+  const hasVisibleTriggers = visibleTriggers.length > 0;
+  React.useEffect(() => {
+    if (page !== 'connections' || !hasVisibleTriggers) return undefined;
+    const timer = window.setInterval(() => setTriggerClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [page, hasVisibleTriggers]);
+
   if (page !== 'connections') return null;
 
   const isClosedMode = connListMode === 'closed';
@@ -247,7 +261,7 @@ export function ConnectionsPanel({
     toggleExpanded(id);
   };
   const connectionHeaderNote = isBlockedMode
-    ? 'Firewall trigger buckets currently blocking traffic. Expired buckets disappear automatically.'
+    ? 'Traffic currently blocked or rate limited by firewall triggers.'
     : isClosedMode
       ? 'Recently closed connections. Keeps the latest 500 entries.'
       : 'Grouped by source IP and destination host/IP. Upload: User -> Acore. Download: Acore -> User.';
@@ -291,8 +305,8 @@ export function ConnectionsPanel({
                   onClick={() => setConnListMode('blocked')}
                   aria-pressed={isBlockedMode}
                 >
-                  Blocked Rules
-                  <span className="connections-tab-count">{rulesData?.activeTriggers?.length || 0}</span>
+                  Blocked / Limited
+                  <span className="connections-tab-count">{visibleTriggers.length}</span>
                 </button>
               </span>
             </span>
@@ -369,7 +383,7 @@ export function ConnectionsPanel({
         {!isBlockedMode ? renderDetailColumnControls('connections-columns-toolbar') : null}
       </div>
       {isBlockedMode ? (
-        <BlockedRulesView rulesData={rulesData} />
+        <BlockedRulesView buckets={visibleTriggers} status={rulesStatus} />
       ) : (
       <div className={`connections-table-wrap${connectionsPerfMode ? ' connections-table-wrap-perf' : ''}`}>
         <div className="table connections-table">

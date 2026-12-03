@@ -7,7 +7,7 @@ const connectionsPanelPath = fileURLToPath(new URL('./ConnectionsPanel.jsx', imp
 const blockedRulesViewPath = fileURLToPath(new URL('./BlockedRulesView.jsx', import.meta.url));
 const dashboardPath = fileURLToPath(new URL('../../DashboardApp.jsx', import.meta.url));
 
-test('adds Blocked Rules beside Live and Closed connections', async () => {
+test('shows active blocks and bandwidth limits beside Live and Closed connections', async () => {
   const source = await readFile(connectionsPanelPath, 'utf8');
   const live = source.indexOf("setConnListMode('live')");
   const closed = source.indexOf("setConnListMode('closed')");
@@ -15,9 +15,10 @@ test('adds Blocked Rules beside Live and Closed connections', async () => {
 
   assert.ok(live >= 0, 'Live tab is present');
   assert.ok(closed > live, 'Closed follows Live');
-  assert.ok(blocked > closed, 'Blocked Rules follows Closed');
+  assert.ok(blocked > closed, 'Blocked / Limited follows Closed');
   assert.match(source, /connListMode === 'blocked'/);
-  assert.match(source, /<BlockedRulesView rulesData=\{rulesData\}/);
+  assert.match(source, /<BlockedRulesView buckets=\{visibleTriggers\}/);
+  assert.match(source, /className="connections-tab-count">\{visibleTriggers.length\}/);
 });
 
 test('keeps blocked-rule counts live throughout the Connections page', async () => {
@@ -34,10 +35,10 @@ test('renders blocked rules as one Connections-style table row per bucket', asyn
   const source = await readFile(blockedRulesViewPath, 'utf8');
 
   assert.match(source, /className="table connections-table blocked-rules-table"/);
-  assert.match(source, /className=\{`row blocked-rule-row/);
+  assert.match(source, /className="row blocked-rule-row"/);
   assert.match(
     source,
-    /<span>Rule<\/span>[\s\S]*<span>Source<\/span>[\s\S]*<span>Destination<\/span>[\s\S]*<span>Trigger<\/span>[\s\S]*<span>Mode<\/span>[\s\S]*<span>Remaining<\/span>[\s\S]*<span>Blocked until<\/span>/
+    /<span>Rule<\/span>[\s\S]*<span>Source<\/span>[\s\S]*<span>Destination<\/span>[\s\S]*<span>Trigger<\/span>[\s\S]*<span>Effect<\/span>[\s\S]*<span>Remaining<\/span>[\s\S]*<span>Effect ends<\/span>/
   );
   assert.doesNotMatch(source, /dynamic-rule-item|<details|rules-list/);
 });

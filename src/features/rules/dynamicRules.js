@@ -125,7 +125,11 @@ export const normalizeActiveTriggers = (value) => {
     sourceIp: firstText(item.sourceIp, item.sourceIP),
     sourcePort: Number(item.sourcePort) || 0,
     destinationIp: firstText(item.destinationIp, item.destinationIP),
+    destinationDomain: firstText(item.destinationDomain),
     destinationPort: Number(item.destinationPort) || 0,
+    metric: normalizeTriggerMetric(item.metric),
+    direction: normalizeBandwidthDirection(item.direction),
+    effectAction: normalizeBandwidthEffect(item.effectAction),
     mode: firstText(item.mode) || 'activeConnections',
     count: Number(item.count) || 0,
     max: Number(item.max) || 0,
@@ -133,6 +137,26 @@ export const normalizeActiveTriggers = (value) => {
     blockedUntil: firstText(item.blockedUntil),
     raw: item
   }));
+};
+
+export const getVisibleTriggerBuckets = (rulesData, now = Date.now()) => {
+  const buckets = [];
+  const snapshotAt = rulesData?.receivedAt;
+  for (const item of normalizeActiveTriggers(rulesData?.activeTriggers)) {
+    const bandwidth = item.metric === 'bandwidth';
+    const remaining = item.remainingMs;
+    if (bandwidth) {
+      if (item.effectAction !== 'block' && item.effectAction !== 'speed') continue;
+      if (!(item.effectActive ?? Boolean(item.blockedUntil || remaining > 0))) continue;
+    }
+    const expiry = Number.isFinite(snapshotAt) && snapshotAt > 0 && Number.isFinite(remaining) && remaining >= 0
+      ? snapshotAt + remaining
+      : item.blockedUntil;
+    const ttl = getRemainingTtl(expiry, now);
+    if (ttl.expired) continue;
+    buckets.push({ ...item, ttl });
+  }
+  return buckets;
 };
 
 export const formatActiveTriggerBucket = (item) => {
@@ -209,7 +233,8 @@ const formatCompactTriggerKey = (value) => {
   return COMPACT_TRIGGER_KEYS.get(normalizeTriggerKey(key)) || key;
 };
 
-const formatByteRate = (value) => {
+export const formatByteRate = (value) => {
+  if (!Number.isFinite(value) || value < 0) return '-';
   const units = ['B/s', 'KiB/s', 'MiB/s', 'GiB/s', 'TiB/s'];
   let rate = value;
   let unit = 0;

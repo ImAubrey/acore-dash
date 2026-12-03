@@ -2115,6 +2115,7 @@ export default function App() {
     connListMode,
     setConnListMode,
     rulesData,
+    rulesStatus,
     connSearchQuery,
     setConnSearchQuery,
     connViewMode,
