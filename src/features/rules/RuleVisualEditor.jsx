@@ -28,6 +28,7 @@ import {
   valueToText,
   visualTextToAttrs
 } from './ruleVisualEditor';
+import { normalizeBandwidthDirection, normalizeBandwidthEffect, normalizeTriggerKey, normalizeTriggerMetric } from './dynamicRules';
 import { ScrollArea } from '../common/ScrollArea';
 import { TrashIcon } from '../connections/actionIcons';
 import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
@@ -410,6 +411,12 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
   const limit = isRecord(value.limit) ? value.limit : {};
   const speed = isRecord(value.speed) ? value.speed : {};
   const trigger = isRecord(value.trigger) ? value.trigger : {};
+  const isBandwidth = normalizeTriggerMetric(trigger.metric) === 'bandwidth';
+  const triggerKey = normalizeTriggerKey(trigger.key);
+  const triggerKeyOption = TRIGGER_KEY_OPTIONS.find((item) => item.value.toLowerCase() === triggerKey)?.value;
+  const triggerEffect = isRecord(trigger.effect) ? trigger.effect : {};
+  const triggerEffectSpeed = isRecord(triggerEffect.speed) ? triggerEffect.speed : {};
+  const triggerEffectAction = normalizeBandwidthEffect(triggerEffect.action);
   const dynamicRule = isRecord(trigger.dynamicRule) ? trigger.dynamicRule : {};
   const hasDynamicRule = isRecord(trigger.dynamicRule);
   const updateAction = (nextAction) => onChange(patchRuleValue(value, 'action', nextAction));
@@ -430,6 +437,33 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
       next = patchRuleNested(next, 'trigger', legacyField, undefined);
     }
     onChange(next);
+  };
+  const updateTriggerMetric = (metric) => {
+    const next = { ...trigger };
+    if (metric === 'bandwidth') {
+      next.metric = 'bandwidth';
+      next.direction = 'download';
+      next.effect = { action: 'block' };
+      for (const field of ['mode', 'maxConnections', 'windowSeconds', 'blockSeconds', 'blockMinutes', 'dynamicRule']) {
+        delete next[field];
+      }
+    } else {
+      for (const field of ['metric', 'direction', 'thresholdBps', 'sampleInterval', 'effect']) {
+        delete next[field];
+      }
+    }
+    onChange(patchRuleValue(value, 'trigger', next));
+  };
+  const updateTriggerEffect = (field, nextValue) => {
+    const next = { ...triggerEffect, [field]: nextValue };
+    if (nextValue === undefined) delete next[field];
+    if (field === 'action' && nextValue !== 'speed') delete next.speed;
+    updateNested('trigger', 'effect', next);
+  };
+  const updateTriggerEffectSpeed = (field, nextValue) => {
+    const next = { ...triggerEffectSpeed, [field]: nextValue };
+    if (nextValue === undefined) delete next[field];
+    updateTriggerEffect('speed', next);
   };
 
   return (
@@ -482,26 +516,53 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
       {action === 'trigger' ? (
         <div className="rule-visual-trigger">
           <div className="rule-visual-fields">
-            <SelectField label="Bucket key" value={valueToText(trigger.key || 'ruleWide')} disabled={disabled} onChange={(item) => updateNested('trigger', 'key', item === 'ruleWide' ? undefined : item)} options={TRIGGER_KEY_OPTIONS} />
-            <SelectField label="Mode" value={valueToText(trigger.mode || 'activeConnections')} disabled={disabled} onChange={(item) => updateNested('trigger', 'mode', item)} options={[
-              { value: 'activeConnections', label: 'Active connections' },
-              { value: 'newConnections', label: 'New connections in a window' }
+            <SelectField label="Metric" value={isBandwidth ? 'bandwidth' : 'connection'} disabled={disabled} onChange={updateTriggerMetric} options={[
+              { value: 'connection', label: 'Connections' },
+              { value: 'bandwidth', label: 'Bandwidth' }
             ]} />
-            <NumberField label="Max connections" value={trigger.maxConnections} disabled={disabled} min={1} onChange={(item) => updateNested('trigger', 'maxConnections', item)} />
-            {trigger.mode === 'newConnections' ? <NumberField label="Window seconds" value={trigger.windowSeconds} disabled={disabled} min={1} onChange={(item) => updateNested('trigger', 'windowSeconds', item)} /> : null}
+            <SelectField label="Bucket key" value={triggerKeyOption ?? valueToText(trigger.key)} disabled={disabled} onChange={(item) => updateNested('trigger', 'key', item === 'ruleWide' ? undefined : item)} options={TRIGGER_KEY_OPTIONS} />
+            {isBandwidth ? <>
+              <SelectField label="Direction" value={normalizeBandwidthDirection(trigger.direction)} disabled={disabled} onChange={(item) => updateNested('trigger', 'direction', item)} options={[
+                { value: 'upload', label: 'Upload' },
+                { value: 'download', label: 'Download' },
+                { value: 'total', label: 'Upload + download' }
+              ]} />
+              <NumberField label="Threshold Bps" value={trigger.thresholdBps} disabled={disabled} min={1} onChange={(item) => updateNested('trigger', 'thresholdBps', item)} />
+              <TextField label="Sample interval override" value={valueToText(trigger.sampleInterval)} placeholder="Inherit global setting" disabled={disabled} onChange={(item) => updateNested('trigger', 'sampleInterval', item || undefined)} />
+            </> : <>
+              <SelectField label="Mode" value={valueToText(trigger.mode || 'activeConnections')} disabled={disabled} onChange={(item) => updateNested('trigger', 'mode', item)} options={[
+                { value: 'activeConnections', label: 'Active connections' },
+                { value: 'newConnections', label: 'New connections in a window' }
+              ]} />
+              <NumberField label="Max connections" value={trigger.maxConnections} disabled={disabled} min={1} onChange={(item) => updateNested('trigger', 'maxConnections', item)} />
+              {trigger.mode === 'newConnections' ? <NumberField label="Window seconds" value={trigger.windowSeconds} disabled={disabled} min={1} onChange={(item) => updateNested('trigger', 'windowSeconds', item)} /> : null}
+            </>}
             <TextField label="Sustain duration" value={valueToText(trigger.sustain) || legacySustain} placeholder="2ms, 2s, 2m, 2h, or 2d" disabled={disabled} onChange={updateSustain} />
-            <DurationField label="Lifetime / block duration" value={trigger} secondsField="blockSeconds" minutesField="blockMinutes" disabled={disabled} required onChange={updateTriggerDuration} />
+            {isBandwidth ? <>
+              <SelectField label="Effect" value={triggerEffectAction} disabled={disabled} onChange={(item) => updateTriggerEffect('action', item)} options={[
+                { value: 'block', label: 'Block' },
+                { value: 'speed', label: 'Limit speed' }
+              ]} />
+              <TextField label="Effect duration" value={valueToText(triggerEffect.duration)} placeholder="1m" disabled={disabled} onChange={(item) => updateTriggerEffect('duration', item || undefined)} />
+              {triggerEffectAction === 'speed' ? <>
+                <NumberField label="Effect upload Bps" value={triggerEffectSpeed.uploadBps} disabled={disabled} onChange={(item) => updateTriggerEffectSpeed('uploadBps', item)} />
+                <NumberField label="Effect download Bps" value={triggerEffectSpeed.downloadBps} disabled={disabled} onChange={(item) => updateTriggerEffectSpeed('downloadBps', item)} />
+                <NumberField label="Effect burst bytes" value={triggerEffectSpeed.burstBytes} disabled={disabled} onChange={(item) => updateTriggerEffectSpeed('burstBytes', item)} />
+              </> : null}
+            </> : (
+              <DurationField label="Lifetime / block duration" value={trigger} secondsField="blockSeconds" minutesField="blockMinutes" disabled={disabled} required onChange={updateTriggerDuration} />
+            )}
           </div>
-          <label className="rule-visual-check">
+          {!isBandwidth ? <label className="rule-visual-check">
             <input
               type="checkbox"
               checked={hasDynamicRule}
-              disabled={disabled || Boolean(trigger.key && trigger.key !== 'ruleWide')}
+              disabled={disabled || triggerKey !== 'rulewide'}
               onChange={(event) => updateNested('trigger', 'dynamicRule', event.target.checked ? { ruleTag: '', outboundTag: '' } : undefined)}
             />
             Activate a higher-priority dynamic routing rule
-          </label>
-          {hasDynamicRule ? (
+          </label> : null}
+          {!isBandwidth && hasDynamicRule ? (
             <div className="rule-visual-nested-rule">
               <RuleVisualEditor
                 target="rule"

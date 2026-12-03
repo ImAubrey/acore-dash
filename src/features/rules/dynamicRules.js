@@ -17,6 +17,43 @@ const toPositiveInteger = (value) => {
   return number;
 };
 
+const isNonNegativeInteger = (value) => Number.isInteger(value) && value >= 0;
+
+const durationMillis = (value) => {
+  const match = /^([1-9][0-9]*)(ms|s|m|h|d)$/.exec(toText(value));
+  if (!match) return null;
+  const factors = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
+  const result = Number(match[1]) * factors[match[2]];
+  return Number.isSafeInteger(result) ? result : null;
+};
+
+export const normalizeTriggerMetric = (value) => {
+  const metric = toText(value).toLowerCase();
+  if (['bandwidth', 'rate', 'bps'].includes(metric)) return 'bandwidth';
+  if (['', 'connection', 'connections'].includes(metric)) return 'connection';
+  return metric;
+};
+
+export const normalizeBandwidthDirection = (value) => {
+  const direction = toText(value).toLowerCase();
+  if (direction === 'up') return 'upload';
+  if (direction === 'down') return 'download';
+  if (direction === 'both' || direction === 'sum') return 'total';
+  return direction;
+};
+
+export const normalizeBandwidthEffect = (value) => {
+  const action = toText(value).toLowerCase();
+  return action === 'deny' || action === 'reject' ? 'block' : action;
+};
+
+export const normalizeTriggerKey = (value) => {
+  const key = toText(value).toLowerCase().replace(/[_\-\s]/g, '');
+  if (['', 'rule', 'global'].includes(key)) return 'rulewide';
+  if (key === 'fourtuple' || key === '4tuple') return 'srcipsrcportdstipdstport';
+  return key.replaceAll('source', 'src').replaceAll('destination', 'dst');
+};
+
 const pluralize = (value, unit) => `${value} ${unit}${value === 1 ? '' : 's'}`;
 
 const TRIGGER_KEYS = new Set([
@@ -169,7 +206,18 @@ const formatCompactTriggerDuration = (trigger, prefix) => {
 
 const formatCompactTriggerKey = (value) => {
   const key = firstText(value) || 'ruleWide';
-  return COMPACT_TRIGGER_KEYS.get(key.replace(/[_\-\s]/g, '').toLowerCase()) || key;
+  return COMPACT_TRIGGER_KEYS.get(normalizeTriggerKey(key)) || key;
+};
+
+const formatByteRate = (value) => {
+  const units = ['B/s', 'KiB/s', 'MiB/s', 'GiB/s', 'TiB/s'];
+  let rate = value;
+  let unit = 0;
+  while (rate >= 1024 && unit < units.length - 1) {
+    rate /= 1024;
+    unit += 1;
+  }
+  return `${Number(rate.toFixed(2))} ${units[unit]}`;
 };
 
 export const getFirewallTriggerDetail = (rule) => {
@@ -181,6 +229,23 @@ export const getFirewallTriggerDetail = (rule) => {
   const ttl = formatCompactTriggerDuration(trigger, 'block');
   const target = getDynamicRuleTarget(dynamicRule);
   const key = formatCompactTriggerKey(trigger.key);
+  if (normalizeTriggerMetric(trigger.metric) === 'bandwidth') {
+    const direction = normalizeBandwidthDirection(trigger.direction);
+    const directionLabel = { __proto__: null, upload: 'up', download: 'down', total: 'total' }[direction];
+    const effect = isRecord(trigger.effect) ? trigger.effect : {};
+    const effectAction = normalizeBandwidthEffect(effect.action);
+    const effectDuration = firstText(effect.duration);
+    const rate = Number.isInteger(trigger.thresholdBps) && trigger.thresholdBps > 0
+      ? `>${formatByteRate(trigger.thresholdBps)}`
+      : '';
+    return [
+      rate ? [rate, directionLabel].filter(Boolean).join(' ') : '',
+      key,
+      sustain ? `hold ${sustain}` : '',
+      effectAction ? `→ ${effectAction}` : '',
+      effectDuration ? `for ${effectDuration}` : ''
+    ].filter(Boolean).join(' · ');
+  }
   return [
     threshold === null ? '' : `>${threshold} conn`,
     key,
@@ -221,10 +286,53 @@ export const getConfiguredDynamicRuleTriggers = (firewall) => {
       source: sourceIPs.join(', '),
       detail: getFirewallTriggerDetail(rule),
       target: getDynamicRuleTarget(dynamicRule),
-      duration: formatTriggerDuration(trigger, 'block')
+      duration: normalizeTriggerMetric(trigger.metric) === 'bandwidth'
+        ? toText(trigger.effect?.duration)
+        : formatTriggerDuration(trigger, 'block')
     });
   });
   return entries;
+};
+
+const validateBandwidthTrigger = (trigger, sustain, legacySustainKey) => {
+  for (const field of ['mode', 'maxConnections', 'windowSeconds', 'blockSeconds', 'blockMinutes', 'dynamicRule']) {
+    if (trigger[field] !== undefined) return `trigger.${field} is only valid when metric=connection.`;
+  }
+  if (!['upload', 'download', 'total'].includes(normalizeBandwidthDirection(trigger.direction))) {
+    return 'trigger.direction must be upload, download, or total when metric=bandwidth.';
+  }
+  if (!Number.isInteger(trigger.thresholdBps) || trigger.thresholdBps <= 0) {
+    return 'trigger.thresholdBps must be a positive integer when metric=bandwidth.';
+  }
+  if (toText(trigger.sampleInterval)) {
+    const interval = durationMillis(trigger.sampleInterval);
+    if (interval === null || interval < 100 || interval > 10000 || interval % 100 !== 0) {
+      return 'trigger.sampleInterval must be 100ms to 10s in 100ms increments.';
+    }
+    const legacyUnit = legacySustainKey === 'sustainMinutes' ? 60000 : 1000;
+    const sustainMs = sustain ? durationMillis(sustain) : Number(trigger[legacySustainKey] ?? 0) * legacyUnit;
+    if (sustainMs === null || sustainMs % interval !== 0) {
+      return 'trigger.sustain must be a whole number of bandwidth sample intervals.';
+    }
+  }
+
+  const effect = trigger.effect;
+  if (!isRecord(effect)) return 'trigger.effect must be an object when metric=bandwidth.';
+  const action = normalizeBandwidthEffect(effect.action);
+  if (!['block', 'speed'].includes(action)) return 'trigger.effect.action must be block or speed.';
+  if (durationMillis(effect.duration) === null) return 'trigger.effect.duration must be a positive duration such as 1m.';
+  if (action === 'block') {
+    return effect.speed == null ? '' : 'trigger.effect.speed is only valid when trigger.effect.action=speed.';
+  }
+  if (!isRecord(effect.speed)) return 'trigger.effect.speed must be an object when action=speed.';
+  const { uploadBps, downloadBps, burstBytes } = effect.speed;
+  if (![uploadBps, downloadBps, burstBytes].every((rate) => isNonNegativeInteger(rate ?? 0))) {
+    return 'trigger.effect.speed values must be non-negative integers.';
+  }
+  if (!(uploadBps > 0 || downloadBps > 0)) {
+    return 'trigger.effect.speed uploadBps or downloadBps must be greater than zero.';
+  }
+  return '';
 };
 
 export const validateFirewallTrigger = (rule) => {
@@ -239,23 +347,15 @@ export const validateFirewallTrigger = (rule) => {
   }
 
   const trigger = rule.trigger;
+  const metric = normalizeTriggerMetric(trigger.metric);
+  if (metric !== 'bandwidth' && metric !== 'connection') {
+    return `unsupported trigger.metric: ${trigger.metric}.`;
+  }
   const key = firstText(trigger.key) || 'ruleWide';
-  const normalizedKey = key.replace(/[_\-\s]/g, '').toLowerCase();
+  const normalizedKey = normalizeTriggerKey(key);
   if (!TRIGGER_KEYS.has(normalizedKey)) {
     return `unsupported trigger.key: ${key}.`;
   }
-  if (toPositiveInteger(trigger.maxConnections) === null) {
-    return 'trigger.maxConnections must be a positive integer.';
-  }
-  const mode = firstText(trigger.mode).toLowerCase() || 'activeconnections';
-  if (mode === 'newconnections' || mode === 'new_connections' || mode === 'new') {
-    if (toPositiveInteger(trigger.windowSeconds) === null) {
-      return 'trigger.windowSeconds must be a positive integer when mode=newConnections.';
-    }
-  } else if (trigger.windowSeconds !== undefined && Number(trigger.windowSeconds) !== 0) {
-    return 'trigger.windowSeconds is only valid when mode=newConnections.';
-  }
-
   const sustain = firstText(trigger.sustain);
   const legacySustainKeys = ['sustainSeconds', 'sustainMinutes'];
   const presentLegacySustainKeys = legacySustainKeys.filter((key) => (
@@ -272,6 +372,25 @@ export const validateFirewallTrigger = (rule) => {
   }
   if (presentLegacySustainKeys.length && toPositiveInteger(trigger[presentLegacySustainKeys[0]]) === null) {
     return `trigger.${presentLegacySustainKeys[0]} must be a positive integer.`;
+  }
+
+  if (metric === 'bandwidth') return validateBandwidthTrigger(trigger, sustain, presentLegacySustainKeys[0]);
+
+  for (const field of ['direction', 'thresholdBps', 'sampleInterval', 'effect']) {
+    if (trigger[field] != null && trigger[field] !== '') {
+      return `trigger.${field} is only valid when metric=bandwidth.`;
+    }
+  }
+  if (toPositiveInteger(trigger.maxConnections) === null) {
+    return 'trigger.maxConnections must be a positive integer.';
+  }
+  const mode = firstText(trigger.mode).toLowerCase() || 'activeconnections';
+  if (mode === 'newconnections' || mode === 'new_connections' || mode === 'new') {
+    if (toPositiveInteger(trigger.windowSeconds) === null) {
+      return 'trigger.windowSeconds must be a positive integer when mode=newConnections.';
+    }
+  } else if (trigger.windowSeconds !== undefined && Number(trigger.windowSeconds) !== 0) {
+    return 'trigger.windowSeconds is only valid when mode=newConnections.';
   }
 
   const durationPairs = [['blockSeconds', 'blockMinutes', true]];

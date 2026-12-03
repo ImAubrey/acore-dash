@@ -131,6 +131,47 @@ test('validates nested dynamicRule and backend duration fields', () => {
   assert.match(validateFirewallTrigger(newConnections), /windowSeconds/);
 });
 
+test('accepts a download speed trigger grouped by source IP and source port', () => {
+  const rule = {
+    domain: ['geosite:category-download'],
+    action: 'trigger',
+    ruleTag: 'download-speed-limit-34',
+    trigger: {
+      metric: 'bandwidth',
+      key: 'srcIpSrcPort',
+      direction: 'download',
+      thresholdBps: 6250000,
+      sampleInterval: '1s',
+      sustain: '10s',
+      effect: {
+        action: 'speed',
+        duration: '1m',
+        speed: { uploadBps: 0, downloadBps: 1048576, burstBytes: 65536 }
+      }
+    }
+  };
+
+  assert.equal(validateFirewallTrigger(rule), '');
+  assert.equal(getFirewallTriggerDetail(rule), '>5.96 MiB/s down · srcIP+sport · hold 10s · → speed · for 1m');
+  assert.match(validateFirewallTrigger({ ...rule, trigger: { ...rule.trigger, maxConnections: 5 } }), /maxConnections.*only valid/);
+
+  const { sampleInterval, ...trigger } = rule.trigger;
+  assert.equal(validateFirewallTrigger({ ...rule, trigger: {
+    ...trigger,
+    metric: 'bps',
+    direction: 'down',
+    sustain: '1500ms',
+    effect: { ...trigger.effect, speed: { downloadBps: 1048576 } }
+  } }), '');
+  assert.match(validateFirewallTrigger({ ...rule, trigger: { ...rule.trigger, thresholdBps: 0 } }), /thresholdBps/);
+  assert.match(validateFirewallTrigger({ ...rule, trigger: { ...rule.trigger, sampleInterval: '150ms' } }), /sampleInterval/);
+  assert.match(validateFirewallTrigger({ ...rule, trigger: { ...rule.trigger, sustain: '1500ms' } }), /sample intervals/);
+  assert.match(validateFirewallTrigger({ ...rule, trigger: {
+    ...rule.trigger,
+    effect: { ...rule.trigger.effect, speed: { downloadBps: 0 } }
+  } }), /greater than zero/);
+});
+
 test('supports sustain duration strings and legacy alternatives', () => {
   assert.equal(formatTriggerDuration({ blockSeconds: 1 }), '1 second');
   assert.equal(formatTriggerDuration({ blockMinutes: 2 }), '2 minutes');
