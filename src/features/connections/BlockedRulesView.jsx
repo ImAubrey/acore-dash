@@ -25,7 +25,7 @@ const formatEndpoint = (address, port) => {
   return `${host.includes(':') ? `[${host}]` : host}:${normalizedPort}`;
 };
 
-export function BlockedRulesView({ buckets, status, liveFlowsBySource, detailRates, onOpenLiveFlow }) {
+export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOpenLiveFlow }) {
   return (
     <section className="blocked-rules-view" aria-label="Active firewall blocks and bandwidth limits">
       {status ? <p className="group-meta" role="status">{status}</p> : null}
@@ -46,12 +46,12 @@ export function BlockedRulesView({ buckets, status, liveFlowsBySource, detailRat
             {buckets.map((item, index) => {
               const bandwidth = item.metric === 'bandwidth';
               const limited = item.effectAction === 'speed';
-              const flow = limited ? findLimitedLiveFlow(item, liveFlowsBySource) : null;
+              const flow = limited ? findLimitedLiveFlow(item, liveFlows) : null;
               const id = getConnectionSearchId(flow);
               const rates = flow ? getResolvedRatePair(getInlineRatePair(flow), detailRates.get(getDetailKey('', flow, 0))) : null;
               const effect = limited ? 'Rate limited' : 'Blocked';
               const direction = BANDWIDTH_DIRECTIONS[item.direction] || 'Bandwidth';
-              const metric = bandwidth ? direction : formatMode(item);
+              const metric = item.triggerKey === 'flow' ? 'Per flow' : bandwidth ? direction : formatMode(item);
               const trigger = bandwidth
                 ? `${formatByteRate(item.currentBps)} / ${formatByteRate(item.thresholdBps)}`
                 : `${item.count} > ${item.max}`;
@@ -60,10 +60,13 @@ export function BlockedRulesView({ buckets, status, liveFlowsBySource, detailRat
                 : bandwidth ? `${direction} rate / trigger threshold` : formatMode(item);
               const title = item.ruleTag || `Firewall trigger ${index + 1}`;
               const bucket = formatActiveTriggerBucket(item);
-              const source = formatEndpoint(item.sourceIp, item.sourcePort);
-              const destination = formatEndpoint(item.destinationDomain || item.destinationIp, item.destinationPort);
-              const destinationTitle = item.destinationDomain && item.destinationIp
-                ? `${destination} (${formatEndpoint(item.destinationIp, item.destinationPort)})`
+              const source = formatEndpoint(item.sourceIp || flow?.metadata?.sourceIP, item.sourcePort || flow?.metadata?.sourcePort);
+              const destinationDomain = item.destinationDomain || flow?.metadata?.host;
+              const destinationIp = item.destinationIp || flow?.metadata?.destinationIP;
+              const destinationPort = item.destinationPort || flow?.metadata?.destinationPort;
+              const destination = formatEndpoint(destinationDomain || destinationIp, destinationPort);
+              const destinationTitle = destinationDomain && destinationIp
+                ? `${destination} (${formatEndpoint(destinationIp, destinationPort)})`
                 : destination;
               const endsAt = formatTimestamp(item.blockedUntil);
               return (

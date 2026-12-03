@@ -93,6 +93,7 @@ const TRIGGER_KEY_OPTIONS = [
   { value: 'srcPortDstIpDstPort', label: 'Source port + destination IP + destination port' },
   { value: 'srcIpSrcPortDstIpDstPort', label: 'Full four-tuple' }
 ];
+const FLOW_TRIGGER_KEY_OPTION = { value: 'flow', label: 'Per flow' };
 
 function TextField({ label, value, onChange, disabled, placeholder = '' }) {
   return (
@@ -413,10 +414,13 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
   const trigger = isRecord(value.trigger) ? value.trigger : {};
   const isBandwidth = normalizeTriggerMetric(trigger.metric) === 'bandwidth';
   const triggerKey = normalizeTriggerKey(trigger.key);
-  const triggerKeyOption = TRIGGER_KEY_OPTIONS.find((item) => item.value.toLowerCase() === triggerKey)?.value;
   const triggerEffect = isRecord(trigger.effect) ? trigger.effect : {};
   const triggerEffectSpeed = isRecord(triggerEffect.speed) ? triggerEffect.speed : {};
   const triggerEffectAction = normalizeBandwidthEffect(triggerEffect.action);
+  const triggerKeyOptions = triggerKey === 'flow' || (isBandwidth && triggerEffectAction === 'speed')
+    ? [FLOW_TRIGGER_KEY_OPTION, ...TRIGGER_KEY_OPTIONS]
+    : TRIGGER_KEY_OPTIONS;
+  const triggerKeyOption = triggerKeyOptions.find((item) => item.value.toLowerCase() === triggerKey)?.value;
   const dynamicRule = isRecord(trigger.dynamicRule) ? trigger.dynamicRule : {};
   const hasDynamicRule = isRecord(trigger.dynamicRule);
   const updateAction = (nextAction) => onChange(patchRuleValue(value, 'action', nextAction));
@@ -520,7 +524,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
               { value: 'connection', label: 'Connections' },
               { value: 'bandwidth', label: 'Bandwidth' }
             ]} />
-            <SelectField label="Bucket key" value={triggerKeyOption ?? valueToText(trigger.key)} disabled={disabled} onChange={(item) => updateNested('trigger', 'key', item === 'ruleWide' ? undefined : item)} options={TRIGGER_KEY_OPTIONS} />
+            <SelectField label="Bucket key" value={triggerKeyOption ?? valueToText(trigger.key)} disabled={disabled} onChange={(item) => updateNested('trigger', 'key', item === 'ruleWide' ? undefined : item)} options={triggerKeyOptions} />
             {isBandwidth ? <>
               <SelectField label="Direction" value={normalizeBandwidthDirection(trigger.direction)} disabled={disabled} onChange={(item) => updateNested('trigger', 'direction', item)} options={[
                 { value: 'upload', label: 'Upload' },

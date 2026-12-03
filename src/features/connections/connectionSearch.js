@@ -1,14 +1,22 @@
 const toText = (value) => String(value ?? '');
 
-export const getConnectionSearchId = (connection) => toText(
-  connection?.uuid ?? connection?.id ?? connection?.ID ?? connection?.connectionId ?? connection?.connectionID
+const getLegacyConnectionId = (connection) => toText(
+  connection?.id ?? connection?.ID ?? connection?.connectionId ?? connection?.connectionID
 ).trim();
+
+export const getConnectionSearchId = (connection) => toText(connection?.flowId ?? connection?.uuid).trim()
+  || getLegacyConnectionId(connection);
 
 export const isConnectionIdSearch = (term) => term.startsWith('id:') && term.length > 3;
 
-const matchesConnectionId = (connection, id) => (
+const matchesDetailId = (connection, id) => (
   getConnectionSearchId(connection).toLowerCase() === id
-  || (Array.isArray(connection?.details) && connection.details.some((detail) => getConnectionSearchId(detail).toLowerCase() === id))
+  || getLegacyConnectionId(connection).toLowerCase() === id
+);
+
+const matchesConnectionId = (connection, id) => (
+  matchesDetailId(connection, id)
+  || (Array.isArray(connection?.details) && connection.details.some((detail) => matchesDetailId(detail, id)))
 );
 
 export const getConnectionSearchTerms = (value) => (

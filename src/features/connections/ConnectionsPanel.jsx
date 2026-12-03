@@ -5,7 +5,7 @@ import { getVisibleTriggerBuckets } from '../rules/dynamicRules';
 import { BlockedRulesView } from './BlockedRulesView';
 import { ConnectionSearchInput } from './ConnectionSearchInput';
 import { getConnectionSearchTerms, isConnectionIdSearch, matchesConnectionSearch } from './connectionSearch';
-import { indexLiveFlowsBySource } from './limitedFlows';
+import { indexLiveFlows } from './limitedFlows';
 import { CloseIcon, InfoIcon } from './actionIcons';
 import {
   getConnectionRateKey,
@@ -209,8 +209,8 @@ export function ConnectionsPanel({
   const limitSnapshot = isBlockedMode && !connStreamPaused && visibleTriggers.some((trigger) => trigger.effectAction === 'speed')
     ? liveConnectionsSnapshot
     : null;
-  const liveFlowsBySource = React.useMemo(
-    () => indexLiveFlowsBySource(limitSnapshot),
+  const liveFlows = React.useMemo(
+    () => indexLiveFlows(limitSnapshot),
     [limitSnapshot]
   );
   const hasVisibleTriggers = visibleTriggers.length > 0;
@@ -400,7 +400,7 @@ export function ConnectionsPanel({
         <BlockedRulesView
           buckets={visibleTriggers}
           status={rulesStatus}
-          liveFlowsBySource={liveFlowsBySource}
+          liveFlows={liveFlows}
           detailRates={detailRates}
           onOpenLiveFlow={openLiveFlow}
         />

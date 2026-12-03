@@ -177,6 +177,10 @@ test('accepts a download speed trigger grouped by source IP and source port', ()
 
   assert.equal(validateFirewallTrigger(rule), '');
   assert.equal(getFirewallTriggerDetail(rule), '>5.96 MiB/s down · srcIP+sport · hold 10s · → speed · for 1m');
+  const flowRule = { ...rule, trigger: { ...rule.trigger, key: 'flow' } };
+  assert.equal(validateFirewallTrigger(flowRule), '');
+  assert.match(getFirewallTriggerDetail(flowRule), /per flow/);
+  assert.match(validateFirewallTrigger({ ...flowRule, trigger: { ...flowRule.trigger, effect: { action: 'block', duration: '1m' } } }), /requires metric=bandwidth and effect.action=speed/);
   assert.match(validateFirewallTrigger({ ...rule, trigger: { ...rule.trigger, maxConnections: 5 } }), /maxConnections.*only valid/);
 
   const { sampleInterval, ...trigger } = rule.trigger;

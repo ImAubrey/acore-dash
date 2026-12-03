@@ -57,13 +57,14 @@ export const normalizeTriggerKey = (value) => {
 const pluralize = (value, unit) => `${value} ${unit}${value === 1 ? '' : 's'}`;
 
 const TRIGGER_KEYS = new Set([
-  'rulewide', 'srcip', 'srcport', 'srcipsrcport', 'dstip', 'srcipdstip', 'srcportdstip',
+  'rulewide', 'flow', 'srcip', 'srcport', 'srcipsrcport', 'dstip', 'srcipdstip', 'srcportdstip',
   'srcipsrcportdstip', 'dstport', 'srcipdstport', 'srcportdstport', 'srcipsrcportdstport',
   'dstipdstport', 'srcipdstipdstport', 'srcportdstipdstport', 'srcipsrcportdstipdstport'
 ]);
 
 const COMPACT_TRIGGER_KEYS = new Map([
   ['rulewide', 'all'],
+  ['flow', 'per flow'],
   ['srcip', 'srcIP'],
   ['srcport', 'sport'],
   ['srcipsrcport', 'srcIP+sport'],
@@ -161,7 +162,9 @@ export const getVisibleTriggerBuckets = (rulesData, now = Date.now()) => {
 
 export const formatActiveTriggerBucket = (item) => {
   const current = isRecord(item) ? item : {};
-  if ((firstText(current.triggerKey, current.key) || 'ruleWide') === 'ruleWide') return 'Whole rule';
+  const key = normalizeTriggerKey(firstText(current.triggerKey, current.key));
+  if (key === 'rulewide') return 'Whole rule';
+  if (key === 'flow') return current.flowId ? `Flow ${current.flowId}` : 'Per flow';
   const sourceIp = firstText(current.sourceIp, current.sourceIP);
   const destinationIp = firstText(current.destinationIp, current.destinationIP);
   const sourcePort = Number(current.sourcePort) || 0;
@@ -380,6 +383,9 @@ export const validateFirewallTrigger = (rule) => {
   const normalizedKey = normalizeTriggerKey(key);
   if (!TRIGGER_KEYS.has(normalizedKey)) {
     return `unsupported trigger.key: ${key}.`;
+  }
+  if (normalizedKey === 'flow' && (metric !== 'bandwidth' || normalizeBandwidthEffect(trigger.effect?.action) !== 'speed')) {
+    return 'trigger.key=flow requires metric=bandwidth and effect.action=speed.';
   }
   const sustain = firstText(trigger.sustain);
   const legacySustainKeys = ['sustainSeconds', 'sustainMinutes'];

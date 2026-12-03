@@ -36,4 +36,6 @@ test('filters an id condition by the exact identifier instead of matching it any
   assert.equal(matchesConnectionSearch('42 142 tcp', 'id:42', connection.details[1]), false);
   assert.equal(matchesConnectionSearch('42 142 tcp', 'id:42', connection.details[0]), true);
   assert.equal(matchesConnectionSearch('', 'ID:ABC-012', { uuid: 'ABC-012', id: '42' }), true);
+  assert.equal(matchesConnectionSearch('', 'id:9007199254740993', { flowId: '9007199254740993', id: '42' }), true);
+  assert.equal(matchesConnectionSearch('', 'id:42', { flowId: '9007199254740993', id: '42' }), true);
 });

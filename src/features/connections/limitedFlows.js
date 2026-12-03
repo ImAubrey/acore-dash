@@ -5,12 +5,14 @@ const endpointText = (value) => String(value ?? '').trim().toLowerCase().replace
 
 const sourceKey = (address, port) => JSON.stringify([endpointText(address), Number(port)]);
 
-export const indexLiveFlowsBySource = (snapshot) => {
+export const indexLiveFlows = (snapshot) => {
   const bySource = new Map();
+  const byFlowID = new Map();
   const groups = Array.isArray(snapshot?.connections) ? snapshot.connections : [];
   for (const group of groups) {
     if (!Array.isArray(group?.details)) continue;
     for (const detail of group.details) {
+      if (detail?.flowId) byFlowID.set(detail.flowId, detail);
       const metadata = detail?.metadata;
       if (!metadata?.sourceIP || !metadata.sourcePort) continue;
       const key = sourceKey(metadata.sourceIP, metadata.sourcePort);
@@ -19,11 +21,12 @@ export const indexLiveFlowsBySource = (snapshot) => {
       else bySource.set(key, [detail]);
     }
   }
-  return bySource;
+  return { bySource, byFlowID };
 };
 
-export const findLimitedLiveFlow = (bucket, bySource) => {
+export const findLimitedLiveFlow = (bucket, { bySource, byFlowID }) => {
   const key = normalizeTriggerKey(bucket.triggerKey);
+  if (key === 'flow') return byFlowID.get(bucket.flowId) ?? null;
   if (!key.startsWith('srcipsrcport') || !bucket.sourceIp || !bucket.sourcePort) return null;
 
   const destinationIp = endpointText(bucket.destinationIp);
