@@ -138,6 +138,30 @@
   max-height: min(64dvh, 760px);
 }
 
+.history-outbound-ranking {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.history-outbound-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.history-outbound-summary select {
+  max-width: 100%;
+}
+
+.history-outbound-summary strong {
+  color: var(--ink);
+}
+
 .history-ranking-table {
   width: 100%;
   table-layout: fixed;

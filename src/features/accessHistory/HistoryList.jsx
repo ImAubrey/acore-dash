@@ -11,6 +11,7 @@ import { ConnectionSearchInput } from '../connections/ConnectionSearchInput';
 import { HistoryPopover } from './HistoryPopover';
 import { HistoryGroupPreview } from './HistoryGroupPreview';
 import { HistoryBlockedRanking } from './HistoryBlockedRanking';
+import { HistoryOutboundRanking } from './HistoryOutboundRanking';
 import { HistoryFacetPicker } from './HistoryFacetPicker';
 import { historyRequest, queryWindow } from './historyApi';
 import {
@@ -78,6 +79,7 @@ export function HistoryList({
   detailedFilters,
   blockedCounts,
   blockedDomainRanking,
+  blockedOutboundRanking,
   zh,
   explain,
 }) {
@@ -100,9 +102,11 @@ export function HistoryList({
     [error, setError] = useState(''),
     [busy, setBusy] = useState(true);
   const [auto, setAuto] = useState(true);
+  const [preferredOutlet, setPreferredOutlet] = useState(null);
   const loading = useRef(false);
   const { options, bounds, cursors, page } = state;
   const ranking = options.ranking;
+  const byOutbound = ranking && blockedOutboundRanking;
   const byDomain = options.view === 'domains';
   const bySource = options.view === 'sources';
   const grouped = options.view !== 'events' || !browse;
@@ -120,6 +124,12 @@ export function HistoryList({
       activeSearch !== options.domain,
   );
   const legacyEmpty = !browse && !options.domain && !options.sourceIp;
+  const filters = { ...bounds };
+  if (options.domain) filters.domain = options.domain;
+  if (options.sourceIp) filters.sourceIp = options.sourceIp;
+  if (multiSelect) Object.assign(filters, historySearchFilters(options.search, detailedFilters));
+  else if (grouping && additionalSearch) filters.search = activeSearch;
+  const filterKey = JSON.stringify(filters);
   useEffect(() => {
     if (legacyEmpty) {
       setData(null);
@@ -127,12 +137,10 @@ export function HistoryList({
       return;
     }
     const ctrl = new AbortController();
-    const body = { ...bounds, limit: pageSize };
-    if (options.domain) body.domain = options.domain;
-    if (options.sourceIp) body.sourceIp = options.sourceIp;
-    if (multiSelect) Object.assign(body, historySearchFilters(options.search, detailedFilters));
-    else if (grouping && additionalSearch) body.search = activeSearch;
-    if (ranking) {
+    const body = { ...JSON.parse(filterKey), limit: pageSize };
+    if (byOutbound) {
+      body.view = 'blockedOutbounds';
+    } else if (ranking) {
       Object.assign(body, {
         view: 'domains',
         sort: 'blocked',
@@ -180,12 +188,9 @@ export function HistoryList({
     cluster,
     token,
     browse,
-    grouping,
-    multiSelect,
-    detailedFilters,
     legacyEmpty,
-    additionalSearch,
-    activeSearch,
+    filterKey,
+    byOutbound,
     ranking,
   ]);
   const live =
@@ -455,7 +460,7 @@ export function HistoryList({
     <>
       <div className="history-list-bar">
         <div className="history-views">
-          {blockedDomainRanking && (
+          {(blockedDomainRanking || blockedOutboundRanking) && (
             <div className="view-toggle" role="group" aria-label={t('历史视图', 'History view')}>
               {[
                 [false, t('访问记录', 'Access records')],
@@ -547,7 +552,7 @@ export function HistoryList({
             className="ghost small"
             type="button"
             onClick={() =>
-              apply(options, { preserveDraft: multiSelect, retainRows: true })
+              apply(options, { preserveDraft: multiSelect, retainRows: !byOutbound })
             }
           >
             {t('刷新列表', 'Refresh list')}
@@ -712,7 +717,21 @@ export function HistoryList({
       )}
       {!legacyEmpty && (
         <div className="history-results" aria-busy={busy}>
-          {ranking && data?.rows.length ? (
+          {byOutbound && data?.blockedOutbounds?.length ? (
+            !busy && (
+              <HistoryOutboundRanking
+                key={filterKey}
+                request={{ url, key: accessKey, cluster, token }}
+                filterKey={filterKey}
+                outbounds={data.blockedOutbounds}
+                preferredOutlet={preferredOutlet}
+                rememberOutlet={setPreferredOutlet}
+                pageSize={pageSize}
+                explain={explain}
+                t={t}
+              />
+            )
+          ) : ranking && data?.rows.length ? (
             <HistoryBlockedRanking
               rows={data.rows}
               offset={page * pageSize}
@@ -969,7 +988,7 @@ export function HistoryList({
                     busy
                       ? t('正在读取访问记录…', 'Loading access history…')
                       : ranking
-                        ? t('当前筛选条件下没有域名封禁记录。', 'No blocked domains match these filters.')
+                        ? t('当前筛选条件下没有封禁记录。', 'No blocks match these filters.')
                         : t(
                             '这个时间段和筛选条件下没有已结束的连接。',
                             'No completed connections match this time range and filters.',
@@ -981,7 +1000,7 @@ export function HistoryList({
           )}
         </div>
       )}
-      {data && (
+      {data && !byOutbound && (
         <footer className="history-pagination">
           <StatusText
             text={

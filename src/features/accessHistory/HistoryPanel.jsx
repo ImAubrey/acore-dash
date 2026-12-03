@@ -299,6 +299,7 @@ export function HistoryPanel({
           detailedFilters={!!status.detailedFilters}
           blockedCounts={!!status.blockedCounts}
           blockedDomainRanking={!!status.blockedDomainRanking}
+          blockedOutboundRanking={!!status.blockedOutboundRanking}
           zh={zh}
           explain={explain}
         />
