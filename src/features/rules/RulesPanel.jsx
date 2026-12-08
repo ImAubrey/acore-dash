@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import {
   EmptyState,
   HeaderSearchInput,
@@ -13,6 +13,7 @@ import {
 import { EditIcon, TrashIcon } from '../connections/actionIcons';
 import { FirewallRulesCard } from '../firewall/FirewallPanel';
 import { DynamicRulesCard } from './DynamicRulesCard';
+import { RulePreviewWindow } from './RulePreviewWindow';
 
 export function RulesPanel({
   page,
@@ -40,6 +41,8 @@ export function RulesPanel({
   combinedFirewall = false,
   firewallProps: incomingFirewallProps
 }) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewButtonRef = useRef(null);
   const {
     draggedIndex: draggedRuleIndex,
     clearDragState: clearRuleDragState,
@@ -133,6 +136,17 @@ export function RulesPanel({
               ) : null}
             </div>
             <div className="rules-editor-actions routing-rules-actions">
+              <button
+                ref={previewButtonRef}
+                type="button"
+                className="ghost small"
+                aria-haspopup="dialog"
+                aria-expanded={previewOpen}
+                title="Query GeoIP and GeoSite databases by IP address or domain"
+                onClick={() => setPreviewOpen(true)}
+              >
+                IP / Domain lookup
+              </button>
               <HeaderSearchInput
                 value={ruleSearchQuery}
                 setValue={setRuleSearchQuery}
@@ -285,6 +299,10 @@ export function RulesPanel({
       {showRules && rulesData.updatedAt ? (
         <div className="rules-footer">Updated {rulesData.updatedAt}</div>
       ) : null}
+      {showRules && <RulePreviewWindow open={previewOpen} apiBase={apiBase} onClose={() => {
+        setPreviewOpen(false);
+        previewButtonRef.current?.focus();
+      }} />}
     </section>
   );
 }
