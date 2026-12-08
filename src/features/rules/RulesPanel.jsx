@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EmptyState,
   HeaderSearchInput,
@@ -14,6 +14,7 @@ import { EditIcon, TrashIcon } from '../connections/actionIcons';
 import { FirewallRulesCard } from '../firewall/FirewallPanel';
 import { DynamicRulesCard } from './DynamicRulesCard';
 import { RulePreviewWindow } from './RulePreviewWindow';
+import { findPreviewRuleIndex } from './rulePreviewApi';
 
 export function RulesPanel({
   page,
@@ -43,6 +44,8 @@ export function RulesPanel({
 }) {
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewButtonRef = useRef(null);
+  const ruleListRef = useRef(null);
+  const [ruleToReveal, setRuleToReveal] = useState(null);
   const {
     draggedIndex: draggedRuleIndex,
     clearDragState: clearRuleDragState,
@@ -108,6 +111,39 @@ export function RulesPanel({
     )
     : null;
 
+  useEffect(() => {
+    if (!ruleToReveal) return undefined;
+    const row = ruleListRef.current?.querySelector(`[data-rule-index="${ruleToReveal.index}"]`);
+    if (!row) return undefined;
+    let animation;
+    const frame = requestAnimationFrame(() => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      row.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth', block: 'center' });
+      row.focus({ preventScroll: true });
+      const emphasis = { backgroundColor: 'rgba(65, 125, 220, 0.2)', boxShadow: '0 0 0 3px var(--accent-2)' };
+      const normal = { backgroundColor: getComputedStyle(row).backgroundColor, boxShadow: '0 0 0 0 transparent' };
+      animation = row.animate(reducedMotion ? [emphasis, emphasis] : [emphasis, normal, emphasis], {
+        duration: reducedMotion ? 2400 : 800,
+        iterations: reducedMotion ? 1 : 3,
+        easing: 'ease-in-out'
+      });
+      animation.onfinish = () => setRuleToReveal(null);
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      animation?.cancel();
+    };
+  }, [ruleToReveal]);
+
+  const selectPreviewRule = reference => {
+    const index = findPreviewRuleIndex(reference, configRules, configRulesBaseline);
+    if (index < 0) return false;
+    setRuleSearchQuery('');
+    setRuleToReveal({ index });
+    setPreviewOpen(false);
+    return true;
+  };
+
   if (!showRules && !showFirewall) {
     return null;
   }
@@ -171,7 +207,7 @@ export function RulesPanel({
           ) : filteredRuleEntries.length === 0 ? (
             <EmptyState small message="No matching routing rules." />
           ) : (
-            <div className="rules-list rules-list-sortable">
+            <div ref={ruleListRef} className="rules-list rules-list-sortable">
               {filteredRuleEntries.map(({ rule, index }) => {
                 const ruleTag = String(rule.ruleTag || '').trim();
                 const key = `rule:${index}:${ruleTag}`;
@@ -219,6 +255,8 @@ export function RulesPanel({
                 return (
                   <div
                     className={dragClassName}
+                    data-rule-index={index}
+                    tabIndex={-1}
                     key={key}
                     onDragOver={(event) => handleRuleDragOver(event, index)}
                     onDragLeave={() => handleRuleDragLeave(index)}
@@ -299,7 +337,7 @@ export function RulesPanel({
       {showRules && rulesData.updatedAt ? (
         <div className="rules-footer">Updated {rulesData.updatedAt}</div>
       ) : null}
-      {showRules && <RulePreviewWindow open={previewOpen} apiBase={apiBase} onClose={() => {
+      {showRules && <RulePreviewWindow open={previewOpen} apiBase={apiBase} onSelectRule={selectPreviewRule} onClose={() => {
         setPreviewOpen(false);
         previewButtonRef.current?.focus();
       }} />}

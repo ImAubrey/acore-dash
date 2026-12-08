@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { queryRulePreview, rulePreviewSummary } from './rulePreviewApi.js';
+import { findPreviewRuleIndex, queryRulePreview, rulePreviewSummary } from './rulePreviewApi.js';
 
 const payload = { target: 'example.test', kind: 'domain', databases: [
   { file: 'geosite.dat', categories: ['web', 'cn'], references: [] },
@@ -47,4 +47,30 @@ test('cancelled requests propagate without being converted into query failures',
   await assert.rejects(queryRulePreview('/rules/preview', { signal: controller.signal }, async (_, { signal }) => {
     signal.throwIfAborted();
   }), { name: 'AbortError' });
+});
+
+test('rule navigation locates tagged rules after draft edits and reordering', () => {
+  const baseline = [
+    { ruleTag: 'web', domain: ['geosite:web'] },
+    { ruleTag: 'ads', domain: ['geosite:ads'] }
+  ];
+  const draft = [{ ...baseline[1], outboundTag: 'block' }, baseline[0]];
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 2, ruleTag: 'ads' }, draft, baseline), 0);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 1, ruleTag: 'web' }, draft, baseline), 1);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 2, ruleTag: 'ads' }, [baseline[0]], baseline), -1);
+});
+
+test('rule navigation resolves anonymous and duplicate-tag rules without selecting unrelated rows', () => {
+  const baseline = [
+    { domain: ['geosite:web'] },
+    { ruleTag: 'shared', domain: ['geosite:ads'] },
+    { ruleTag: 'shared', ip: ['geoip:cn'] }
+  ];
+  const draft = [baseline[2], baseline[0], baseline[1]];
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 1 }, draft, baseline), 1);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 2, ruleTag: 'shared' }, draft, baseline), 2);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 3, ruleTag: 'shared' }, draft, baseline), 0);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 1 }, [{ domain: ['geosite:other'] }], baseline), -1);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 9 }, draft, baseline), -1);
+  assert.equal(findPreviewRuleIndex({ ruleIndex: 2, ruleTag: 'shared' }, [baseline[2]], baseline), -1);
 });

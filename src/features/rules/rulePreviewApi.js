@@ -25,3 +25,18 @@ export function rulePreviewSummary(result) {
   if (failed === databases.length) return 'No databases could be queried. See the errors below.';
   return `Matched ${matched} of ${databases.length} referenced database(s).${failed ? ` ${failed} could not be queried.` : ''}`;
 }
+
+export function findPreviewRuleIndex(reference, rules, baselineRules = rules) {
+  const tag = String(reference.ruleTag || '').trim();
+  const taggedRules = tag ? rules.map((rule, index) => ({ rule, index }))
+    .filter(({ rule }) => String(rule.ruleTag || '').trim() === tag) : [];
+  const baselineTagCount = tag ? baselineRules.filter(rule => String(rule.ruleTag || '').trim() === tag).length : 0;
+  if (taggedRules.length === 1 && baselineTagCount <= 1) return taggedRules[0].index;
+
+  const index = reference.ruleIndex - 1;
+  const original = baselineRules[index];
+  if (!original || String(original.ruleTag || '').trim() !== tag) return -1;
+  const originalJSON = JSON.stringify(original);
+  if (JSON.stringify(rules[index]) === originalJSON) return index;
+  return rules.findIndex(rule => JSON.stringify(rule) === originalJSON);
+}
