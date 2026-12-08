@@ -1,10 +1,10 @@
+.modal-backdrop.rule-preview-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
 .rule-preview-window {
-  position: fixed;
-  z-index: 90;
-  right: 24px;
-  bottom: 24px;
   width: min(540px, calc(100vw - 16px));
-  max-height: calc(100dvh - 16px);
+  max-height: calc(100dvh - 48px);
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -14,7 +14,6 @@
   border-radius: 18px;
   box-shadow: 0 18px 64px rgba(0, 0, 0, .22);
 }
-.rule-preview-window.is-minimized { width: min(300px, calc(100vw - 16px)); }
 .rule-preview-titlebar {
   display: flex;
   align-items: center;
@@ -23,11 +22,7 @@
   padding: 14px 18px;
   background: var(--card);
   border-bottom: 1px solid var(--stroke);
-  cursor: grab;
-  touch-action: none;
-  user-select: none;
 }
-.rule-preview-titlebar:active { cursor: grabbing; }
 .rule-preview-subtitle { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
 .rule-preview-controls { display: flex; gap: 6px; }
 .rule-preview-controls button { min-width: 32px; font-size: 18px; line-height: 1; }
@@ -58,6 +53,7 @@
 .rule-preview-reference .rule-preview-help { margin: 0; }
 .rule-preview-footnote { margin: 16px 0 0; font-size: 11px; }
 @media (max-width: 600px) {
-  .rule-preview-window { right: 8px; bottom: 8px; border-radius: 14px; }
+  .modal-backdrop.rule-preview-backdrop { padding: 8px; }
+  .rule-preview-window { max-height: calc(100dvh - 16px); border-radius: 14px; }
   .rule-preview-body { padding: 12px; }
 }
