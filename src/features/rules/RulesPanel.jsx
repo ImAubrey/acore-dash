@@ -168,6 +168,9 @@ export function RulesPanel({
               ) : null}
             </div>
             <div className="rules-editor-actions routing-rules-actions">
+              <button className="ghost small" onClick={() => loadRulesConfig(apiBase)}>
+                Reload config
+              </button>
               <button
                 ref={previewButtonRef}
                 type="button"
@@ -189,9 +192,6 @@ export function RulesPanel({
               <DraftUndoButton />
               <button className="primary small" onClick={() => openRulesModal('rule', 'insert')}>
                 Add rule
-              </button>
-              <button className="ghost small" onClick={() => loadRulesConfig(apiBase)}>
-                Reload config
               </button>
             </div>
           </div>
