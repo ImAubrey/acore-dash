@@ -151,9 +151,6 @@ export function SettingsPanel(props) {
       <PanelHeader
         title="Settings"
       />
-      <button type="button" className="small" onClick={props.onHistorySettings}>
-        {props.uiLanguage === 'zh' ? '本机访问历史设置' : 'Local access history settings'}
-      </button>
       <SavedMetricsPanels
         metricsPanelHistory={metricsPanelHistory}
         currentMetricsPanelId={currentMetricsPanelId}
@@ -219,6 +216,9 @@ export function SettingsPanel(props) {
             disabled={dnsCacheFlushBusy}
           >
             {dnsCacheFlushBusy ? 'Flushing DNS...' : 'Flush DNS cache'}
+          </button>
+          <button className="ghost" type="button" onClick={props.onHistorySettings}>
+            {props.uiLanguage === 'zh' ? '本机访问历史设置' : 'Local access history settings'}
           </button>
           <button className="danger" onClick={triggerRestart} disabled={restartCooldown > 0}>
             {getRestartLabel('Restart core')}
