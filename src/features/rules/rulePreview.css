@@ -23,11 +23,10 @@
   background: var(--card);
   border-bottom: 1px solid var(--stroke);
 }
-.rule-preview-subtitle { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
 .rule-preview-controls { display: flex; gap: 6px; }
 .rule-preview-controls button { min-width: 32px; font-size: 18px; line-height: 1; }
 .rule-preview-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 16px 18px; }
-.rule-preview-help, .rule-preview-footnote { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
+.rule-preview-help { color: var(--muted); font-size: 12px; line-height: 1.5; margin: 0 0 12px; }
 .rule-preview-form label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 7px; }
 .rule-preview-input-row { display: flex; gap: 8px; }
 .rule-preview-input-row input { flex: 1; min-width: 0; width: 100%; }
@@ -71,7 +70,6 @@
 .rule-preview-reference code { display: block; margin-top: 4px; color: var(--muted); }
 .rule-preview-reference > span:last-child { text-align: right; flex-shrink: 0; max-width: 45%; }
 .rule-preview-reference .rule-preview-help { margin: 0; }
-.rule-preview-footnote { margin: 16px 0 0; font-size: 11px; }
 @media (max-width: 600px) {
   .modal-backdrop.rule-preview-backdrop { padding: 8px; }
   .rule-preview-window { max-height: calc(100dvh - 16px); border-radius: 14px; }

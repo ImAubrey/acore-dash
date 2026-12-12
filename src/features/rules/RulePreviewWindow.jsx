@@ -77,7 +77,7 @@ export function RulePreviewWindow({ open, onClose, onSelectRule, apiBase }) {
       }}
     >
       <section ref={windowRef} className="rule-preview-window"
-        role="dialog" aria-modal="true" aria-label="IP / Domain lookup" aria-describedby="rule-preview-help"
+        role="dialog" aria-modal="true" aria-label="IP / Domain lookup"
         onKeyDown={event => {
           if (event.key === 'Escape') {
             event.stopPropagation();
@@ -98,17 +98,15 @@ export function RulePreviewWindow({ open, onClose, onSelectRule, apiBase }) {
           }
         }}>
         <header className="rule-preview-titlebar">
-          <div><strong>IP / Domain lookup</strong><span className="rule-preview-subtitle">Database lookup</span></div>
+          <div><strong>IP / Domain lookup</strong></div>
           <div className="rule-preview-controls">
             <button type="button" className="ghost small" aria-label="Close IP / Domain lookup" onClick={onClose}>×</button>
           </div>
         </header>
         <div className="rule-preview-body">
-          <p id="rule-preview-help" className="rule-preview-help">Look up a domain or IP across the databases referenced by active routing rules.</p>
           <form onSubmit={runQuery} className="rule-preview-form">
-            <label htmlFor="rule-preview-target">Domain / IP address</label>
             <div className="rule-preview-input-row">
-              <input id="rule-preview-target" ref={inputRef} value={target} maxLength={1024}
+              <input id="rule-preview-target" aria-label="Domain or IP address" ref={inputRef} value={target} maxLength={1024}
                 onChange={event => setTarget(event.target.value)} placeholder="example.com / 1.1.1.1 / 2001:db8::1"
                 autoComplete="off" autoCapitalize="none" spellCheck={false} />
               <button type="submit" className="primary small" disabled={busy || !target.trim()}>{busy ? 'Querying…' : 'Query'}</button>
@@ -129,7 +127,7 @@ export function RulePreviewWindow({ open, onClose, onSelectRule, apiBase }) {
                 </p>}
               </div>
               {!visibleDatabases.length && result.databases.length > 0 && <p className="rule-preview-help">
-                No matching rule references. Enable “Show unmatched rules” to inspect all conditions.
+                No matching rules
               </p>}
               {visibleDatabases.map(db => <article key={`${db.type}:${db.file}`} className="rule-preview-database">
                 <div className="rule-preview-database-head"><strong className="mono">{db.file}</strong>
@@ -162,7 +160,6 @@ export function RulePreviewWindow({ open, onClose, onSelectRule, apiBase }) {
               </article>)}
             </>}
           </div>
-          <p className="rule-preview-footnote">Database conditions only. Other rule conditions and rule order determine routing. Unsaved edits are not included.</p>
         </div>
       </section>
     </div>, document.body
