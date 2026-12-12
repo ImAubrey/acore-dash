@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { EmptyState, PanelHeader, StatusText } from '../common/panelPrimitives';
 import { HistoryList } from './HistoryList';
+import { HistoryLoading } from './HistoryLoading';
 import { collectorBase, historyRequest } from './historyApi';
 import './history.css';
 
@@ -278,12 +279,10 @@ export function HistoryPanel({
         </div>
       )}
       {!status && !notice && (
-        <div role="status">
-          <EmptyState
-            small
-            message={t('正在连接历史数据源…', 'Connecting to history source…')}
-          />
-        </div>
+        <HistoryLoading
+          rows={6}
+          label={t('正在连接历史数据源…', 'Connecting to history source…')}
+        />
       )}
       {status?.readable && status.sourceKey === sourceKey && (
         <HistoryList

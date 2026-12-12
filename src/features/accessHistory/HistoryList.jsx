@@ -10,6 +10,7 @@ import { HistorySearchChip } from './HistorySearchChip';
 import { ConnectionSearchInput } from '../connections/ConnectionSearchInput';
 import { HistoryPopover } from './HistoryPopover';
 import { HistoryGroupPreview } from './HistoryGroupPreview';
+import { HistoryLoading } from './HistoryLoading';
 import { HistoryFacetPicker } from './HistoryFacetPicker';
 import { historyRequest, queryWindow } from './historyApi';
 import {
@@ -666,7 +667,10 @@ export function HistoryList({
         </div>
       )}
       {!legacyEmpty && (
-        <div className="history-results" aria-busy={busy}>
+        <div
+          className={`history-results ${busy && data?.rows.length ? 'is-refreshing' : ''}`}
+          aria-busy={busy}
+        >
           {data?.rows.length ? (
             <ScrollArea
               className="history-table-scroll"
@@ -907,19 +911,17 @@ export function HistoryList({
                 </tbody>
               </table>
             </ScrollArea>
+          ) : busy ? (
+            <HistoryLoading label={t('正在读取访问记录…', 'Loading access history…')} />
           ) : (
             !error && (
               <div role="status">
                 <EmptyState
                   small
-                  message={
-                    busy
-                      ? t('正在读取访问记录…', 'Loading access history…')
-                      : t(
-                          '这个时间段和筛选条件下没有已结束的连接。',
-                          'No completed connections match this time range and filters.',
-                        )
-                  }
+                  message={t(
+                    '这个时间段和筛选条件下没有已结束的连接。',
+                    'No completed connections match this time range and filters.',
+                  )}
                 />
               </div>
             )

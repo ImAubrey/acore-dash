@@ -544,3 +544,165 @@
 .history-search-chip button:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
 .history-tag-picker { display: grid; gap: 6px; }
 .history-tag-picker > div { display: flex; gap: 6px; }
+
+/* Loading: skeleton rows on first load, a thin progress line while refreshing existing rows. */
+.history-loading {
+  display: grid;
+  gap: 4px;
+  padding-top: 4px;
+}
+
+.history-loading-row {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr) 150px 110px 110px 56px;
+  gap: 18px;
+  align-items: center;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: rgba(28, 43, 42, 0.035);
+  opacity: 0;
+  animation: history-loading-in 0.36s var(--ease-soft) forwards;
+  animation-delay: calc(var(--row, 0) * 45ms);
+}
+
+.history-loading-bar {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+  background:
+    linear-gradient(
+      100deg,
+      rgba(28, 43, 42, 0.09) 0%,
+      rgba(28, 43, 42, 0.09) 35%,
+      rgba(47, 154, 160, 0.26) 50%,
+      rgba(28, 43, 42, 0.09) 65%,
+      rgba(28, 43, 42, 0.09) 100%
+    );
+  background-size: 300% 100%;
+  animation: history-loading-shimmer 1.5s linear infinite;
+  animation-delay: calc(var(--row, 0) * 70ms);
+}
+
+.history-loading-bar.is-time {
+  width: 84%;
+}
+
+.history-loading-bar.is-source {
+  width: 78%;
+}
+
+.history-loading-bar.is-tag {
+  width: 62%;
+}
+
+.history-loading-bar.is-count {
+  width: 28px;
+  justify-self: end;
+}
+
+.history-results {
+  position: relative;
+}
+
+.history-results.is-refreshing::before {
+  content: '';
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 3px;
+  border-radius: 999px;
+  background:
+    linear-gradient(90deg, transparent, var(--accent-2), var(--accent-4), transparent)
+    0 0 / 45% 100% no-repeat,
+    rgba(47, 154, 160, 0.14);
+  opacity: 0;
+  /* Starts late so the 10 s auto refresh does not flash when the answer is quick. */
+  animation:
+    history-refresh-in 0.2s ease 0.3s forwards,
+    history-refresh-slide 1.1s var(--ease-soft) 0.3s infinite;
+  pointer-events: none;
+}
+
+.history-results.is-refreshing .history-table tbody {
+  animation: history-refresh-dim 0.2s ease 0.3s forwards;
+}
+
+@keyframes history-loading-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes history-loading-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes history-refresh-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes history-refresh-slide {
+  from {
+    background-position: -80% 0, 0 0;
+  }
+  to {
+    background-position: 180% 0, 0 0;
+  }
+}
+
+@keyframes history-refresh-dim {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (max-width: 820px) {
+  .history-loading-row {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    height: 46px;
+  }
+
+  .history-loading-bar.is-time,
+  .history-loading-bar.is-source,
+  .history-loading-bar.is-tag {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-loading-row {
+    opacity: 1;
+    animation: none;
+  }
+
+  .history-loading-bar,
+  .history-results.is-refreshing::before {
+    animation: none;
+    background-position: 50% 0;
+  }
+
+  .history-results.is-refreshing::before {
+    opacity: 1;
+    background: var(--accent-2);
+  }
+
+  .history-results.is-refreshing .history-table tbody {
+    animation: none;
+    opacity: 0.5;
+  }
+}
