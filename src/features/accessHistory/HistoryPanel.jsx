@@ -26,6 +26,10 @@ const errors = {
     '此构建未包含本机访问历史',
     'Local history is omitted from this build',
   ],
+  query_timeout: [
+    '查询超过 8 秒被中止，请缩短时间范围或减少条件',
+    'The query was stopped after 8 s. Choose a shorter time range or fewer conditions.',
+  ],
   temporarily_unreadable: [
     '历史库暂时不可读',
     'History temporarily unavailable',
@@ -296,6 +300,7 @@ export function HistoryPanel({
           grouping={!!status.grouping}
           multiSelect={!!status.multiSelect}
           detailedFilters={!!status.detailedFilters}
+          retainedFromMs={Math.max(status.retainedFromMs || 0, status.collectionStartMs || 0)}
           zh={zh}
           explain={explain}
         />

@@ -11,6 +11,7 @@ import { ConnectionSearchInput } from '../connections/ConnectionSearchInput';
 import { HistoryPopover } from './HistoryPopover';
 import { HistoryGroupPreview } from './HistoryGroupPreview';
 import { HistoryLoading } from './HistoryLoading';
+import { HistoryRangePicker } from './HistoryRangePicker';
 import { HistoryFacetPicker } from './HistoryFacetPicker';
 import { historyRequest, queryWindow } from './historyApi';
 import {
@@ -74,6 +75,7 @@ export function HistoryList({
   grouping,
   multiSelect,
   detailedFilters,
+  retainedFromMs = 0,
   zh,
   explain,
 }) {
@@ -141,6 +143,7 @@ export function HistoryList({
     quietReload.current = false;
     setBusy(true);
     setError('');
+    const startedAt = Date.now();
     historyRequest(url, {
       key: accessKey,
       cluster,
@@ -152,7 +155,11 @@ export function HistoryList({
         if (!ctrl.signal.aborted) setData(next);
       })
       .catch((e) => {
-        if (!ctrl.signal.aborted) setError(e.message);
+        if (ctrl.signal.aborted) return;
+        // The server gives up on a query after 8 s and reports it like any other read failure.
+        const timedOut =
+          e.message === 'temporarily_unreadable' && Date.now() - startedAt >= 7000;
+        setError(timedOut ? 'query_timeout' : e.message);
       })
       .finally(() => {
         if (!ctrl.signal.aborted) {
@@ -575,39 +582,13 @@ export function HistoryList({
             </div>
           </>
         )}
-        <label>
-          {t('时间范围', 'Time range')}
-          <select
-            value={draft.range}
-            onChange={(e) => changeWindow(e.target.value, draft.from, draft.to)}
-          >
-            <option value="1">{t('最近 1 小时', 'Last hour')}</option>
-            <option value="24">{t('最近 24 小时', 'Last 24 hours')}</option>
-            <option value="all">
-              {t('全部保留历史', 'All retained history')}
-            </option>
-            <option value="custom">{t('自定义', 'Custom')}</option>
-          </select>
-        </label>
-        {draft.range === 'custom' &&
-          ['from', 'to'].map((k) => (
-            <label key={k}>
-              {k === 'from' ? t('开始', 'From') : t('结束', 'To')}
-              <input
-                type="datetime-local"
-                step="0.001"
-                required
-                value={draft[k]}
-                onChange={(e) =>
-                  changeWindow(
-                    draft.range,
-                    k === 'from' ? e.target.value : draft.from,
-                    k === 'to' ? e.target.value : draft.to,
-                  )
-                }
-              />
-            </label>
-          ))}
+        <HistoryRangePicker
+          draft={draft}
+          onChange={changeWindow}
+          minMs={retainedFromMs}
+          zh={zh}
+          t={t}
+        />
         <div className="history-filter-actions">
           <button
             type="submit"
