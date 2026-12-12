@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
 import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionECHLabel, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
 
 const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? '/api' : '');
@@ -12,6 +13,7 @@ const ACCESS_KEY_HEADER = 'X-Access-Key';
 const ACCESS_KEY_QUERY = 'access_key';
 const ROUTING_DRAFT_STORAGE_KEY = 'acore_ui_routing_draft';
 const FIREWALL_DRAFT_STORAGE_KEY = 'acore_ui_firewall_draft';
+const HOT_RELOAD_PENDING_STORAGE_KEY = 'acore_ui_hot_reload_pending';
 const EDITOR_MODE_STORAGE_PREFIX = 'acore_ui_editor_mode_';
 const ROUTING_DRAFT_NOTICE =
   'Unsaved rule edits are stored in your browser. Click Hot reload core to upload.';
@@ -481,6 +483,24 @@ const PAGES = {
     label: 'Settings',
     title: 'Acore control plane'
   }
+};
+
+const getHotReloadPending = (base) => {
+  if (typeof window === 'undefined') return [];
+  const scopedKey = getServerScopedStorageKey(HOT_RELOAD_PENDING_STORAGE_KEY, base);
+  return scopedKey ? parsePendingTargets(window.localStorage.getItem(scopedKey)) : [];
+};
+
+const saveHotReloadPending = (targets, base) => {
+  if (typeof window === 'undefined') return;
+  const scopedKey = getServerScopedStorageKey(HOT_RELOAD_PENDING_STORAGE_KEY, base);
+  if (!scopedKey) return;
+  const next = normalizePendingTargets(targets);
+  if (next.length === 0) {
+    window.localStorage.removeItem(scopedKey);
+    return;
+  }
+  window.localStorage.setItem(scopedKey, JSON.stringify(next));
 };
 
 const getEditorModePreference = (editor, fallback = 'advanced', allowed = ['visual', 'advanced']) => {
@@ -2392,6 +2412,8 @@ export {
   parseFirewallDraft,
   getFirewallDraft,
   saveFirewallDraft,
+  getHotReloadPending,
+  saveHotReloadPending,
   getEditorModePreference,
   setEditorModePreference,
   normalizeApiBase,

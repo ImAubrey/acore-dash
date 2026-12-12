@@ -26,6 +26,7 @@ import { validateFirewallTrigger } from './dynamicRules';
 export function useRulesModalCrud({
   apiBase,
   notify,
+  markHotReloadPending,
   configRules,
   setConfigRules,
   configBalancers,
@@ -374,6 +375,7 @@ export function useRulesModalCrud({
       } else {
         setConfigOutbounds(nextItems);
       }
+      markHotReloadPending?.('all', apiBase);
       setConfigStatus(target, `${target} deleted. Hot reload core to apply.`);
       announce(target, `${target} deleted. Hot reload core to apply.`);
       if (target === 'rule' || target === 'balancer') {
@@ -971,6 +973,7 @@ export function useRulesModalCrud({
           fetchRules(apiBase).catch(() => {});
         }
       }
+      markHotReloadPending?.('all', apiBase);
       setConfigStatus(target, 'Saved to config. Hot reload core to apply.');
       setRulesModalStatus('Saved');
       announce(target, 'Saved to config. Hot reload core to apply.');

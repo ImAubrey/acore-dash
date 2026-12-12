@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   EmptyState,
   HeaderSearchInput,
-  HotReloadButton,
+  DraftUndoButton,
   PanelHeader
 } from '../common/panelPrimitives';
 import { getRuleOrderChanges, useSortableRuleList } from '../common/useSortableRuleList';
@@ -24,8 +24,6 @@ export function RulesPanel({
   isRoutingDraftNotice,
   ruleSearchQuery,
   setRuleSearchQuery,
-  triggerHotReloadFromRules,
-  hotReloadBusy,
   openRulesModal,
   configRules,
   configRulesBaseline,
@@ -83,9 +81,7 @@ export function RulesPanel({
         placeholder="Search firewall rules..."
         ariaLabel="Search firewall rules"
       />
-      <HotReloadButton
-        busy={firewallProps.hotReloadBusy}
-        onClick={firewallProps.triggerHotReloadFromFirewall}
+      <DraftUndoButton
         draftVisible={firewallProps.hasFirewallDraft}
         draftBusy={firewallProps.discardFirewallDraftBusy}
         onUndoDraft={firewallProps.discardFirewallDraft}
@@ -190,10 +186,7 @@ export function RulesPanel({
                 ariaLabel="Search routing rules"
                 className="connections-search routing-rules-search"
               />
-              <HotReloadButton
-                busy={hotReloadBusy}
-                onClick={triggerHotReloadFromRules}
-              />
+              <DraftUndoButton />
               <button className="primary small" onClick={() => openRulesModal('rule', 'insert')}>
                 Add rule
               </button>

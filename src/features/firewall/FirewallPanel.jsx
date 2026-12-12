@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import {
   EmptyState,
   HeaderSearchInput,
-  HotReloadButton
+  DraftUndoButton
 } from '../common/panelPrimitives';
 import { getRuleOrderChanges, useSortableRuleList } from '../common/useSortableRuleList';
 import {
@@ -20,8 +20,6 @@ export function FirewallRulesCard({
   isFailedStatusText,
   firewallSearchQuery,
   setFirewallSearchQuery,
-  triggerHotReloadFromFirewall,
-  hotReloadBusy,
   openRulesModal,
   configFirewall,
   configFirewallBaseline,
@@ -81,9 +79,7 @@ export function FirewallRulesCard({
                 placeholder="Search firewall..."
                 ariaLabel="Search firewall rules"
               />
-              <HotReloadButton
-                busy={hotReloadBusy}
-                onClick={triggerHotReloadFromFirewall}
+              <DraftUndoButton
                 draftVisible={hasFirewallDraft}
                 draftBusy={discardFirewallDraftBusy}
                 onUndoDraft={discardFirewallDraft}

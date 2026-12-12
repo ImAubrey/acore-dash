@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   EmptyState,
-  HotReloadButton,
+  DraftUndoButton,
   PanelHeader
 } from '../common/panelPrimitives';
 import { EditIcon, TrashIcon } from '../connections/actionIcons';
@@ -45,10 +45,7 @@ export function SubscriptionsPanel(props) {
           <button className="ghost small danger-text" onClick={clearSubscriptionBlock}>
             Clear
           </button>
-          <HotReloadButton
-            busy={hotReloadBusy}
-            onClick={triggerHotReloadFromSubscriptions}
-          />
+          <DraftUndoButton />
           </>
         )}
       />

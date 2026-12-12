@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   EmptyState,
-  HotReloadButton,
+  DraftUndoButton,
   PanelHeader
 } from '../common/panelPrimitives';
 import {
@@ -22,8 +22,6 @@ export function InboundsPanel(props) {
     isFailedStatusText,
     loadInboundsConfig,
     apiBase,
-    triggerHotReloadFromInbounds,
-    hotReloadBusy,
     openRulesModal,
     configInboundsPath,
     configInbounds,
@@ -50,10 +48,7 @@ export function InboundsPanel(props) {
           >
             Reload config
           </button>
-          <HotReloadButton
-            busy={hotReloadBusy}
-            onClick={triggerHotReloadFromInbounds}
-          />
+          <DraftUndoButton />
           <button
             className="primary small"
             onClick={() => openRulesModal('inbound', 'insert')}

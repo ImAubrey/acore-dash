@@ -5,7 +5,7 @@ import { json, jsonParseLinter } from '@codemirror/lang-json';
 import { linter, lintGutter } from '@codemirror/lint';
 import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
-import { EmptyState, HotReloadButton, StatusText } from '../common/panelPrimitives';
+import { EmptyState, StatusText } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
 import { useSortableRuleList } from '../common/useSortableRuleList';
 import { EditIcon, InfoIcon, TrashIcon } from '../connections/actionIcons';
@@ -245,7 +245,6 @@ export function DnsEditorCard({
   dnsConfigReady,
   hotReloadBusy,
   openInfoModal,
-  triggerHotReloadFromDns,
   loadDnsConfig,
   resetDnsEditor,
   configDnsDirty,
@@ -736,14 +735,6 @@ export function DnsEditorCard({
           <button className="primary small" type="button" onClick={saveDnsConfig} disabled={!dnsConfigReady || !configDnsDirty || configDnsSaving || hotReloadBusy || Boolean(validationError)}>
             {configDnsSaving ? 'Saving...' : 'Save DNS'}
           </button>
-          <HotReloadButton
-            className="ghost small"
-            idleLabel="Apply saved DNS"
-            busy={hotReloadBusy}
-            disabled={!dnsConfigReady || configDnsDirty || configDnsSaving || Boolean(validationError)}
-            onClick={triggerHotReloadFromDns}
-            draftVisible={false}
-          />
           {dnsConfigReady && section === 'servers' ? (
             <button className="primary small" type="button" onClick={() => openServerModal()} disabled={configDnsSaving || !config}>Add server</button>
           ) : null}

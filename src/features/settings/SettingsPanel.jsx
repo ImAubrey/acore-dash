@@ -6,7 +6,6 @@ import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import {
   EyeIcon,
-  HotReloadButton,
   PanelHeader,
   StatusText
 } from '../common/panelPrimitives';
@@ -107,8 +106,6 @@ export function SettingsPanel(props) {
     connRefreshInterval,
     applyConnRefreshInterval,
     CONNECTION_REFRESH_OPTIONS,
-    triggerHotReload,
-    hotReloadBusy,
     triggerDnsCacheFlushFromSettings,
     dnsCacheFlushBusy,
     triggerRestart,
@@ -215,12 +212,6 @@ export function SettingsPanel(props) {
           <button className="ghost" type="button" onClick={applyMetricsSettings}>
             Apply
           </button>
-          <HotReloadButton
-            busy={hotReloadBusy}
-            onClick={triggerHotReload}
-            className="ghost"
-            idleLabel="Hot reload"
-          />
           <button
             className="ghost"
             type="button"

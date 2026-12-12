@@ -12,6 +12,9 @@ export function useControlActions({
   notify,
   hotReloadBusy,
   setHotReloadBusy,
+  hotReloadTargets,
+  markHotReloadPending,
+  clearHotReloadPending,
   setSettingsStatus,
   setConfigOutboundsStatus,
   setRulesStatus,
@@ -142,6 +145,10 @@ export function useControlActions({
         announceHotReloadStatus('Uploading pending firewall edits...');
         await uploadFirewallDraft(apiBase);
       }
+      if (hasDraft || hasFirewallDraft) {
+        // The drafts now live in the config file; keep the button armed until the reload lands.
+        markHotReloadPending?.('all', apiBase);
+      }
       const resp = await fetchJson(`${apiBase}/core/hotreload`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -168,6 +175,9 @@ export function useControlActions({
         const finalMessage = formatHotReloadTaskStatus(finalTask) || `Hot reload completed (id ${taskId}).`;
         announceHotReloadStatus(`${finalMessage} ${warnings[0]}`, finalTask.ok ? 'success' : 'error');
       }
+      if (!finalTask || finalTask.ok) {
+        clearHotReloadPending?.(targets, apiBase);
+      }
       schedulePostRestartRefresh(apiBase);
     } catch (err) {
       announceHotReloadStatus(`Hot reload failed: ${err.message}`, 'error');
@@ -176,15 +186,13 @@ export function useControlActions({
     }
   };
 
-  const makeHotReloadTrigger = () => () => performHotReload();
-
-  const triggerHotReload = makeHotReloadTrigger();
-  const triggerHotReloadFromNodes = makeHotReloadTrigger();
-  const triggerHotReloadFromRules = makeHotReloadTrigger();
-  const triggerHotReloadFromFirewall = makeHotReloadTrigger();
-  const triggerHotReloadFromSubscriptions = makeHotReloadTrigger();
-  const triggerHotReloadFromInbounds = makeHotReloadTrigger();
-  const triggerHotReloadFromDns = () => performHotReload(['dns']);
+  // Topbar button: only acts when something was edited, and reloads just what changed.
+  const triggerHotReload = () => {
+    if (!Array.isArray(hotReloadTargets) || hotReloadTargets.length === 0) return;
+    performHotReload(hotReloadTargets);
+  };
+  // Subscription "update now" actions always refetch through a full hot reload.
+  const triggerHotReloadFromSubscriptions = () => performHotReload();
 
   const triggerDelayTest = () => {
     if (delayTestCooldown > 0 || delayTestBusy) return;
@@ -273,6 +281,7 @@ export function useControlActions({
         }
         if (!task.ok) return;
       }
+      clearHotReloadPending?.(['all'], apiBase);
       schedulePostRestartRefresh(apiBase);
       startRestartCooldown(1);
     } catch (err) {
@@ -296,12 +305,7 @@ export function useControlActions({
 
   return {
     triggerHotReload,
-    triggerHotReloadFromNodes,
-    triggerHotReloadFromRules,
-    triggerHotReloadFromFirewall,
     triggerHotReloadFromSubscriptions,
-    triggerHotReloadFromInbounds,
-    triggerHotReloadFromDns,
     triggerDelayTest,
     closeRestartConfirm,
     confirmRestart,

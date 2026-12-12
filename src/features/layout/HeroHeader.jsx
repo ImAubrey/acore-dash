@@ -1,6 +1,7 @@
 import { PageNav } from './PageNav';
 import { getHeroTitleClassName, useHeroLayout } from './heroLayout';
 import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
+import { HotReloadIconButton } from '../common/panelPrimitives';
 
 function HeroTrafficSummary({ formatRate, totalSessions, liveUploadRate, liveDownloadRate }) {
   return (
@@ -47,7 +48,10 @@ export function HeroHeader({
   formatRate,
   totalSessions,
   liveUploadRate,
-  liveDownloadRate
+  liveDownloadRate,
+  hotReloadBusy,
+  hotReloadReady,
+  triggerHotReload
 }) {
   const { heroRef, heroClassName } = useHeroLayout(pageMeta?.title);
   const savedMetrics = Array.isArray(metricsPanelHistory) ? metricsPanelHistory : [];
@@ -78,6 +82,11 @@ export function HeroHeader({
       />
       <div className="hero-side">
         <div className="hero-stats">
+          <HotReloadIconButton
+            ready={hotReloadReady}
+            busy={hotReloadBusy}
+            onClick={triggerHotReload}
+          />
           <div className="hero-metrics-switch">
             <select
               value={selectedMetricsId}

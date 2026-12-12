@@ -4,6 +4,7 @@ import { fetchJson } from '../../dashboardShared';
 export function useSubscriptionConfig({
   apiBase,
   notify,
+  markHotReloadPending,
   configSubscriptionPath,
   setConfigSubscriptionPath,
   configSubscriptionInbound,
@@ -62,6 +63,7 @@ export function useSubscriptionConfig({
     if (resp?.path) {
       setConfigSubscriptionPath(resp.path);
     }
+    markHotReloadPending?.('all', base);
     return resp;
   };
 

@@ -11,6 +11,7 @@ import {
 export function useDnsConfigEditor({
   apiBase,
   notify,
+  markHotReloadPending,
   configDnsPath,
   setConfigDnsPath,
   configDnsText,
@@ -100,7 +101,8 @@ export function useDnsConfigEditor({
       setConfigDnsText(formatJson(parsed));
       setConfigDnsDirty(false);
       setConfigDnsStatus('');
-      notify?.({ channel: 'dns-config', message: 'DNS config saved. Use Apply saved DNS to load it.', tone: 'success' });
+      markHotReloadPending?.('dns', apiBase);
+      notify?.({ channel: 'dns-config', message: 'DNS config saved. Hot reload core to apply.', tone: 'success' });
     } catch (err) {
       if (loadId === currentLoad.current) {
         setConfigDnsStatus('');

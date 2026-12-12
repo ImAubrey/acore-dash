@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import {
   EmptyState,
-  HotReloadButton,
+  DraftUndoButton,
   PanelHeader
 } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
@@ -41,8 +41,6 @@ export function NodesPanel(props) {
     delayTestCooldown,
     delayTestBusy,
     getDelayTestLabel,
-    triggerHotReloadFromNodes,
-    hotReloadBusy,
     openRulesModal,
     displayOutbounds,
     runtimeOutboundsByTag,
@@ -448,10 +446,7 @@ export function NodesPanel(props) {
               >
                 {getDelayTestLabel('Latency test')}
               </button>
-              <HotReloadButton
-                busy={hotReloadBusy}
-                onClick={triggerHotReloadFromNodes}
-              />
+              <DraftUndoButton />
               <button className="primary small" onClick={() => openRulesModal('outbound', 'insert')}>
                 Add outbound
               </button>

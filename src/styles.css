@@ -421,10 +421,105 @@ html,
 }
 
 .hero-metrics-switch {
-  width: 100%;
+  width: auto;
   min-width: 0;
   max-width: none;
+  flex: 1 1 0;
+}
+
+.hot-reload-orb {
+  --orb-size: var(--hero-control-height);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
   flex: 0 0 auto;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  min-width: var(--orb-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-soft),
+    color var(--motion-fast) var(--ease-soft),
+    box-shadow var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft);
+}
+
+.hot-reload-orb svg {
+  display: block;
+  width: 56%;
+  height: 56%;
+}
+
+.hot-reload-orb:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.hot-reload-orb:disabled:not(.is-busy) svg {
+  opacity: 0.38;
+}
+
+.hot-reload-orb.is-ready,
+.hot-reload-orb.is-busy {
+  background: linear-gradient(135deg, #ff8b56, #cf8450);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(207, 132, 80, 0.32);
+}
+
+.hot-reload-orb.is-ready::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(255, 139, 86, 0.5);
+  animation: hot-reload-orb-pulse 2.4s var(--ease-soft) infinite;
+  pointer-events: none;
+}
+
+.hot-reload-orb.is-ready:hover {
+  transform: scale(1.06);
+  box-shadow: 0 8px 18px rgba(207, 132, 80, 0.42);
+}
+
+.hot-reload-orb.is-ready:active {
+  transform: scale(0.94);
+}
+
+.hot-reload-orb:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(255, 139, 86, 0.28);
+}
+
+.hot-reload-orb.is-busy svg {
+  animation: hot-reload-orb-spin 0.9s linear infinite;
+}
+
+@keyframes hot-reload-orb-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 139, 86, 0.5);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(255, 139, 86, 0);
+  }
+}
+
+@keyframes hot-reload-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hot-reload-orb.is-ready::after {
+    animation: none;
+  }
 }
 
 .hero-metrics-switch select {
@@ -437,8 +532,28 @@ html,
 }
 
 .hero-layout-title-hidden .hero-main,
-.hero-layout-side-hidden .hero-side {
+.hero-layout-side-hidden .hero-metrics-switch {
   display: none;
+}
+
+/* Narrow layout: the node picker is hidden, the hot reload button stays beside the menu. */
+.hero.hero-layout-side-hidden .hero-side {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
+}
+
+.hero.hero-layout-side-hidden .hero-stats {
+  width: auto;
+}
+
+.hero.hero-layout-side-hidden > .topbar-menu-wrap {
+  width: calc(100% - var(--hero-control-height) - 8px);
+  max-width: calc(100% - var(--hero-control-height) - 8px);
+  margin-right: auto;
 }
 
 .hero-layout-side-wide .hero-main {
@@ -746,10 +861,10 @@ html,
 }
 
 .hero-stats {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
-  align-items: stretch;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  align-items: center;
   width: 100%;
   min-width: 0;
 }
@@ -2937,22 +3052,6 @@ select {
   box-shadow: 0 6px 12px rgba(59, 115, 212, 0.14);
 }
 
-.primary.hot-reload-button,
-.ghost.hot-reload-button {
-  border-color: rgba(207, 132, 80, 0.38);
-  background: rgba(207, 132, 80, 0.14);
-  color: #9a5521;
-  box-shadow: 0 6px 12px rgba(207, 132, 80, 0.12);
-  font-weight: 700;
-}
-
-.primary.hot-reload-button {
-  background: linear-gradient(135deg, rgba(255, 139, 86, 0.95), rgba(207, 132, 80, 0.92));
-  color: #fff;
-  border-color: rgba(207, 132, 80, 0.34);
-  box-shadow: 0 6px 12px rgba(207, 132, 80, 0.18);
-}
-
 .primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
@@ -3029,19 +3128,6 @@ select {
   color: var(--accent-4);
   font-weight: 700;
   white-space: nowrap;
-}
-
-.hot-reload-actions {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  flex: 0 0 auto;
-  white-space: nowrap;
-}
-
-.hot-reload-actions .undo-draft-button,
-.hot-reload-actions .hot-reload-button {
-  align-self: center;
 }
 
 .undo-draft-button:hover {

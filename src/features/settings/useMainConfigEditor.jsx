@@ -11,6 +11,7 @@ import {
 export function useMainConfigEditor({
   apiBase,
   notify,
+  markHotReloadPending,
   configMainPath,
   setConfigMainPath,
   configMainText,
@@ -114,6 +115,7 @@ export function useMainConfigEditor({
       setConfigMainText(formatJson(toMainEditorSections(nextMain)));
       setConfigMainDirty(false);
       setConfigMainStatus('');
+      markHotReloadPending?.('all', apiBase);
       notify?.({ channel: 'main-config', message: 'Main config saved. Hot reload or restart core to apply.', tone: 'success' });
     } catch (err) {
       setConfigMainStatus('');

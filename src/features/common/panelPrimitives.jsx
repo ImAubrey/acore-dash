@@ -158,14 +158,8 @@ export function EmptyState({
   );
 }
 
-export function HotReloadButton({
-  busy = false,
-  onClick,
-  disabled = false,
-  className = 'primary small',
-  idleLabel = 'Hot reload core',
-  busyLabel = 'Hot reloading...',
-  title = '',
+// Undo for browser-stored draft edits; defaults to the routing draft from context.
+export function DraftUndoButton({
   draftVisible,
   draftBusy,
   onUndoDraft,
@@ -181,27 +175,53 @@ export function HotReloadButton({
   const showUndo = typeof draftVisible === 'boolean' ? draftVisible : hasLocalRoutingDraft;
   const undoBusy = typeof draftBusy === 'boolean' ? draftBusy : discardRoutingDraftBusy;
   const undoHandler = typeof onUndoDraft === 'function' ? onUndoDraft : discardRoutingDraft;
-  const hotReloadClassName = joinClassNames(className, 'hot-reload-button');
 
   return (
-    <span className="hot-reload-actions">
-      <UndoLocalChangesButton
-        visible={showUndo}
-        busy={undoBusy}
-        onClick={undoHandler}
-        label={undoDraftLabel}
-        busyLabel={undoDraftBusyLabel}
-        title={undoDraftTitle}
-      />
-      <button
-        className={hotReloadClassName}
-        onClick={onClick}
-        disabled={disabled || busy}
-        title={title}
+    <UndoLocalChangesButton
+      visible={showUndo}
+      busy={undoBusy}
+      onClick={undoHandler}
+      label={undoDraftLabel}
+      busyLabel={undoDraftBusyLabel}
+      title={undoDraftTitle}
+    />
+  );
+}
+
+// Topbar hot reload: a round icon-only button, live only when edits are waiting to be applied.
+export function HotReloadIconButton({ ready = false, busy = false, onClick }) {
+  const className = joinClassNames(
+    'hot-reload-orb',
+    ready ? 'is-ready' : '',
+    busy ? 'is-busy' : ''
+  );
+  return (
+    <button
+      type="button"
+      className={className}
+      onClick={onClick}
+      disabled={!ready || busy}
+      aria-label="Hot reload core"
+      aria-busy={busy}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width="18"
+        height="18"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
       >
-        {busy ? busyLabel : idleLabel}
-      </button>
-    </span>
+        <path d="M19.5 12a7.5 7.5 0 0 1-12.9 5.2" />
+        <path d="M4.5 12a7.5 7.5 0 0 1 12.9-5.2" />
+        <path d="M17.6 3.4v3.6H14" />
+        <path d="M6.4 20.6V17H10" />
+        <path d="M12.9 8.6 10.4 12.4h3.2l-2.5 3.8" strokeWidth="1.7" />
+      </svg>
+    </button>
   );
 }
 

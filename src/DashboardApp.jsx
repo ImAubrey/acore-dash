@@ -21,6 +21,7 @@ import { LocalEditActionsProvider } from './features/common/panelPrimitives';
 import { ScrollArea } from './features/common/ScrollArea';
 import { ToastViewport } from './features/common/ToastViewport';
 import { dismissToast, toast, toastReducer } from './features/common/toast';
+import { addPendingTarget, clearAppliedTargets, resolveHotReloadTargets } from './features/settings/hotReloadPending';
 import {
   API_BASE_STORAGE_KEY,
   ROUTING_DRAFT_NOTICE,
@@ -31,6 +32,8 @@ import {
   ZEBRA_ROW_BACKGROUNDS,
   ZEBRA_DETAIL_BACKGROUNDS,
   getFirewallDraft,
+  getHotReloadPending,
+  saveHotReloadPending,
   getRoutingDraft,
   saveFirewallDraft,
   normalizeApiBase,
@@ -418,6 +421,26 @@ export default function App() {
   const [startupInfo, setStartupInfo] = useState({ available: false, detail: '' });
   const [restartInfo, setRestartInfo] = useState(null);
   const [hotReloadBusy, setHotReloadBusy] = useState(false);
+  const [hotReloadPending, setHotReloadPending] = useState(() => getHotReloadPending(apiBase));
+  const apiBaseRef = useRef(apiBase);
+  apiBaseRef.current = apiBase;
+  const updateHotReloadPending = useCallback((update, base) => {
+    const targetBase = base === undefined ? apiBaseRef.current : base;
+    const next = update(getHotReloadPending(targetBase));
+    saveHotReloadPending(next, targetBase);
+    if (targetBase === apiBaseRef.current) setHotReloadPending(next);
+  }, []);
+  const markHotReloadPending = useCallback((target = 'all', base) => {
+    updateHotReloadPending((current) => addPendingTarget(current, target), base);
+  }, [updateHotReloadPending]);
+  const clearHotReloadPending = useCallback((appliedTargets = ['all'], base) => {
+    updateHotReloadPending((current) => clearAppliedTargets(current, appliedTargets), base);
+  }, [updateHotReloadPending]);
+  const hotReloadTargets = useMemo(() => resolveHotReloadTargets({
+    pendingTargets: hotReloadPending,
+    hasRoutingDraft,
+    hasFirewallDraft
+  }), [hotReloadPending, hasRoutingDraft, hasFirewallDraft]);
   const [settingsStatus, setSettingsStatus] = useState('');
   const t = useMemo(() => (key) => getI18nText(uiLanguage, key), [uiLanguage]);
   const logsRef = useRef(null);
@@ -476,6 +499,7 @@ export default function App() {
     setConnRefreshInterval(scopedRefresh);
     setHasRoutingDraft(Boolean(getRoutingDraft(nextBase)));
     setHasFirewallDraft(Boolean(getFirewallDraft(nextBase)));
+    setHotReloadPending(getHotReloadPending(nextBase));
     return nextBase;
   };
 
@@ -1518,6 +1542,7 @@ export default function App() {
   } = useSubscriptionConfig({
     apiBase,
     notify,
+    markHotReloadPending,
     configSubscriptionPath,
     setConfigSubscriptionPath,
     configSubscriptionInbound,
@@ -1540,6 +1565,7 @@ export default function App() {
   } = useMainConfigEditor({
     apiBase,
     notify,
+    markHotReloadPending,
     configMainPath,
     setConfigMainPath,
     configMainText,
@@ -1564,6 +1590,7 @@ export default function App() {
   } = useDnsConfigEditor({
     apiBase,
     notify,
+    markHotReloadPending,
     configDnsPath,
     setConfigDnsPath,
     configDnsText,
@@ -1655,6 +1682,7 @@ export default function App() {
   useEffect(() => {
     setHasRoutingDraft(Boolean(getRoutingDraft(apiBase)));
     setHasFirewallDraft(Boolean(getFirewallDraft(apiBase)));
+    setHotReloadPending(getHotReloadPending(apiBase));
     refresh(apiBase, { announce: false });
     loadSettings();
     loadRestartInfo();
@@ -1872,6 +1900,7 @@ export default function App() {
   } = useRulesModalCrud({
     apiBase,
     notify,
+    markHotReloadPending,
     configRules,
     setConfigRules,
     configBalancers,
@@ -1956,12 +1985,7 @@ export default function App() {
 
   const {
     triggerHotReload,
-    triggerHotReloadFromNodes,
-    triggerHotReloadFromRules,
-    triggerHotReloadFromFirewall,
     triggerHotReloadFromSubscriptions,
-    triggerHotReloadFromInbounds,
-    triggerHotReloadFromDns,
     triggerDelayTest,
     closeRestartConfirm,
     confirmRestart,
@@ -1971,6 +1995,9 @@ export default function App() {
     notify,
     hotReloadBusy,
     setHotReloadBusy,
+    hotReloadTargets,
+    markHotReloadPending,
+    clearHotReloadPending,
     setSettingsStatus,
     setConfigOutboundsStatus,
     setRulesStatus,
@@ -2053,7 +2080,10 @@ export default function App() {
     formatRate,
     totalSessions,
     liveUploadRate: connectionRateSummary.upload,
-    liveDownloadRate: connectionRateSummary.download
+    liveDownloadRate: connectionRateSummary.download,
+    hotReloadBusy,
+    hotReloadReady: Boolean(hotReloadTargets),
+    triggerHotReload
   };
 
   const dashboardPanelProps = {
@@ -2196,8 +2226,6 @@ export default function App() {
     delayTestCooldown,
     delayTestBusy,
     getDelayTestLabel,
-    triggerHotReloadFromNodes,
-    hotReloadBusy,
     openRulesModal,
     displayOutbounds,
     runtimeOutboundsByTag,
@@ -2240,8 +2268,6 @@ export default function App() {
     isFailedStatusText,
     loadInboundsConfig,
     apiBase,
-    triggerHotReloadFromInbounds,
-    hotReloadBusy,
     openRulesModal,
     configInboundsPath,
     configInbounds,
@@ -2253,7 +2279,6 @@ export default function App() {
       apiBase,
       isFailedStatusText,
       hotReloadBusy,
-      triggerHotReloadFromDns,
       dnsConfigReady,
       loadDnsConfig,
       resetDnsEditor,
@@ -2276,8 +2301,6 @@ export default function App() {
     isFailedStatusText,
     firewallSearchQuery,
     setFirewallSearchQuery,
-    triggerHotReloadFromFirewall,
-    hotReloadBusy,
     openRulesModal,
     configFirewall,
     configFirewallBaseline,
@@ -2303,8 +2326,6 @@ export default function App() {
     isRoutingDraftNotice,
     ruleSearchQuery,
     setRuleSearchQuery,
-    triggerHotReloadFromRules,
-    hotReloadBusy,
     openRulesModal,
     reorderRoutingRules,
     configRules,
@@ -2367,8 +2388,6 @@ export default function App() {
     applyApiBase,
     applyAccessKey,
     setSettingsStatus,
-    triggerHotReload,
-    hotReloadBusy,
     triggerDnsCacheFlushFromSettings,
     dnsCacheFlushBusy,
     triggerRestart,
