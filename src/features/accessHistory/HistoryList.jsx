@@ -97,6 +97,9 @@ export function HistoryList({
     [busy, setBusy] = useState(true);
   const [auto, setAuto] = useState(true);
   const loading = useRef(false);
+  // The 10 s auto refresh reloads quietly: no progress line, no dimmed rows.
+  const quietReload = useRef(false);
+  const [quiet, setQuiet] = useState(false);
   const { options, bounds, cursors, page } = state;
   const byDomain = options.view === 'domains';
   const bySource = options.view === 'sources';
@@ -134,6 +137,8 @@ export function HistoryList({
       });
     if (cursors[page]) body.cursor = cursors[page];
     loading.current = true;
+    setQuiet(quietReload.current);
+    quietReload.current = false;
     setBusy(true);
     setError('');
     historyRequest(url, {
@@ -182,8 +187,10 @@ export function HistoryList({
   useEffect(() => {
     if (!auto || !live) return;
     const timer = setInterval(() => {
-      if (!document.hidden && !loading.current)
+      if (!document.hidden && !loading.current) {
+        quietReload.current = true;
         setState((s) => session(s.options));
+      }
     }, 10000);
     return () => clearInterval(timer);
   }, [auto, live]);
@@ -668,7 +675,7 @@ export function HistoryList({
       )}
       {!legacyEmpty && (
         <div
-          className={`history-results ${busy && data?.rows.length ? 'is-refreshing' : ''}`}
+          className={`history-results ${busy && !quiet && data?.rows.length ? 'is-refreshing' : ''}`}
           aria-busy={busy}
         >
           {data?.rows.length ? (
