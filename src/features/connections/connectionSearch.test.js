@@ -39,3 +39,13 @@ test('filters an id condition by the exact identifier instead of matching it any
   assert.equal(matchesConnectionSearch('', 'id:9007199254740993', { flowId: '9007199254740993', id: '42' }), true);
   assert.equal(matchesConnectionSearch('', 'id:42', { flowId: '9007199254740993', id: '42' }), true);
 });
+
+test('counts the conditions that do not fit on a single-line search track', async () => {
+  const { countOverflowingTokens } = await import('./connectionSearch.js');
+  assert.equal(countOverflowingTokens([], 300, 4), 0);
+  assert.equal(countOverflowingTokens([80, 80], 300, 4), 0, 'two chips and the input fit');
+  assert.equal(countOverflowingTokens([100, 100, 100], 300, 4), 1, 'the third chip is cut off');
+  assert.equal(countOverflowingTokens([100, 100, 100, 100, 100], 250, 4), 3);
+  assert.equal(countOverflowingTokens([120, 120], 300, 4), 1, 'chips fit but leave no room to type');
+  assert.equal(countOverflowingTokens([100], 0, 4), 0, 'an unmeasured track reports nothing');
+});

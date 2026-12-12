@@ -1,8 +1,33 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
+  countOverflowingTokens,
   serializeConnectionSearchValue,
   splitConnectionSearchValue
 } from './connectionSearch';
+
+function useTrackOverflow(enabled, value) {
+  const trackRef = useRef(null);
+  const [hiddenCount, setHiddenCount] = useState(0);
+
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!enabled || !track) return undefined;
+    const measure = () => {
+      const gap = Number.parseFloat(window.getComputedStyle(track).columnGap || '0') || 0;
+      const widths = Array.from(track.children)
+        .filter((child) => child.tagName !== 'INPUT')
+        .map((child) => child.getBoundingClientRect().width);
+      setHiddenCount(countOverflowingTokens(widths, track.clientWidth, gap));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [enabled, value]);
+
+  return { trackRef, hiddenCount };
+}
 
 export function ConnectionSearchInput({
   value,
@@ -16,6 +41,7 @@ export function ConnectionSearchInput({
   const inputRef = useRef(null);
   const { tokens, draft } = splitConnectionSearchValue(value);
   const hasValue = tokens.length > 0 || Boolean(draft);
+  const { trackRef, hiddenCount } = useTrackOverflow(compact, value);
 
   const updateValue = (nextTokens, nextDraft = '') => {
     commitValue(serializeConnectionSearchValue(nextTokens, nextDraft));
@@ -87,10 +113,13 @@ export function ConnectionSearchInput({
 
   return (
     <div
-      className={`connections-search connection-token-search${compact ? ' is-compact' : ''}`}
+      className={`connections-search connection-token-search${compact ? ' is-compact' : ''}${hiddenCount > 0 ? ' is-overflowing' : ''}`}
       onClick={() => inputRef.current?.focus()}
     >
-      {compact ? <div className="connection-search-track">{fields}</div> : fields}
+      {compact ? <div className="connection-search-track" ref={trackRef}>{fields}</div> : fields}
+      {hiddenCount > 0 ? (
+        <span className="connection-search-more" aria-hidden="true">+{hiddenCount}</span>
+      ) : null}
       {hasValue ? (
         <button
           type="button"

@@ -706,3 +706,88 @@
     opacity: 0.5;
   }
 }
+
+/* Filter box: when the conditions do not fit on one line, hovering (or tapping / focusing)
+   opens the box as an overlay that wraps them, so the rows below do not move. */
+.history-keywords {
+  position: relative;
+  /* Holds the row's place while the open box is lifted out of the flow. */
+  min-height: 33px;
+}
+
+.history-keywords .connection-search-more {
+  position: absolute;
+  top: 50%;
+  right: 30px;
+  transform: translateY(-50%);
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(47, 154, 160, 0.16);
+  color: #1f6f74;
+  font: 700 10px/1 var(--mono);
+  pointer-events: none;
+}
+
+.history-form .history-keywords .connection-token-search.is-overflowing {
+  padding-right: 68px;
+}
+
+.history-keywords .is-overflowing .connection-search-track {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 28px), transparent);
+}
+
+.history-form .history-keywords .connection-token-search.is-overflowing:hover,
+.history-form .history-keywords .connection-token-search.is-overflowing:focus-within {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding-right: 34px;
+  background: #fff;
+  box-shadow: 0 14px 32px rgba(28, 43, 42, 0.16);
+  animation: history-filter-open 0.16s var(--ease-soft);
+}
+
+.history-form .history-keywords .connection-token-search.is-overflowing:focus-within {
+  box-shadow: 0 0 0 3px rgba(47, 154, 160, 0.1), 0 14px 32px rgba(28, 43, 42, 0.16);
+}
+
+.history-keywords .is-overflowing:hover .connection-search-track,
+.history-keywords .is-overflowing:focus-within .connection-search-track {
+  flex-wrap: wrap;
+  max-height: min(40dvh, 260px);
+  overflow: hidden auto;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.history-keywords .is-overflowing:hover .connection-search-more,
+.history-keywords .is-overflowing:focus-within .connection-search-more {
+  display: none;
+}
+
+.history-keywords .is-overflowing:hover .connection-token-search-clear,
+.history-keywords .is-overflowing:focus-within .connection-token-search-clear {
+  top: 16px;
+}
+
+@keyframes history-filter-open {
+  from {
+    box-shadow: 0 0 0 rgba(28, 43, 42, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .history-form .history-keywords .connection-token-search.is-overflowing {
+    animation: none;
+  }
+}
+
+/* Touch: the first tap only opens the box; it must not toggle or remove the condition under the finger. */
+@media (hover: none) {
+  .history-keywords .is-overflowing:not(:focus-within) .connection-search-track > :not(input) {
+    pointer-events: none;
+  }
+}

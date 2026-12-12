@@ -63,3 +63,23 @@ export const serializeConnectionSearchValue = (tokens, draft = '') => {
   }
   return normalizedTokens.length > 0 ? `${normalizedTokens.join(' ')} ` : '';
 };
+
+const TRACK_INPUT_MIN_WIDTH = 72;
+
+// Counts the conditions that do not fit on the single-line track. The result does not depend
+// on whether the track is currently wrapped, so expanding it cannot change the answer.
+export function countOverflowingTokens(tokenWidths, trackWidth, gap = 0, inputWidth = TRACK_INPUT_MIN_WIDTH) {
+  const widths = Array.isArray(tokenWidths) ? tokenWidths : [];
+  if (!(trackWidth > 0) || widths.length === 0) return 0;
+  const total = widths.reduce((sum, width) => sum + width + gap, 0) + inputWidth;
+  if (total <= trackWidth) return 0;
+  let used = 0;
+  let visible = 0;
+  for (const width of widths) {
+    used += width;
+    if (used > trackWidth) break;
+    visible += 1;
+    used += gap;
+  }
+  return Math.max(1, widths.length - visible);
+}
