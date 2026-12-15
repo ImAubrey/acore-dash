@@ -1097,6 +1097,9 @@ html,
   letter-spacing: .06em;
 }
 
+.snapshot-panel .metric-short,
+.snapshot-summary { display: none; }
+
 .snapshot-panel .panel-header { margin-bottom: 8px; }
 .snapshot-panel .metric-card {
   grid-template-columns: minmax(0, 1fr) auto;
@@ -6742,28 +6745,96 @@ select.pill {
 }
 
 @media (max-width: 720px) {
-  .stage.stage-dashboard { padding-top: 8px; }
-  .dashboard-grid > .panel { padding: 10px 12px; }
+  .stage.stage-dashboard {
+    padding: 8px 10px calc(20px + env(safe-area-inset-bottom));
+  }
+
+  .stage-dashboard .topbar-menu-toggle {
+    min-height: 40px;
+    font-size: 13px;
+  }
+
+  .stage-dashboard > .hero { padding: 6px 8px; }
+  .stage-dashboard .hero-layout-side-hidden .hero-side {
+    top: 6px;
+    right: 8px;
+    transform: none;
+  }
+  .app-shell:has(.stage-dashboard) .app-brand-watermark { display: none; }
+  .stage-dashboard .dashboard-grid { gap: 8px; }
+
+  .dashboard-grid > .panel {
+    padding: 10px 12px;
+    border: 1px solid var(--stroke);
+    border-radius: 12px;
+    box-shadow: 0 4px 12px rgba(28, 43, 42, .05);
+  }
+
   .dashboard-grid .panel-header h2 { font-size: 15px; }
-  .snapshot-panel .metric-grid { gap: 6px; }
-  .snapshot-panel .live-pill-fixed { font-size: 10px; letter-spacing: 0; }
+  .dashboard-grid .panel-header p { display: none; }
+  .dashboard-grid .live-pill-fixed { font-size: 11px; letter-spacing: 0; align-items: center; }
+  .dashboard-grid .panel-header button.pill,
+  .dashboard-grid .ghost.small { min-height: 32px; }
+
+  .snapshot-panel .metric-grid {
+    grid-template-columns: 1.15fr 1fr 1fr;
+    gap: 0;
+  }
   .snapshot-panel .metric-card {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-rows: auto auto auto;
-    align-items: center;
-    gap: 3px 8px;
-    padding: 7px 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-width: 0;
+    padding: 0 8px;
+    gap: 5px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
   }
-  .snapshot-panel .metric-label { grid-column: 1; }
+  .snapshot-panel .metric-card:first-child { padding-left: 0; }
+  .snapshot-panel .metric-card:last-child { padding-right: 0; }
+  .snapshot-panel .metric-card + .metric-card { border-left: 1px solid var(--stroke); }
+  .snapshot-panel .metric-card::after,
+  .snapshot-panel .metric-full,
+  .snapshot-panel .metric-meta,
+  .snapshot-panel .sparkline { display: none; }
+  .snapshot-panel .metric-short { display: inline; }
+  .snapshot-panel .metric-card:first-child .metric-value { font-size: clamp(14px, 4.1vw, 18px); }
+  .snapshot-panel .metric-label {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: 12px;
+  }
   .snapshot-panel .metric-value {
-    grid-column: 2;
-    text-align: right;
-    font-size: 16px;
+    font-size: clamp(15px, 4.4vw, 18px);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.03em;
   }
-  .snapshot-panel .metric-card:has(.sparkline) .metric-meta { grid-column: 1; }
-  .snapshot-panel .sparkline {
-    justify-self: end;
-    width: 56px;
+  .snapshot-summary {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 8px;
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .traffic-tempo-panel .chart-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  .traffic-tempo-panel .meta-pill {
+    min-width: 0;
+    letter-spacing: 0;
+    text-transform: none;
+  }
+  .traffic-tempo-panel .chart-axis text {
+    font-size: 16px;
+    text-anchor: start;
+    transform: translate(-66px, -14px);
+    stroke: white;
+    stroke-width: 3px;
+    paint-order: stroke;
   }
   .traffic-tempo-panel .legend-item {
     display: grid;
@@ -6775,5 +6846,56 @@ select.pill {
     grid-column: 1 / -1;
     text-align: left;
   }
+
+  .session-health-panel {
+    grid-template-columns: auto 1fr;
+    grid-template-rows: auto auto;
+    column-gap: 16px;
+  }
+  .session-health-panel .panel-header { grid-column: 1 / -1; }
+  .gauge-wrap { min-height: 124px; }
+  .gauge-ring { width: 124px; height: 124px; }
+  .gauge-ring::after { inset: 10px; }
+  .gauge-label { font-size: 10px; letter-spacing: .03em; }
+  .gauge-center strong { font-size: 20px; }
+  .gauge-meta { font-size: 11px; }
+  .gauge-stats {
+    grid-template-columns: 1fr;
+    align-items: center;
+    gap: 6px;
+  }
+  .gauge-stats span { text-transform: none; letter-spacing: 0; }
+  .gauge-stats strong { margin-top: 1px; }
+
+  .dns-cache-panel .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dns-cache-panel .metric-card:first-child { grid-column: 1 / -1; }
+  .dns-query-controls { grid-template-columns: minmax(0, 1fr) auto; }
+  .dns-query-controls .clearable-input { grid-column: 1 / -1; }
+  .dns-query-controls :is(input, select) { font-size: 16px; min-height: 40px; }
+  .dns-query-controls .ghost.small { min-height: 40px; padding-inline: 20px; }
+  .dns-query-result, .dns-query-result > *, .dns-query-card { min-width: 0; overflow-wrap: anywhere; }
   .dashboard-grid .top-destinations-panel .chart-meta { flex-wrap: wrap; }
+  .dashboard-grid .chart-meta { gap: 5px; }
+  .dashboard-grid .meta-pill { letter-spacing: 0; }
+  .dashboard-grid .split-list-frame { --split-visible-rows: 5; padding: 6px; }
+  .dashboard-grid .split-list-scroll {
+    height: auto;
+    min-height: 0;
+  }
+  .dashboard-grid .split-list-scroll > .js-scroll-area__viewport {
+    max-height: inherit;
+    overscroll-behavior-y: auto;
+  }
+  .top-source-row-placeholder,
+  .split-row-placeholder,
+  .split-empty-inline + .split-list-scroll { display: none; }
+  .dashboard-grid .split-row { grid-template-columns: minmax(70px, 35%) 1fr 52px; gap: 8px; }
+  .top-source-track-content { padding: 0 5px; gap: 4px; }
+  .top-source-row .top-source-inline-label { min-width: 0; max-width: none; }
+  .top-source-label-text { text-overflow: ellipsis; }
+  .top-source-inline-value { min-width: auto; }
+  .donut-wrap { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; }
+  .donut { --donut-size: clamp(126px, 39vw, 185px); --donut-cut: 15px; }
+  .donut-center strong { font-size: 17px; }
+  .legend-row { overflow-wrap: anywhere; }
 }

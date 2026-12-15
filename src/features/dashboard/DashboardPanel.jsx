@@ -68,12 +68,13 @@ export function DashboardPanel({
   clamp
 }) {
   if (page !== 'dashboard') return null;
+  const zh = uiLanguage === 'zh';
 
   return (
     <div className="dashboard-grid">
       <section className="panel span-12 snapshot-panel" style={{ '--delay': '0.05s' }}>
         <PanelHeader
-          title="Operations snapshot"
+          title={zh ? '运行概览' : 'Overview'}
           actions={(
             <button
               className={`pill live-pill-fixed ${connStreamLabel}`}
@@ -86,7 +87,10 @@ export function DashboardPanel({
         />
         <div className="metric-grid">
           <div className="metric-card">
-            <span className="metric-label">Current throughput</span>
+            <span className="metric-label">
+              <span className="metric-full">Current throughput</span>
+              <span className="metric-short">{zh ? '吞吐量' : 'Speed'}</span>
+            </span>
             <strong className="metric-value">{formatRate(latestSpeed)}</strong>
             <span className="metric-meta">Avg {formatRate(averageSpeed)}</span>
             <div className="meter">
@@ -97,7 +101,10 @@ export function DashboardPanel({
             </svg>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Active sessions</span>
+            <span className="metric-label">
+              <span className="metric-full">Active sessions</span>
+              <span className="metric-short">{zh ? '活动会话' : 'Sessions'}</span>
+            </span>
             <strong className="metric-value" title={String(totalSessions)}>{formatConnectionCount(totalSessions)}</strong>
             <span className="metric-meta" title={`${totalConnections} active connections`}>{formatConnectionCount(totalConnections)} active connections</span>
             <div className="meter">
@@ -108,13 +115,20 @@ export function DashboardPanel({
             </svg>
           </div>
           <div className="metric-card">
-            <span className="metric-label">Unique destinations</span>
+            <span className="metric-label">
+              <span className="metric-full">Unique destinations</span>
+              <span className="metric-short">{zh ? '目标数' : 'Destinations'}</span>
+            </span>
             <strong className="metric-value" title={String(uniqueDestinations)}>{formatConnectionCount(uniqueDestinations)}</strong>
             <span className="metric-meta" title={`${totalConnections} connection groups · ${totalSessions} sessions`}>{formatConnectionCount(totalConnections)} connection groups · {formatConnectionCount(totalSessions)} sessions</span>
             <div className="meter">
               <span style={{ transform: `scaleX(${destinationRatio})` }} />
             </div>
           </div>
+        </div>
+        <div className="snapshot-summary">
+          <span>{zh ? '平均' : 'Avg'} {formatRate(averageSpeed)}</span>
+          <span title={String(totalConnections)}>{formatConnectionCount(totalConnections)} {zh ? '个连接组' : totalConnections === 1 ? 'group' : 'groups'}</span>
         </div>
       </section>
 
