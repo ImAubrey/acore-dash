@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import { PageNav } from './PageNav';
 import { getHeroTitleClassName, useHeroLayout } from './heroLayout';
 import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
@@ -16,7 +17,7 @@ function HeroTrafficSummary({ formatRate, totalSessions, liveUploadRate, liveDow
       </div>
       <div className="hero-traffic-tip-item">
         <span>Sessions</span>
-        <strong>{totalSessions}</strong>
+        <strong title={String(totalSessions)}>{formatConnectionCount(totalSessions)}</strong>
       </div>
     </div>
   );

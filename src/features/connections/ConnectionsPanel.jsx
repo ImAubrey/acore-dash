@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import React from 'react';
 import { PanelHeader, joinClassNames } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
@@ -509,8 +510,8 @@ export function ConnectionsPanel({
                       forceFold={forceCompactText}
                     />
                   ) : (
-                    <span className="mono session-cell">
-                      <span>{highlightConnCell(conn.connectionCount || 1)}</span>
+                    <span className="mono session-cell" title={`${conn.connectionCount || 1} sessions`}>
+                      <span>{highlightConnCell(formatConnectionCount(conn.connectionCount || 1))}</span>
                       {connIsSplice ? <span className="splice-badge" title="splice mode active">SPLICE</span> : null}
                     </span>
                   )}

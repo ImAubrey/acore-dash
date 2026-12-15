@@ -1,3 +1,5 @@
+import { RuntimeCards } from './RuntimeCards';
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import { TrafficTempoCard } from './TrafficTempoCard';
 import { SessionHealthCard } from './SessionHealthCard';
 import { DnsCacheCard } from './DnsCacheCard';
@@ -7,6 +9,8 @@ import { ProtocolSplitCard } from './ProtocolSplitCard';
 import { PanelHeader } from '../common/panelPrimitives';
 
 export function DashboardPanel({
+  runtimeStatus,
+  uiLanguage,
   page,
   connStreamLabel,
   toggleConnStream,
@@ -94,8 +98,8 @@ export function DashboardPanel({
           </div>
           <div className="metric-card">
             <span className="metric-label">Active sessions</span>
-            <strong className="metric-value">{totalSessions}</strong>
-            <span className="metric-meta">{totalConnections} active connections</span>
+            <strong className="metric-value" title={String(totalSessions)}>{formatConnectionCount(totalSessions)}</strong>
+            <span className="metric-meta" title={`${totalConnections} active connections`}>{formatConnectionCount(totalConnections)} active connections</span>
             <div className="meter">
               <span style={{ transform: `scaleX(${sessionRatio})` }} />
             </div>
@@ -105,14 +109,16 @@ export function DashboardPanel({
           </div>
           <div className="metric-card">
             <span className="metric-label">Unique destinations</span>
-            <strong className="metric-value">{uniqueDestinations}</strong>
-            <span className="metric-meta">{totalConnections} connection groups · {totalSessions} sessions</span>
+            <strong className="metric-value" title={String(uniqueDestinations)}>{formatConnectionCount(uniqueDestinations)}</strong>
+            <span className="metric-meta" title={`${totalConnections} connection groups · ${totalSessions} sessions`}>{formatConnectionCount(totalConnections)} connection groups · {formatConnectionCount(totalSessions)} sessions</span>
             <div className="meter">
               <span style={{ transform: `scaleX(${destinationRatio})` }} />
             </div>
           </div>
         </div>
       </section>
+
+      <RuntimeCards snapshot={runtimeStatus?.snapshot} refresh={runtimeStatus?.refresh} formatBytes={formatBytes} uiLanguage={uiLanguage} />
 
       <TrafficTempoCard
         formatRate={formatRate}

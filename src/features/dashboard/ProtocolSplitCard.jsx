@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import { useMemo, useState } from 'react';
 import { ScrollArea } from '../common/ScrollArea';
 
@@ -51,7 +52,7 @@ export function ProtocolSplitCard({
           >
             {protocolSortOrder === 'desc' ? 'DESC' : 'ASC'}
           </button>
-          <span className="meta-pill">Total {protocolTotal}</span>
+          <span className="meta-pill" title={`Total ${protocolTotal}`}>Total {formatConnectionCount(protocolTotal)}</span>
         </div>
       </div>
       <div className="split-list-frame">
@@ -71,7 +72,7 @@ export function ProtocolSplitCard({
                     }}
                   />
                 </div>
-                <span className="split-value">{item.value}</span>
+                <span className="split-value" title={String(item.value)}>{formatConnectionCount(item.value)}</span>
               </div>
             ))}
             {Array.from({ length: placeholderCount }).map((_, index) => (

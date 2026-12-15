@@ -9,6 +9,7 @@ import { useDnsConfigEditor } from './features/inbounds/useDnsConfigEditor';
 import { useConfigDataLoaders } from './features/settings/useConfigDataLoaders';
 import { useUiStatePersistence } from './features/settings/useUiStatePersistence';
 import { useControlActions } from './features/settings/useControlActions';
+import { useRuntimeStatus } from './features/dashboard/useRuntimeStatus';
 import { useDnsQueryTool } from './features/dashboard/useDnsQueryTool';
 import { useConnectionsViewModel } from './features/connections/useConnectionsViewModel';
 import { useConnectionTelemetry } from './features/connections/useConnectionTelemetry';
@@ -296,6 +297,7 @@ export default function App() {
   const [metricsAccessKey, setMetricsAccessKey] = useState(getInitialMetricsKey());
   const [metricsPanelHistory, setMetricsPanelHistory] = useState(getInitialMetricsPanelHistory());
   const [accessKey, setAccessKey] = useState(getInitialAccessKey());
+  const runtimeStatus = useRuntimeStatus({ apiBase, accessKey, enabled: displayPage === 'dashboard' });
   const [connRefreshInterval, setConnRefreshInterval] = useState(getInitialRefreshInterval());
   const [connections, setConnections] = useState({ uploadTotal: 0, downloadTotal: 0, connections: [] });
   const [dnsCacheStats, setDnsCacheStats] = useState(() => ({ ...EMPTY_DNS_CACHE_STATS }));
@@ -2087,6 +2089,8 @@ export default function App() {
   };
 
   const dashboardPanelProps = {
+    runtimeStatus,
+    uiLanguage,
     page: displayPage,
     connStreamLabel,
     toggleConnStream,

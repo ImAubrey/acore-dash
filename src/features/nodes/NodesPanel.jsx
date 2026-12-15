@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import React from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -190,7 +191,7 @@ export function NodesPanel(props) {
             >
               <span className="outbound-traffic-item outbound-traffic-count">
                 <ConnectionsIcon />
-                <span className="outbound-traffic-value">{connectionCount}</span>
+                <span className="outbound-traffic-value">{formatConnectionCount(connectionCount)}</span>
               </span>
               <span className="outbound-traffic-separator" aria-hidden="true" />
               <span className="outbound-traffic-item outbound-traffic-upload">

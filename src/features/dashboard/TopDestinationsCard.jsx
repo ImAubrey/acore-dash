@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 import { useMemo, useState } from 'react';
 import { ScrollArea } from '../common/ScrollArea';
 
@@ -58,7 +59,7 @@ export function TopDestinationsCard({
           >
             {isDescOrder ? 'DESC' : 'ASC'}
           </button>
-          <span className="meta-pill">Total {totalCount}</span>
+          <span className="meta-pill" title={`Total ${totalCount}`}>Total {formatConnectionCount(totalCount)}</span>
         </div>
       </div>
       {topSources.length === 0 ? (
@@ -95,8 +96,8 @@ export function TopDestinationsCard({
                           <span className="source-dot" style={{ background: color }} />
                           <span className="top-source-label-text">{item.label}</span>
                         </button>
-                        <span className="bar-value top-source-inline-value">
-                          {Math.round(item.percent)}% ({item.count})
+                        <span className="bar-value top-source-inline-value" title={`${item.count} connections`}>
+                          {Math.round(item.percent)}% ({formatConnectionCount(item.count)})
                         </span>
                       </div>
                     </div>

@@ -1,3 +1,4 @@
+import { formatConnectionCount } from '../common/formatConnectionCount';
 export function SessionHealthCard({
   gaugeDegrees,
   utilization,
@@ -31,7 +32,7 @@ export function SessionHealthCard({
         </div>
         <div>
           <span>Sessions</span>
-          <strong>{totalSessions}</strong>
+          <strong title={String(totalSessions)}>{formatConnectionCount(totalSessions)}</strong>
         </div>
         <div>
           <span>Stream</span>
