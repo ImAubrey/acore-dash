@@ -2043,6 +2043,7 @@ export default function App() {
 
   const stageClassName = [
     'stage',
+    displayPage === 'dashboard' ? 'stage-dashboard' : '',
     displayPage === 'settings' ? 'stage-settings' : '',
     displayPage === 'connections' ? 'stage-connections' : ''
   ]

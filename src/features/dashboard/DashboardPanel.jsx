@@ -71,7 +71,7 @@ export function DashboardPanel({
 
   return (
     <div className="dashboard-grid">
-      <section className="panel span-12" style={{ '--delay': '0.05s' }}>
+      <section className="panel span-12 snapshot-panel" style={{ '--delay': '0.05s' }}>
         <PanelHeader
           title="Operations snapshot"
           actions={(

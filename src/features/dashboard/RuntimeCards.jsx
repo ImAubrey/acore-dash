@@ -25,14 +25,16 @@ export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
   return <>
     <section className="panel span-5 runtime-memory-panel" aria-label={t('Core memory', '内核内存')}>
       <div className="panel-header">
-        <div><h2>{t('Core memory', '内核内存')}</h2><p>{t('Memory held by the Acore Go runtime.', 'ACORE 的 Go 运行时当前占用。')}</p></div>
+        <h2>{t('Core memory', '内核内存')}</h2>
         <span className={`runtime-badge ${snapshot?.metrics ? 'enabled' : 'unknown'}`}>{!snapshot ? t('Loading', '读取中') : snapshot.metrics ? t('Live', '实时') : t('Unavailable', '无法获取')}</span>
       </div>
       <div className="runtime-memory-headline">
         <strong>{bytes(memory?.used)}</strong>
         <span>{t('Go memory in use', 'Go 内存占用')}</span>
+        <div className="runtime-memory-bar" aria-hidden="true">
+          <span style={{ width: memory?.used ? `${Math.min(100, (memory.heap || 0) / memory.used * 100)}%` : '0%' }} />
+        </div>
       </div>
-      <div className="runtime-memory-bar" aria-hidden="true"><span style={{ width: memory?.used ? `${Math.min(100, (memory.heap || 0) / memory.used * 100)}%` : '0%' }} /></div>
       <div className="runtime-stat-grid">
         <Stat label={t('Heap allocated', '堆已分配')} value={bytes(memory?.heap)} />
         <Stat label={t('Stack in use', '栈占用')} value={bytes(memory?.stack)} />
@@ -41,28 +43,33 @@ export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
         <Stat label={t('GC cycles', 'GC 次数')} value={count(memory?.gcCycles)} />
         <Stat label={t('GC CPU share', 'GC CPU 占比')} value={memory?.gcCPU == null ? '—' : `${(memory.gcCPU * 100).toFixed(2)}%`} />
       </div>
-      <p className="runtime-footnote">{t('Go-managed memory, excluding released pages; not process RSS.', '此处为扣除已归还页后的 Go 管理内存，不含进程全部 RSS。')}</p>
+      <p className="runtime-footnote">{t('Go memory excludes released pages. Process RSS may differ.', '已扣除归还系统的内存页，与进程 RSS 口径不同。')}</p>
     </section>
     <section className="panel span-7 runtime-engines-panel" aria-label={t('Acceleration status', '加速状态')}>
       <div className="panel-header">
-        <div><h2>{t('Acceleration status', '加速状态')}</h2><p>{t('Core engines and fast paths at a glance.', '查看内核引擎与快速路径的当前状态。')}</p></div>
+        <h2>{t('Acceleration status', '加速状态')}</h2>
+        <time className="runtime-updated">
+          <span>{t('Every 5s', '每 5 秒')} · </span>{snapshot ? new Date(snapshot.updatedAt).toLocaleTimeString() : '—'}
+        </time>
         <button type="button" className="ghost small" onClick={refresh}>{t('Refresh', '刷新')}</button>
       </div>
       <div className="runtime-engine-list">
         <div className="runtime-engine-row">
           <div className="runtime-engine-heading"><h3>eBPF</h3><span className={`runtime-badge ${ebpfState}`}>{ebpfLabel}</span></div>
-          <p>{!ebpf ? t('The core did not provide its eBPF configuration.', '内核未提供 eBPF 配置信息。') : !ebpf.enabled ? t('Disabled in the current configuration.', '当前配置未启用。') : ebpf.dryRun ? t('Dry run does not attach the data plane.', '演练模式不会挂载数据面。') : ebpf.observerOnly ? t('Observer configuration; attachment is not reported.', '仅观察配置；内核未报告实际挂载状态。') : t('Enabled in configuration; live attachment is not reported.', '配置已开启；内核未报告实际挂载状态。')}</p>
+          <p>{!ebpf ? t('Configuration unavailable.', '内核未提供 eBPF 配置信息。') : !ebpf.enabled ? t('Disabled in the current configuration.', '当前配置未启用。') : ebpf.dryRun ? t('Dry run does not attach the data plane.', '演练模式不会挂载数据面。') : ebpf.observerOnly ? t('Observer mode. Attachment status unavailable.', '仅观察模式，挂载状态未知。') : t('eBPF live attachment is not reported.', '内核未报告实际挂载状态。')}</p>
         </div>
         <div className="runtime-engine-row">
           <div className="runtime-engine-heading"><h3>{t('Fast forwarding engine', '快速转发引擎')}</h3><span className={`runtime-badge ${state}`}>{states[state]}</span></div>
-          <p>{relay ? <>{relay.mode || unknown}{relay.failed ? t(' · Engine unavailable, using the standard path', ' · 引擎不可用，使用常规路径') : <> · {t('Active', '活动')} {count(relay.active)} · {t('Relayed', '已转发')} {count(relay.relayed)} · {t('Shards', '分片')} {count(relay.shards)}</>}</> : t('This core does not report its forwarding engine mode.', '当前内核未报告转发引擎模式。')}</p>
+          <p>{relay ? <>{relay.mode || unknown}{relay.failed ? t(' · Engine unavailable, using the standard path', ' · 引擎不可用，使用常规路径') : <> · {t('Active', '活动')} {count(relay.active)} · {t('Relayed', '已转发')} {count(relay.relayed)} · {t('Shards', '分片')} {count(relay.shards)}</>}</> : t('Forwarding mode unavailable.', '当前内核未报告转发引擎模式。')}</p>
         </div>
         <div className="runtime-engine-row">
           <div className="runtime-engine-heading"><h3>{t('DNS fast path', 'DNS 快速路径')}</h3><span className={`runtime-badge ${dns ? dns.queries > 0 ? 'enabled' : 'configured' : 'unknown'}`}>{dns ? dns.queries > 0 ? t('Active', '已运行') : t('Available', '可用') : unknown}</span></div>
-          <p>{dns ? <>{t('Queries', '查询')} {count(dns.queries)} · {t('Cache hits', '缓存命中')} {count(dns.cached)} · {t('Forwarded', '已转发')} {count(dns.forwarded)}</> : t('This core does not report DNS fast path counters.', '当前内核未报告 DNS 快速路径计数。')}</p>
+          <p>{dns ? <>{t('Queries', '查询')} {count(dns.queries)} · {t('Cache hits', '缓存命中')} {count(dns.cached)} · {t('Forwarded', '已转发')} {count(dns.forwarded)}</> : t('Query counts unavailable.', '当前内核未报告 DNS 快速路径计数。')}</p>
         </div>
       </div>
-      <div className="runtime-footer"><span>{snapshot?.unavailable ? t('Cannot read metrics. Check the core connection and access key.', '无法读取运行指标，请检查内核连接和访问密钥。') : t('Updates every 5 seconds', '每 5 秒更新')}</span><time>{snapshot ? new Date(snapshot.updatedAt).toLocaleTimeString() : '—'}</time></div>
+      {snapshot?.unavailable && (
+        <p className="runtime-error">{t('Cannot read metrics. Check the connection and access key.', '无法读取运行指标，请检查内核连接和访问密钥。')}</p>
+      )}
     </section>
   </>;
 }
