@@ -8,6 +8,12 @@ import {
   normalizeConnectionsPayload,
   parseConnectionsPayload
 } from '../../dashboardShared';
+import {
+  applyConnectionStreamMessage,
+  createConnectionStreamState,
+  isConnectionStreamFrame,
+  readConnectionStream
+} from './connectionStream';
 
 const HIDDEN_CONN_FLUSH_DELAY_MS = 250;
 const FRAME_FLUSH_DELAY_MS = 16;
@@ -15,6 +21,22 @@ const STREAM_STALE_MULTIPLIER = 4;
 const STREAM_STALE_MIN_MS = 4000;
 const STREAM_MIN_APPLY_INTERVAL_MS = 120;
 const CONN_RATE_SAMPLE_MIN_INTERVAL_MS = 180;
+// Deltas that keep failing to apply: stream full snapshots instead.
+const STREAM_MAX_RESYNCS = 3;
+const EVENT_SOURCE_CLOSED = 2;
+
+// With deltas, the kernel's tagged messages go to the stream table as they
+// are; anything else is a snapshot, read as before.
+const readStreamMessage = (raw, deltas) => {
+  if (!deltas) return parseConnectionsPayload(raw);
+  let value;
+  try {
+    value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  } catch (_err) {
+    return null;
+  }
+  return isConnectionStreamFrame(value) ? value : parseConnectionsPayload(value);
+};
 
 const getRuntimeRate = (value, fallback = 0) => {
   const rate = Number(value);
@@ -103,7 +125,10 @@ export function useConnectionTelemetry({
       }
       pendingConnRef.current = null;
       lastAppliedAt = now;
-      const normalized = normalizeConnectionsPayload(latestPayload);
+      // The stream leaves a reader of its table: only the newest state is built.
+      const payload = typeof latestPayload === 'function' ? latestPayload() : latestPayload;
+      if (!payload) return;
+      const normalized = normalizeConnectionsPayload(payload);
       startTransition(() => {
         setConnections(normalized);
       });
@@ -161,13 +186,63 @@ export function useConnectionTelemetry({
       setConnStreamStatus(connStreamPaused ? 'paused' : 'idle');
       return undefined;
     }
-    const url = appendAccessKeyParam(
-      `${apiBase}/connections/stream?interval=${connRefreshIntervalMs}`,
-      accessKey
-    );
+    let es = null;
+    let askForDeltas = true;
+    let resyncs = 0;
+
+    // Each connection of the stream starts with a full snapshot. With
+    // deltas, every message after it is applied to this connection's table.
+    const openStream = () => {
+      const deltas = askForDeltas;
+      const table = createConnectionStreamState();
+      const readTable = () => readConnectionStream(table);
+      let received = false;
+      const source = new EventSource(appendAccessKeyParam(
+        `${apiBase}/connections/stream?interval=${connRefreshIntervalMs}${deltas ? '&delta=1' : ''}`,
+        accessKey
+      ));
+      es = source;
+      connStreamRef.current = source;
+      const isCurrent = () => !disposed && es === source;
+      const reopen = () => {
+        source.close();
+        openStream();
+      };
+      source.onopen = () => {
+        if (isCurrent()) setConnStreamStatus('live');
+      };
+      source.onmessage = (event) => {
+        if (!isCurrent()) return;
+        received = true;
+        const message = readStreamMessage(event?.data, deltas);
+        if (!message) return;
+        if (!applyConnectionStreamMessage(table, message)) {
+          // A delta that does not continue the table: reconnect, and the
+          // kernel starts again with a full snapshot.
+          resyncs += 1;
+          if (resyncs >= STREAM_MAX_RESYNCS) askForDeltas = false;
+          reopen();
+          return;
+        }
+        if (message.type === 'delta') resyncs = 0;
+        if (applySnapshot(readTable)) {
+          setConnStreamStatus('live');
+        }
+      };
+      source.onerror = () => {
+        if (!isCurrent()) return;
+        // Something refused the parameter before the first message.
+        if (deltas && !received && source.readyState === EVENT_SOURCE_CLOSED) {
+          askForDeltas = false;
+          reopen();
+          return;
+        }
+        setConnStreamStatus('reconnecting');
+      };
+    };
+
     fetchSnapshot().catch(() => {});
-    const es = new EventSource(url);
-    connStreamRef.current = es;
+    openStream();
     setConnStreamStatus('connecting');
     const staleWatchdog = typeof window !== 'undefined'
       ? window.setInterval(() => {
@@ -178,21 +253,6 @@ export function useConnectionTelemetry({
       }, staleThresholdMs)
       : null;
 
-    es.onopen = () => {
-      setConnStreamStatus('live');
-    };
-    es.onmessage = (event) => {
-      const nextPayload = parseConnectionsPayload(event?.data);
-      if (!nextPayload) return;
-      if (applySnapshot(nextPayload)) {
-        setConnStreamStatus('live');
-      }
-    };
-    es.onerror = () => {
-      if (!disposed) {
-        setConnStreamStatus('reconnecting');
-      }
-    };
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', onVisibilityChange);
     }
