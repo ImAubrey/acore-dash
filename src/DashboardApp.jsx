@@ -2483,6 +2483,7 @@ export default function App() {
         <LocalEditActionsProvider value={localEditActions}>
           <HeroHeader {...heroHeaderProps} />
           <MainPanels
+            protocolEditorProps={{ apiBase, accessKey, uiLanguage, enabled: displayPage === 'rules' || displayPage === 'firewall' || rulesModalVisible }}
             historyPanelProps={displayPage === 'access-history' ? {apiBase, accessKey, uiLanguage, initial:historySeed?.apiBase === apiBase ? historySeed : null, onRestart:triggerRestart} : null}
             dashboardPanelProps={dashboardPanelProps}
             connectionsPanelProps={connectionsPanelProps}

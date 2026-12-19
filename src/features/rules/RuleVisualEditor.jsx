@@ -1,3 +1,5 @@
+import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
+import { protocolOptions } from './protocolDefinitions';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CodeMirror from '@uiw/react-codemirror';
@@ -322,10 +324,14 @@ function isVisualFieldSet(value, key) {
 function MatchFields({ value, onChange, disabled }) {
   const [addedFields, setAddedFields] = useState(() => new Set());
   const [addOpen, setAddOpen] = useState(false);
-  const activeDefinitions = MATCH_FIELD_DEFINITIONS.filter(
+  const protocols = useProtocolDefinitions();
+  const matchFieldDefinitions = MATCH_FIELD_DEFINITIONS.map(field => (
+    field.key === 'protocol' ? { ...field, options: protocolOptions(protocols?.snapshot, PROTOCOL_OPTIONS) } : field
+  ));
+  const activeDefinitions = matchFieldDefinitions.filter(
     (definition) => isVisualFieldSet(value, definition.key) || addedFields.has(definition.key)
   );
-  const availableDefinitions = MATCH_FIELD_DEFINITIONS.filter(
+  const availableDefinitions = matchFieldDefinitions.filter(
     (definition) => !activeDefinitions.some((active) => active.key === definition.key)
   );
   const updateField = (definition, nextValue) => {
@@ -351,7 +357,7 @@ function MatchFields({ value, onChange, disabled }) {
     onChange(patchRuleValue(value, definition.key, undefined));
   };
   const addField = (key) => {
-    const definition = MATCH_FIELD_DEFINITIONS.find((item) => item.key === key);
+    const definition = matchFieldDefinitions.find((item) => item.key === key);
     if (!definition) return;
     setAddedFields((current) => new Set([...current, key]));
     setAddOpen(false);

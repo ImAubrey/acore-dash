@@ -16,6 +16,9 @@ import { DynamicRulesCard } from './DynamicRulesCard';
 import { RulePreviewWindow } from './RulePreviewWindow';
 import { findPreviewRuleIndex } from './rulePreviewApi';
 
+import { ProtocolDefinitionsCard } from './ProtocolDefinitionsCard';
+import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
+
 export function RulesPanel({
   page,
   rulesStatus,
@@ -40,6 +43,11 @@ export function RulesPanel({
   combinedFirewall = false,
   firewallProps: incomingFirewallProps
 }) {
+  const protocols = useProtocolDefinitions();
+  const zh = protocols?.uiLanguage?.startsWith('zh');
+  const t = (en, cn) => zh ? cn : en;
+  const [protocolMode, setProtocolMode] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewButtonRef = useRef(null);
   const ruleListRef = useRef(null);
@@ -60,6 +68,7 @@ export function RulesPanel({
   const showRules = page === 'rules';
   const showFirewall = page === 'firewall' || (page === 'rules' && combinedFirewall);
   const sharedPage = showRules && showFirewall;
+  const editingProtocols = showRules && protocols && protocolMode;
   const firewallProps = incomingFirewallProps || {};
   const panelClassName = [
     'panel',
@@ -147,51 +156,58 @@ export function RulesPanel({
   return (
     <section className={panelClassName} style={{ '--delay': '0.18s' }}>
       <div className="rules-sticky-head">
-        <PanelHeader
-          title={panelTitle}
-          actions={headerActions}
-        />
+        {showRules && protocols ? (
+          <div className="rules-view-switch" role="group" aria-label={t('Rule workspace', '规则工作区')}>
+            <button type="button" aria-pressed={!editingProtocols} onClick={() => setProtocolMode(false)}>
+              {sharedPage ? t('Rules & Firewall', '规则与防火墙') : t('Routing rules', '路由规则')}
+            </button>
+            <button type="button" aria-pressed={editingProtocols} onClick={() => setProtocolMode(true)}>
+              {t('Protocol definitions', 'Protocol 协议定义')}
+              {protocols.dirty && <span className="protocol-unsaved-dot" aria-label={t('Unsaved changes', '未保存变更')} />}
+            </button>
+          </div>
+        ) : <PanelHeader title={panelTitle} actions={headerActions} />}
       </div>
-
+      {editingProtocols ? <ProtocolDefinitionsCard /> : (
       <div className={`rules-grid${sharedPage ? ' rules-firewall-grid' : ''}`}>
         {showRules ? (
-        <div className="group-card">
-          <div className="group-header">
-            <div>
-              <h3>Routing rules</h3>
-              <p className="group-meta">
-                Total {configRules.length}
-                {normalizedRuleSearchQuery ? ` · Match ${filteredRuleEntries.length}` : ''}
-              </p>
-              {configRulesPath ? (
-                <p className="group-meta mono">Config: {configRulesPath}</p>
-              ) : null}
+        <div className="group-card routing-rules-card">
+          <div className="routing-rules-heading">
+            <div className="routing-title-count">
+              <h3>{t('Routing rules', '路由规则')}</h3>
+              <span className="routing-count" aria-live="polite">
+                {normalizedRuleSearchQuery ? `${filteredRuleEntries.length} / ` : ''}{configRules.length}
+              </span>
             </div>
-            <div className="rules-editor-actions routing-rules-actions">
+            <button type="button" className="ghost small routing-tools-toggle"
+              aria-expanded={toolsOpen} onClick={() => setToolsOpen(open => !open)}>
+              {t('Tools', '工具')} <span aria-hidden="true">{toolsOpen ? '⌃' : '⌄'}</span>
+            </button>
+          </div>
+          {toolsOpen && (
+            <div className="routing-secondary-tools">
+              {configRulesPath && <p className="group-meta mono routing-rules-path" title={configRulesPath}>{configRulesPath}</p>}
               <button className="ghost small" onClick={() => loadRulesConfig(apiBase)}>
-                Reload config
+                {t('Reload config', '重新加载配置')}
               </button>
-              <button
-                ref={previewButtonRef}
-                type="button"
-                className="ghost small"
-                aria-haspopup="dialog"
-                aria-expanded={previewOpen}
-                title="Query GeoIP and GeoSite databases by IP address or domain"
-                onClick={() => setPreviewOpen(true)}
-              >
-                IP / Domain lookup
-              </button>
+              <button ref={previewButtonRef} className="ghost small" aria-haspopup="dialog" aria-expanded={previewOpen}
+                onClick={() => setPreviewOpen(true)}>{t('IP / Domain lookup', 'IP / 域名查询')}</button>
+            </div>
+          )}
+          <div className="routing-rules-toolbar">
+            <div className="routing-rules-filter">
               <HeaderSearchInput
                 value={ruleSearchQuery}
                 setValue={setRuleSearchQuery}
-                placeholder="Search routing rules..."
-                ariaLabel="Search routing rules"
+                placeholder={t('Search routing rules...', '搜索路由规则…')}
+                ariaLabel={t('Search routing rules', '搜索路由规则')}
                 className="connections-search routing-rules-search"
               />
+            </div>
+            <div className="rules-editor-actions routing-rules-actions">
               <DraftUndoButton />
               <button className="primary small" onClick={() => openRulesModal('rule', 'insert')}>
-                Add rule
+                {t('Add rule', '新增规则')}
               </button>
             </div>
           </div>
@@ -203,6 +219,9 @@ export function RulesPanel({
             <div ref={ruleListRef} className="rules-list rules-list-sortable">
               {filteredRuleEntries.map(({ rule, index }) => {
                 const ruleTag = String(rule.ruleTag || '').trim();
+                const protocolText = (Array.isArray(rule.protocol) ? rule.protocol : [rule.protocol])
+                  .filter(value => typeof value === 'string' && value.trim()).join(', ');
+                const ruleTitle = ruleTag || protocolText || t('(no ruleTag)', '未命名规则');
                 const key = `rule:${index}:${ruleTag}`;
                 const destination = normalizeRuleDestination(rule.destination);
                 const outboundTag = String(rule.outboundTag || '').trim();
@@ -273,7 +292,10 @@ export function RulesPanel({
                               {orderChange}
                             </span>
                           ) : null}
-                          <h4 className="mono">{highlightRuleCell(ruleTag || '(no ruleTag)')}</h4>
+                          <h4 className="mono" title={ruleTitle}>{highlightRuleCell(ruleTitle)}</h4>
+                          {ruleTag && protocolText && <span className="routing-protocol-chip mono" title={protocolText}>
+                            {highlightRuleCell(protocolText)}
+                          </span>}
                           <span className="rule-destination-inline mono" title={destinationLabel}>
                             {highlightRuleCell(destinationLabel)}
                           </span>
@@ -327,7 +349,8 @@ export function RulesPanel({
           </div>
         ) : null}
       </div>
-      {showRules && rulesData.updatedAt ? (
+      )}
+      {showRules && !editingProtocols && rulesData.updatedAt ? (
         <div className="rules-footer">Updated {rulesData.updatedAt}</div>
       ) : null}
       {showRules && <RulePreviewWindow open={previewOpen} apiBase={apiBase} onSelectRule={selectPreviewRule} onClose={() => {

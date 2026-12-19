@@ -8,6 +8,7 @@ import { RulesPanel } from '../rules/RulesPanel';
 import { LogsPanel } from '../logs/LogsPanel';
 import { SettingsPanel } from '../settings/SettingsPanel';
 import { AppModals } from '../modals/AppModals';
+import { ProtocolDefinitionsProvider } from '../rules/ProtocolDefinitionsContext';
 
 export function MainPanels({
   historyPanelProps,
@@ -19,10 +20,11 @@ export function MainPanels({
   rulesPanelProps,
   logsPanelProps,
   settingsPanelProps,
-  appModalsProps
+  appModalsProps,
+  protocolEditorProps
 }) {
   return (
-    <>
+    <ProtocolDefinitionsProvider {...protocolEditorProps}>
       <section className="content">
         {historyPanelProps && <HistoryPanel key={historyPanelProps.apiBase} {...historyPanelProps} />}
         <DashboardPanel {...dashboardPanelProps} />
@@ -35,6 +37,6 @@ export function MainPanels({
         <SettingsPanel {...settingsPanelProps} />
       </section>
       <AppModals {...appModalsProps} />
-    </>
+    </ProtocolDefinitionsProvider>
   );
 }

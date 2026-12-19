@@ -37,8 +37,8 @@ test('uses a stacked right column and a two-column combined layout', async () =>
 test('places the routing search within the Routing rules section', async () => {
   const source = await readFile(rulesPanelPath, 'utf8');
   const headerStart = source.indexOf('<PanelHeader');
-  const routingStart = source.indexOf('<h3>Routing rules</h3>');
-  const searchStart = source.indexOf('placeholder="Search routing rules..."');
+  const routingStart = source.indexOf("<h3>{t('Routing rules'");
+  const searchStart = source.indexOf("placeholder={t('Search routing rules...'");
   const routingActionsStart = source.indexOf('className="rules-editor-actions routing-rules-actions"');
   const addRuleStart = source.indexOf("onClick={() => openRulesModal('rule', 'insert')}", routingActionsStart);
 
