@@ -83,3 +83,14 @@ test('ECH aggregation distinguishes absent, present and mixed evidence in either
     assert.equal(states.reduce(mergeConnectionECH, undefined), expected);
   }
 });
+
+test('pending, missing, partial and late observations keep protocol identity separate', () => {
+  for (const [sniffStatus, label] of [['pending', 'waiting for data'], ['no-data', 'no payload'], ['incomplete', 'partial header'], ['unmatched', 'unknown']]) {
+    const metadata = { network: 'tcp', type: 'unknown', sniffStatus };
+    assert.equal(getConnectionProtocolView(metadata).label, 'TCP · ' + label);
+    assert.equal(getConnectionProtocol(metadata), 'unknown');
+  }
+  assert.deepEqual(getConnectionProtocolView({ network: 'tcp', type: 'tls+splice', alpn: 'h2', sniffStatus: 'late' }), {
+    label: 'TCP · TLS · H2 · late', splice: true
+  });
+});
