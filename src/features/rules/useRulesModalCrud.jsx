@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 import {
   RULE_TEMPLATE,
   BALANCER_TEMPLATE,
@@ -468,15 +469,15 @@ export function useRulesModalCrud({
     );
   };
 
-  const formatRulesModalJson = () => {
+  const formatRulesModalJson = async () => {
     try {
-      const next = formatJsonText(rulesModalText);
-      setRulesModalText(next);
+      const next = await formatJsonText(rulesModalText);
+      setRulesModalText(current => current === rulesModalText ? next : current);
       if (rulesModalStatus && !isFailedStatusText(rulesModalStatus)) {
         setRulesModalStatus('');
       }
     } catch (err) {
-      setRulesModalStatus(`Invalid JSON: ${err.message}`);
+      setRulesModalStatus(`Invalid JSON5: ${err.message}`);
     }
   };
 
@@ -484,9 +485,9 @@ export function useRulesModalCrud({
     if (rulesModalSaving) return;
     let parsed;
     try {
-      parsed = JSON.parse(rulesModalText);
+      parsed = parseConfigJson(rulesModalText);
     } catch (err) {
-      setRulesModalStatus(`Invalid JSON: ${err.message}`);
+      setRulesModalStatus(`Invalid JSON5: ${err.message}`);
       return;
     }
 

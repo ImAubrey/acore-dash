@@ -1,8 +1,6 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import {
   DATABASE_SOURCE_TYPES,
@@ -14,7 +12,7 @@ import {
 } from './subscriptionVisualHelpers';
 import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 
-const ADVANCED_EXTENSIONS = [json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping];
+const ADVANCED_EXTENSIONS = CONFIG_JSON5_EXTENSIONS;
 
 function TextField({ label, field, entry, commit, disabled, secret = false, placeholder = '' }) {
   const [visible, setVisible] = useState(false);
@@ -102,9 +100,9 @@ export function SubscriptionVisualEditor({ target, value, onChange, disabled = f
   return <div className="outbound-visual-editor subscription-visual-editor">
     <div className="outbound-editor-mode-switch" role="group" aria-label="Subscription editor mode">
       <button className={mode === 'visual' ? 'primary small' : 'ghost small'} type="button" aria-pressed={mode === 'visual'} disabled={Boolean(parsed.error)} onClick={() => { setEditorModePreference('subscription', 'visual'); setMode('visual'); }}>Visual</button>
-      <button className={mode === 'advanced' ? 'primary small' : 'ghost small'} type="button" aria-pressed={mode === 'advanced'} onClick={() => { setEditorModePreference('subscription', 'advanced'); setMode('advanced'); }}>Advanced JSON</button>
+      <button className={mode === 'advanced' ? 'primary small' : 'ghost small'} type="button" aria-pressed={mode === 'advanced'} onClick={() => { setEditorModePreference('subscription', 'advanced'); setMode('advanced'); }}>Advanced JSON5</button>
     </div>
-    {mode === 'visual' ? visual : <div className="outbound-advanced-editor"><CodeMirror value={typeof value === 'string' ? value : parsed.text} minHeight="320px" theme={githubLight} extensions={ADVANCED_EXTENSIONS} editable={!disabled} onChange={(next) => !disabled && onChange?.(next)} aria-label="Advanced subscription JSON" />{parsed.error ? <div className="status status-danger" role="alert">{parsed.error}</div> : null}</div>}
+    {mode === 'visual' ? visual : <div className="outbound-advanced-editor"><CodeMirror value={typeof value === 'string' ? value : parsed.text} minHeight="320px" theme={githubLight} extensions={ADVANCED_EXTENSIONS} editable={!disabled} onChange={(next) => !disabled && onChange?.(next)} aria-label="Advanced subscription JSON5" />{parsed.error ? <div className="status status-danger" role="alert">{parsed.error}</div> : null}</div>}
   </div>;
 }
 
@@ -115,5 +113,5 @@ function Schedule({ entry, commit, disabled }) {
     <TextField label="Interval" field="interval" entry={entry} commit={(next) => { if (!next.interval) { commit(next); return; } const { cron: _cron, crontab: _crontab, ...rest } = next; commit(rest); }} disabled={disabled} placeholder="e.g. 1h" />
     <TextField label="Cron" field="cron" entry={{ ...entry, cron }} commit={(next) => { const { crontab: _crontab, ...withoutAlias } = next; if (!withoutAlias.cron) { commit(withoutAlias); return; } const { interval: _interval, ...rest } = withoutAlias; commit(rest); }} disabled={disabled} placeholder="e.g. 0 3 * * *" />
     <label className="outbound-visual-check"><input type="checkbox" checked={entry?.enabled !== false} disabled={disabled} onChange={(event) => commit(updateSubscriptionField(entry, 'enabled', event.target.checked ? undefined : false, { trim: false }))} /><span>Enabled</span></label>
-  </div><p className="group-meta">Use either interval or cron. Unknown and extension fields are preserved; use Advanced JSON to edit them.</p></fieldset>;
+  </div><p className="group-meta">Use either interval or cron. Unknown and extension fields are preserved; use Advanced JSON5 to edit them.</p></fieldset>;
 }

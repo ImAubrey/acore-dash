@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 import {
   MAIN_EDITOR_ALLOWED_KEYS,
   fetchJson,
@@ -56,9 +57,9 @@ export function useMainConfigEditor({
     if (configMainSaving) return;
     let parsed;
     try {
-      parsed = JSON.parse(configMainText);
+      parsed = parseConfigJson(configMainText);
     } catch (err) {
-      setConfigMainStatus(`Invalid JSON: ${err.message}`);
+      setConfigMainStatus(`Invalid JSON5: ${err.message}`);
       return;
     }
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
@@ -112,7 +113,6 @@ export function useMainConfigEditor({
         setConfigMainPath(resp.path);
       }
       setConfigMainLoaded(nextMain);
-      setConfigMainText(formatJson(toMainEditorSections(nextMain)));
       setConfigMainDirty(false);
       setConfigMainStatus('');
       markHotReloadPending?.('all', apiBase);
@@ -132,16 +132,16 @@ export function useMainConfigEditor({
     notify?.({ channel: 'main-config', message: 'Main editor reset to the loaded config.', tone: 'info' });
   };
 
-  const formatMainConfigEditor = () => {
+  const formatMainConfigEditor = async () => {
     try {
-      const next = formatJsonText(configMainText);
-      setConfigMainText(next);
+      const next = await formatJsonText(configMainText);
+      setConfigMainText(current => current === configMainText ? next : current);
       setConfigMainDirty(true);
       if (configMainStatus && !isFailedStatusText(configMainStatus)) {
         setConfigMainStatus('');
       }
     } catch (err) {
-      setConfigMainStatus(`Invalid JSON: ${err.message}`);
+      setConfigMainStatus(`Invalid JSON5: ${err.message}`);
     }
   };
 

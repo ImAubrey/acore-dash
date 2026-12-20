@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 import { useRef, useState } from 'react';
 import {
   fetchJson,
@@ -67,9 +68,9 @@ export function useDnsConfigEditor({
     if (!dnsConfigReady || configDnsSaving) return;
     let parsed;
     try {
-      parsed = JSON.parse(configDnsText);
+      parsed = parseConfigJson(configDnsText);
     } catch (err) {
-      setConfigDnsStatus(`Invalid JSON: ${err.message}`);
+      setConfigDnsStatus(`Invalid JSON5: ${err.message}`);
       return;
     }
     if (!isPlainObject(parsed)) {
@@ -98,7 +99,6 @@ export function useDnsConfigEditor({
         setConfigDnsPath(resp.path);
       }
       setConfigDnsRootLoaded(nextMain);
-      setConfigDnsText(formatJson(parsed));
       setConfigDnsDirty(false);
       setConfigDnsStatus('');
       markHotReloadPending?.('dns', apiBase);
@@ -120,16 +120,16 @@ export function useDnsConfigEditor({
     notify?.({ channel: 'dns-config', message: 'DNS editor reset to the loaded config.', tone: 'info' });
   };
 
-  const formatDnsEditor = () => {
+  const formatDnsEditor = async () => {
     try {
-      const next = formatJsonText(configDnsText);
-      setConfigDnsText(next);
+      const next = await formatJsonText(configDnsText);
+      setConfigDnsText(current => current === configDnsText ? next : current);
       setConfigDnsDirty(true);
       if (configDnsStatus && !isFailedStatusText(configDnsStatus)) {
         setConfigDnsStatus('');
       }
     } catch (err) {
-      setConfigDnsStatus(`Invalid JSON: ${err.message}`);
+      setConfigDnsStatus(`Invalid JSON5: ${err.message}`);
     }
   };
 

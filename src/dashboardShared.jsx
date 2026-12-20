@@ -1,3 +1,4 @@
+import { formatConfigJson } from './features/common/configJson.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
 import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionECHLabel, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
@@ -624,10 +625,7 @@ const formatJson = (value) => {
   }
 };
 
-const formatJsonText = (text) => {
-  const parsed = JSON.parse(String(text ?? ''));
-  return formatJson(parsed);
-};
+const formatJsonText = formatConfigJson;
 
 const FAILED_STATUS_TEXT_REGEX = /\b(failed|error)\b/i;
 const isFailedStatusText = (value) => FAILED_STATUS_TEXT_REGEX.test(String(value || ''));

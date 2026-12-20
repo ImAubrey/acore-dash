@@ -1,8 +1,9 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { CONFIG_JSON5_HINT, parseConfigJson } from '../common/configJson.js';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
+import { json } from '@codemirror/lang-json';
 import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import { getFirewallRuleList } from '../../dashboardShared';
@@ -95,13 +96,13 @@ export function AppModals({
   ), [infoModalText]);
   const parsedRulesModalValue = useMemo(() => {
     try {
-      const value = JSON.parse(rulesModalText);
+      const value = parseConfigJson(rulesModalText);
       if (!value || typeof value !== 'object' || Array.isArray(value)) {
         return { value: null, error: 'Configuration must be a JSON object.' };
       }
       return { value, error: '' };
     } catch (error) {
-      return { value: null, error: `Invalid JSON: ${error.message}` };
+      return { value: null, error: `Invalid JSON5: ${error.message}` };
     }
   }, [rulesModalText]);
   if (typeof document === 'undefined') return null;
@@ -180,6 +181,7 @@ export function AppModals({
         key={`${modalTarget}:${rulesModalMode}:${rulesModalIndex}`}
         target={modalTarget}
         value={parsedRulesModalValue.value}
+        sourceText={rulesModalText}
         disabled={rulesModalSaving}
         onChange={updateRulesModalText}
         onValidationChange={setRulesVisualError}
@@ -204,9 +206,9 @@ export function AppModals({
           value={rulesModalText}
           minHeight="300px"
           theme={githubLight}
-          extensions={[json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping]}
+          extensions={CONFIG_JSON5_EXTENSIONS}
           onChange={updateRulesModalText}
-          aria-label={usesRuleVisualEditor ? 'Repair invalid JSON' : 'Edit JSON'}
+          aria-label={usesRuleVisualEditor ? 'Repair invalid JSON5' : 'Edit JSON5'}
         />
         {usesRuleVisualEditor && parsedRulesModalValue.error ? (
           <p className="rule-visual-error" role="alert">
@@ -227,8 +229,8 @@ export function AppModals({
               </h3>
               <p className="group-meta">
                 {rulesModalMode === 'edit'
-                  ? `Update this ${modalTitle} and choose where to place it. JSON remains available under Advanced.`
-                  : 'Complete the visual form, then choose where to insert it. JSON remains available under Advanced.'}
+                  ? `Update this ${modalTitle} and choose where to place it. JSON5 remains available under Advanced.`
+                  : 'Complete the visual form, then choose where to insert it. JSON5 remains available under Advanced.'}
               </p>
             </div>
             <button className="ghost small" onClick={closeRulesModal}>Close</button>
@@ -251,6 +253,7 @@ export function AppModals({
                 </select>
               </div>
             ) : null}
+            <p className="group-meta">{CONFIG_JSON5_HINT}</p>
             <div className="rules-modal-editor-host">{editor}</div>
           </ScrollArea>
           <div className="rules-modal-footer modal-fixed-footer">

@@ -25,7 +25,7 @@ test('subscription visual helpers retain unknown fields while changing modeled f
 });
 
 test('subscription visual helpers require object JSON and preserve parse errors for Advanced mode', () => {
-  assert.match(parseSubscriptionValue('{').error, /^Invalid JSON:/);
+  assert.match(parseSubscriptionValue('{').error, /^Invalid JSON5:/);
   assert.equal(parseSubscriptionValue('[]').error, 'Subscription configuration must be a JSON object.');
 });
 

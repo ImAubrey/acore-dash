@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 const record = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const bytes = value => new TextEncoder().encode(value).length;
@@ -67,9 +68,11 @@ export function validateProtocolDefinitions(definitions, builtins = []) {
 
 export const formatProtocolDefinition = value => JSON.stringify(value, null, 2);
 
-// JSON.parse alone silently accepts duplicate object keys. Preserve the core's strict JSON semantics.
+// JSON5.parse alone silently accepts duplicate object keys. Preserve the core's
+// duplicate-key checks even when keys use single quotes or escaped identifiers.
 function checkDuplicateKeys(text) {
-  const tokens = text.match(/"(?:\\.|[^"\\])*"|[\[\]{}:,]|[^\s\[\]{}:,]+/g) || [];
+  const tokens = (text.match(/\/\*[\s\S]*?\*\/|\/\/[^\r\n\u2028\u2029]*|"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|[\[\]{}:,]|[^\s\[\]{}:,/]+/g) || [])
+    .filter(token => !token.startsWith('//') && !token.startsWith('/*'));
   let cursor = 0;
   const visit = (depth = 0) => {
     if (depth > 24) throw new Error('JSON nesting exceeds 24.');
@@ -77,7 +80,7 @@ function checkDuplicateKeys(text) {
     if (token === '{') {
       const seen = new Set();
       while (tokens[cursor] !== '}') {
-        const key = JSON.parse(tokens[cursor++]);
+        const key = Object.keys(parseConfigJson(`{${tokens[cursor++]}: null}`))[0];
         if (seen.has(key)) throw new Error(`Duplicate JSON key: ${key}`);
         seen.add(key);
         cursor++; // colon
@@ -100,8 +103,8 @@ function checkDuplicateKeys(text) {
 
 export function parseProtocolDraft(texts, builtins = []) {
   let definitions;
-  try { definitions = texts.map(text => { const value = JSON.parse(text); checkDuplicateKeys(text); return value; }); }
-  catch (error) { return { definitions: null, error: `Invalid JSON: ${error.message}` }; }
+  try { definitions = texts.map(text => { const value = parseConfigJson(text); checkDuplicateKeys(text); return value; }); }
+  catch (error) { return { definitions: null, error: `Invalid JSON5: ${error.message}` }; }
   return { definitions, error: validateProtocolDefinitions(definitions, builtins) };
 }
 

@@ -1,11 +1,9 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
 import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
 import { protocolOptions } from './protocolDefinitions';
 import { useEffect, useId, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import {
   FIREWALL_ACTIONS,
@@ -35,7 +33,7 @@ import { ScrollArea } from '../common/ScrollArea';
 import { TrashIcon } from '../connections/actionIcons';
 import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 
-const JSON_EDITOR_EXTENSIONS = [json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping];
+const JSON_EDITOR_EXTENSIONS = CONFIG_JSON5_EXTENSIONS;
 const NETWORK_OPTIONS = [
   { value: 'tcp', label: 'TCP' },
   { value: 'udp', label: 'UDP' },
@@ -735,13 +733,13 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
 
 /**
  * Visual-first editor for a single routing or firewall rule. `value` and the
- * value passed to `onChange` are objects; the component never discards fields
- * that it does not control. JSON is intentionally contained in Advanced mode.
+ * Visual updates pass objects. With sourceText, advanced updates pass the
+ * original JSON5 text so comments survive formatting and switching modes.
  */
-export function RuleVisualEditor({ target, value, onChange, onValidationChange, selectorOptions = [], disabled = false }) {
+export function RuleVisualEditor({ target, value, sourceText, onChange, onValidationChange, selectorOptions = [], disabled = false }) {
   const rule = asRuleRecord(value);
   const [mode, setMode] = useState(() => getEditorModePreference('rule', 'advanced'));
-  const [advancedText, setAdvancedText] = useState(() => formatRuleEditorJson(rule));
+  const [advancedText, setAdvancedText] = useState(() => sourceText ?? formatRuleEditorJson(rule));
   const [advancedError, setAdvancedError] = useState('');
   const isFirewall = target === 'firewallRule' || target === 'firewall';
   const isBalancer = target === 'balancer';
@@ -751,28 +749,28 @@ export function RuleVisualEditor({ target, value, onChange, onValidationChange, 
   };
 
   useEffect(() => {
-    if (mode === 'advanced') return;
-    setAdvancedText(formatRuleEditorJson(rule));
-  }, [value, mode]);
+    if (sourceText !== undefined) setAdvancedText(sourceText);
+    else if (mode !== 'advanced') setAdvancedText(formatRuleEditorJson(rule));
+  }, [sourceText, value, mode]);
 
   const modeDescription = useMemo(() => (
     isFirewall
-      ? 'Edit matching conditions and firewall action visually. Advanced JSON retains every unsupported field.'
+      ? 'Edit matching conditions and firewall action visually. Advanced JSON5 retains every unsupported field.'
       : isBalancer
-        ? 'Edit balancer selection visually. Advanced JSON retains every unsupported field.'
-        : 'Edit routing matches and destination visually. Advanced JSON retains every unsupported field.'
+        ? 'Edit balancer selection visually. Advanced JSON5 retains every unsupported field.'
+        : 'Edit routing matches and destination visually. Advanced JSON5 retains every unsupported field.'
   ), [isFirewall, isBalancer]);
 
   return (
     <div className="rule-visual-editor" data-target={isFirewall ? 'firewall' : isBalancer ? 'balancer' : 'routing'}>
       <div className="rule-visual-toolbar">
         <div>
-          <strong>{mode === 'visual' ? 'Visual editor' : 'Advanced JSON'}</strong>
+          <strong>{mode === 'visual' ? 'Visual editor' : 'Advanced JSON5'}</strong>
           <small>{modeDescription}</small>
         </div>
         <div className="rule-visual-mode-switch" role="group" aria-label="Rule editor mode">
           <button type="button" className={mode === 'visual' ? 'active' : ''} onClick={() => { setAdvancedError(''); onValidationChange?.(''); setEditorModePreference('rule', 'visual'); setMode('visual'); }} disabled={disabled}>Visual</button>
-          <button type="button" className={mode === 'advanced' ? 'active' : ''} onClick={() => { const error = validateRuleEditorValue(rule, target); setAdvancedText(formatRuleEditorJson(rule)); setAdvancedError(error); onValidationChange?.(error); setEditorModePreference('rule', 'advanced'); setMode('advanced'); }} disabled={disabled}>Advanced JSON</button>
+          <button type="button" className={mode === 'advanced' ? 'active' : ''} onClick={() => { const error = validateRuleEditorValue(rule, target); setAdvancedText(sourceText ?? formatRuleEditorJson(rule)); setAdvancedError(error); onValidationChange?.(error); setEditorModePreference('rule', 'advanced'); setMode('advanced'); }} disabled={disabled}>Advanced JSON5</button>
         </div>
       </div>
       {mode === 'advanced' ? (
@@ -783,7 +781,7 @@ export function RuleVisualEditor({ target, value, onChange, onValidationChange, 
             theme={githubLight}
             extensions={JSON_EDITOR_EXTENSIONS}
             editable={!disabled}
-            aria-label="Advanced rule JSON"
+            aria-label="Advanced rule JSON5"
             onChange={(text) => {
               setAdvancedText(text);
               const parsed = parseRuleEditorJson(text);
@@ -791,10 +789,10 @@ export function RuleVisualEditor({ target, value, onChange, onValidationChange, 
               const error = parsed.error || validationError;
               setAdvancedError(error);
               onValidationChange?.(error);
-              if (!parsed.error) onChange?.(parsed.value);
+              if (!parsed.error) onChange?.(sourceText === undefined ? parsed.value : text);
             }}
           />
-          {advancedError ? <p className="rule-visual-error" role="alert">{advancedError}</p> : <p className="rule-visual-valid">JSON is valid. Changes are applied to the visual rule.</p>}
+          {advancedError ? <p className="rule-visual-error" role="alert">{advancedError}</p> : <p className="rule-visual-valid">JSON5 is valid. Changes are applied to the visual rule.</p>}
         </div>
       ) : (
         <div className="rule-visual-body">

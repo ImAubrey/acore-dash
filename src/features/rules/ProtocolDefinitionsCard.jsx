@@ -1,15 +1,14 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { CONFIG_JSON5_HINT, parseConfigJson, formatConfigJson } from '../common/configJson.js';
 import { useEffect, useId, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import { formatProtocolDefinition, PROTOCOL_EXAMPLES } from './protocolDefinitions';
 import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
 import './protocolDefinitions.css';
 
-const extensions = [json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping];
-const nameOf = (text, fallback) => { try { return JSON.parse(text)?.protocol || fallback; } catch { return fallback; } };
+const extensions = CONFIG_JSON5_EXTENSIONS;
+const nameOf = (text, fallback) => { try { return parseConfigJson(text)?.protocol || fallback; } catch { return fallback; } };
 
 export function ProtocolDefinitionsCard() {
   const editor = useProtocolDefinitions();
@@ -93,16 +92,24 @@ export function ProtocolDefinitionsEditor({ editor }) {
         </aside>
         <section className="protocol-source-editor" aria-label={t('Definition editor', '定义编辑器')}>
           {selectedText !== undefined ? <>
-            <div className="protocol-source-toolbar"><strong>{t('Definition JSON', '定义 JSON')}</strong>
+            <div className="protocol-source-toolbar"><strong>{t('Definition JSON5', '定义 JSON5')}</strong>
               <div className="protocol-card-actions">
-                <button type="button" className="ghost small" disabled={!writable || Boolean(parsed.error)} onClick={() => {
-                  if (!parsed.error) dispatch({ type: 'edit', index: selected, text: formatProtocolDefinition(JSON.parse(selectedText)) });
-                }}>{t('Format JSON', '格式化 JSON')}</button>
+                <button type="button" className="ghost small" disabled={!writable || Boolean(parsed.error)} onClick={async () => {
+                  if (!parsed.error) {
+                    try {
+                      const text = await formatConfigJson(selectedText);
+                      dispatch({ type: 'edit', index: selected, text, expectedText: selectedText });
+                    } catch (error) {
+                      dispatch({ type: 'error', error });
+                    }
+                  }
+                }}>{t('Format JSON5', '格式化 JSON5')}</button>
                 <button type="button" className="ghost small protocol-delete" disabled={!writable} onClick={() => setConfirmation('delete')}>{t('Delete definition', '删除定义')}</button>
               </div>
             </div>
+            <p className="protocol-help">{t(CONFIG_JSON5_HINT, 'JSON5 支持 // 和 /* */ 注释、尾逗号、单引号及无引号键名。内核仅保存配置值，重新加载或用可视化表单修改字段后不保留注释。')}</p>
             <CodeMirror value={selectedText} minHeight="300px" maxHeight="520px" extensions={extensions} theme={githubLight}
-              editable={Boolean(writable)} aria-label={t('Protocol definition JSON', '协议定义 JSON')} aria-describedby={help}
+              editable={Boolean(writable)} aria-label={t('Protocol definition JSON5', '协议定义 JSON5')} aria-describedby={help}
               onChange={text => dispatch({ type: 'edit', index: selected, text })} />
           </> : <p className="protocol-help">{t('Select or add a definition to edit its identification rules.', '选择或新增定义，以编辑协议识别规则。')}</p>}
         </section>

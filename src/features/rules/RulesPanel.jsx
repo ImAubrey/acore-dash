@@ -47,7 +47,6 @@ export function RulesPanel({
   const zh = protocols?.uiLanguage?.startsWith('zh');
   const t = (en, cn) => zh ? cn : en;
   const [protocolMode, setProtocolMode] = useState(false);
-  const [toolsOpen, setToolsOpen] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const previewButtonRef = useRef(null);
   const ruleListRef = useRef(null);
@@ -179,21 +178,13 @@ export function RulesPanel({
                 {normalizedRuleSearchQuery ? `${filteredRuleEntries.length} / ` : ''}{configRules.length}
               </span>
             </div>
-            <button type="button" className="ghost small routing-tools-toggle"
-              aria-expanded={toolsOpen} onClick={() => setToolsOpen(open => !open)}>
-              {t('Tools', '工具')} <span aria-hidden="true">{toolsOpen ? '⌃' : '⌄'}</span>
-            </button>
-          </div>
-          {toolsOpen && (
-            <div className="routing-secondary-tools">
-              {configRulesPath && <p className="group-meta mono routing-rules-path" title={configRulesPath}>{configRulesPath}</p>}
-              <button className="ghost small" onClick={() => loadRulesConfig(apiBase)}>
-                {t('Reload config', '重新加载配置')}
+            <div className="rules-editor-actions routing-rules-actions">
+              <DraftUndoButton />
+              <button className="primary small" onClick={() => openRulesModal('rule', 'insert')}>
+                {t('Add rule', '新增规则')}
               </button>
-              <button ref={previewButtonRef} className="ghost small" aria-haspopup="dialog" aria-expanded={previewOpen}
-                onClick={() => setPreviewOpen(true)}>{t('IP / Domain lookup', 'IP / 域名查询')}</button>
             </div>
-          )}
+          </div>
           <div className="routing-rules-toolbar">
             <div className="routing-rules-filter">
               <HeaderSearchInput
@@ -204,13 +195,19 @@ export function RulesPanel({
                 className="connections-search routing-rules-search"
               />
             </div>
-            <div className="rules-editor-actions routing-rules-actions">
-              <DraftUndoButton />
-              <button className="primary small" onClick={() => openRulesModal('rule', 'insert')}>
-                {t('Add rule', '新增规则')}
+            <div className="routing-rules-utilities" role="group" aria-label={t('Routing rule tools', '路由规则工具')}>
+              <button ref={previewButtonRef} className="ghost small" aria-haspopup="dialog" aria-expanded={previewOpen}
+                onClick={() => setPreviewOpen(true)}>{t('IP / Domain lookup', 'IP / 域名查询')}</button>
+              <button className="ghost small" onClick={() => loadRulesConfig(apiBase)}>
+                {t('Reload config', '重新加载配置')}
               </button>
             </div>
           </div>
+          {configRulesPath && (
+            <p className="group-meta routing-rules-path" title={configRulesPath}>
+              <span>{t('Config', '配置')}</span><span className="mono">{configRulesPath}</span>
+            </p>
+          )}
           {configRules.length === 0 ? (
             <EmptyState small message="No routing rules configured." />
           ) : filteredRuleEntries.length === 0 ? (

@@ -99,6 +99,8 @@ test('draft state preserves edits on validation/failure/conflict and only replac
   const loaded = protocolEditorReducer(emptyProtocolState, { type: 'loaded', data });
   const changed = protocolEditorReducer(loaded, { type: 'edit', index: 0, text: '{' });
   assert.equal(changed.dirty, true); assert.equal(changed.snapshot.version, 'v1');
+  const staleFormat = protocolEditorReducer(changed, { type: 'edit', index: 0, text: 'formatted', expectedText: loaded.texts[0] });
+  assert.equal(staleFormat, changed, 'an asynchronous formatter must not overwrite newer input');
   const conflict = protocolEditorReducer(changed, { type: 'error', error: { code: 'conflict' } });
   assert.deepEqual(conflict.texts, ['{']); assert.equal(conflict.dirty, true);
   const validated = protocolEditorReducer(conflict, { type: 'validated' });

@@ -1,8 +1,7 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { CONFIG_JSON5_HINT } from '../common/configJson.js';
 import React from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import {
   EyeIcon,
@@ -267,14 +266,15 @@ export function SettingsPanel(props) {
           {configMainPath ? <span className="status">Config: {configMainPath}</span> : null}
           {configMainDirty ? <span className="status">Unsaved changes</span> : null}
         </div>
+        <p className="group-meta">{CONFIG_JSON5_HINT}</p>
         <div className="rules-modal-editor config-json-editor">
           <CodeMirror
             value={configMainText}
             minHeight="320px"
             theme={githubLight}
-            extensions={[json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping]}
+            extensions={CONFIG_JSON5_EXTENSIONS}
             onChange={handleMainConfigTextChange}
-            aria-label="Edit main config JSON"
+            aria-label="Edit main config JSON5"
           />
         </div>
       </div>

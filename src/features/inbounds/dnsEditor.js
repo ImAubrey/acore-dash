@@ -1,14 +1,15 @@
+import { parseConfigJson } from '../common/configJson.js';
 const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 export const parseDnsEditorText = (text) => {
   try {
-    const value = JSON.parse(String(text ?? '{}'));
+    const value = parseConfigJson(String(text ?? '{}'));
     if (!isRecord(value)) {
       return { config: null, error: 'dns must be a JSON object.' };
     }
     return { config: value, error: '' };
   } catch (error) {
-    return { config: null, error: `Invalid JSON: ${error.message}` };
+    return { config: null, error: `Invalid JSON5: ${error.message}` };
   }
 };
 

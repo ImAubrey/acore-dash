@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 export const RULE_MATCH_FIELDS = [
   ['source', 'Source (alias)'],
   ['sourceIP', 'Source IP'],
@@ -147,11 +148,11 @@ export const patchRuleDestination = (value, tagText, vlessRouteText = getDestina
 
 export const parseRuleEditorJson = (text) => {
   try {
-    const value = JSON.parse(text);
+    const value = parseConfigJson(text);
     if (!isRecord(value)) return { value: null, error: 'Rule JSON must be an object.' };
     return { value, error: '' };
   } catch (error) {
-    return { value: null, error: `Invalid JSON: ${error.message}` };
+    return { value: null, error: `Invalid JSON5: ${error.message}` };
   }
 };
 

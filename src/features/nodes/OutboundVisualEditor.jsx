@@ -1,8 +1,6 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import {
   BLACKHOLE_RESPONSE_TYPES,
@@ -30,12 +28,7 @@ import {
 } from './outboundVisualHelpers';
 import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 
-const ADVANCED_EXTENSIONS = [
-  json(),
-  lintGutter(),
-  linter(jsonParseLinter()),
-  EditorView.lineWrapping
-];
+const ADVANCED_EXTENSIONS = CONFIG_JSON5_EXTENSIONS;
 
 const toProtocol = (value) => String(value || '').trim().toLowerCase();
 
@@ -759,7 +752,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false }) {
         {!protocolSupported ? (
           <div className="empty-state small outbound-unsupported-protocol" role="status">
             <strong>{protocol ? `Unsupported protocol: ${protocol}` : 'Select a supported protocol'}</strong>
-            <span>Protocol parameters are hidden. Existing settings remain unchanged and are available in Advanced JSON.</span>
+            <span>Protocol parameters are hidden. Existing settings remain unchanged and are available in Advanced JSON5.</span>
           </div>
         ) : (
           <>
@@ -843,7 +836,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false }) {
           aria-pressed={mode === 'advanced'}
           onClick={() => { setEditorModePreference('outbound', 'advanced'); setMode('advanced'); }}
         >
-          Advanced JSON
+          Advanced JSON5
         </button>
       </div>
 
@@ -858,7 +851,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false }) {
             onChange={(nextValue) => {
               if (!disabled && typeof onChange === 'function') onChange(nextValue);
             }}
-            aria-label="Advanced outbound JSON"
+            aria-label="Advanced outbound JSON5"
           />
           {parsed.error ? <div className="status status-danger" role="alert">{parsed.error}</div> : null}
         </div>

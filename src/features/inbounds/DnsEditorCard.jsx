@@ -1,9 +1,8 @@
+import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { CONFIG_JSON5_HINT } from '../common/configJson.js';
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CodeMirror from '@uiw/react-codemirror';
-import { json, jsonParseLinter } from '@codemirror/lang-json';
-import { linter, lintGutter } from '@codemirror/lint';
-import { EditorView } from '@codemirror/view';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import { EmptyState, StatusText } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
@@ -692,23 +691,24 @@ export function DnsEditorCard({
     <div className="dns-editor-section-body">
       <div className="dns-editor-section-title">
         <div>
-          <h4>Advanced JSON</h4>
+          <h4>Advanced JSON5</h4>
           <p>Unknown and newly introduced DNS fields remain available here.</p>
+          <p>{CONFIG_JSON5_HINT}</p>
         </div>
-        <button className="ghost small" type="button" onClick={formatDnsEditor} disabled={configDnsSaving}>Format JSON</button>
+        <button className="ghost small" type="button" onClick={formatDnsEditor} disabled={configDnsSaving}>Format JSON5</button>
       </div>
       <div className="rules-modal-editor config-json-editor dns-advanced-editor">
         <CodeMirror
           value={configDnsText}
           minHeight="320px"
           theme={githubLight}
-          extensions={[json(), lintGutter(), linter(jsonParseLinter()), EditorView.lineWrapping]}
+          extensions={CONFIG_JSON5_EXTENSIONS}
           onChange={(value) => {
             setConfigDnsText(value);
             setConfigDnsDirty(true);
             if (configDnsStatus && !isFailedStatusText(configDnsStatus)) setConfigDnsStatus('');
           }}
-          aria-label="Edit DNS config JSON"
+          aria-label="Edit DNS config JSON5"
         />
       </div>
     </div>
@@ -718,7 +718,7 @@ export function DnsEditorCard({
     ['servers', 'Server rules', servers.length],
     ['hosts', 'Hosts', Object.keys(hosts).length],
     ['global', 'Global settings', null],
-    ['advanced', 'Advanced JSON', null]
+    ['advanced', 'Advanced JSON5', null]
   ];
 
   return (
@@ -772,7 +772,7 @@ export function DnsEditorCard({
         <div className="dns-editor-error">
           <strong>Visual editor paused</strong>
           <span>{parsed.error}</span>
-          <button className="ghost small" type="button" onClick={() => selectSection('advanced')}>Open Advanced JSON</button>
+          <button className="ghost small" type="button" onClick={() => selectSection('advanced')}>Open Advanced JSON5</button>
         </div>
       ) : section === 'global' ? renderGlobalSettings()
         : section === 'hosts' ? renderHosts()

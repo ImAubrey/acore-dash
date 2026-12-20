@@ -10,6 +10,7 @@ export function protocolEditorReducer(state, action) {
     case 'validated': return { ...state, busy: '', error: null, notice: 'validated' };
     case 'select': return { ...state, selected: action.index };
     case 'edit': {
+      if (action.expectedText !== undefined && state.texts[action.index] !== action.expectedText) return state;
       const texts = state.texts.map((text, index) => index === action.index ? action.text : text);
       return { ...state, texts, dirty: JSON.stringify(texts) !== JSON.stringify(state.snapshot?.definitions.map(formatProtocolDefinition) || []), error: null, notice: '' };
     }

@@ -1,3 +1,4 @@
+import { parseConfigJson } from '../common/configJson.js';
 export const OUTBOUND_PROTOCOLS = [
   'freedom',
   'direct',
@@ -368,13 +369,13 @@ export const parseOutboundValue = (value) => {
   const text = String(value ?? '').trim();
   if (!text) return { outbound: null, error: 'Outbound JSON is empty.', text: '' };
   try {
-    const parsed = JSON.parse(text);
+    const parsed = parseConfigJson(text);
     if (!isRecord(parsed)) {
       return { outbound: null, error: 'Outbound JSON must be an object.', text };
     }
     return { outbound: parsed, error: '', text };
   } catch (err) {
-    return { outbound: null, error: `Invalid outbound JSON: ${err.message}`, text };
+    return { outbound: null, error: `Invalid outbound JSON5: ${err.message}`, text };
   }
 };
 
