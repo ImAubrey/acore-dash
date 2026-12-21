@@ -1,6 +1,7 @@
 import { ClearableTextInput } from '../common/panelPrimitives';
 
 export function DnsCacheCard({
+  uiLanguage,
   dnsCacheStats,
   dnsUpdatedLabel,
   triggerDnsCacheFlushFromDashboard,
@@ -41,6 +42,8 @@ export function DnsCacheCard({
   const cacheBefore = describeCacheState(dnsQueryResult?.cacheBefore);
   const cacheAfter = describeCacheState(dnsQueryResult?.cacheAfter);
   const queryRecords = Array.isArray(dnsQueryResult?.records) ? dnsQueryResult.records : [];
+  const winners = Array.isArray(dnsQueryResult?.tcpRaceWinners) ? dnsQueryResult.tcpRaceWinners : [];
+  const winnerLabel = uiLanguage === 'zh' ? 'TCP 竞速胜出' : 'TCP race winner';
 
   const onSubmitDnsQuery = async (event) => {
     event.preventDefault();
@@ -161,7 +164,11 @@ export function DnsCacheCard({
             <div className="dns-query-records">
               {queryRecords.length ? (
                 queryRecords.map((item, index) => (
-                  <code key={`${item}-${index}`}>{item}</code>
+                  winners.includes(item) ? (
+                    <code key={`${item}-${index}`} className="dns-race-winner" title={winnerLabel}>
+                      {item}<span>{winnerLabel}</span>
+                    </code>
+                  ) : <code key={`${item}-${index}`}>{item}</code>
                 ))
               ) : (
                 <span className="dns-query-empty">No records returned.</span>

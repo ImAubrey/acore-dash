@@ -160,6 +160,7 @@ export function DashboardPanel({
       />
 
       <DnsCacheCard
+        uiLanguage={uiLanguage}
         dnsCacheStats={dnsCacheStats}
         dnsUpdatedLabel={dnsUpdatedLabel}
         triggerDnsCacheFlushFromDashboard={triggerDnsCacheFlushFromDashboard}
