@@ -15,6 +15,21 @@ export function readEbpfConfig(response) {
   };
 }
 
+function readHandover(rows) {
+  if (!Array.isArray(rows)) return [];
+  const valid = (value) => Number.isSafeInteger(value) && value >= 0;
+  return rows.flatMap((row) => {
+    if (!object(row) || typeof row.name !== 'string' || !/^g[0-9]+$/.test(row.name)
+      || !['yielded', 'draining'].includes(row.state) || !valid(row.remaining)) return [];
+    const { name, state, remaining } = row;
+    const initial = valid(row.initial) && row.initial > 0 && row.initial >= remaining ? row.initial : null;
+    // Keep at least one connection visible even when the result rounds to 100%.
+    const percent = initial === null ? null : Math.floor(100 * (initial - remaining) / initial);
+    const deadline = typeof row.deadline === 'string' ? Date.parse(row.deadline) : NaN;
+    return [{ name, state, remaining, initial, percent, deadline: deadline > 0 ? deadline : null }];
+  });
+}
+
 export function readRuntimeMetrics(data) {
   if (!object(data) || ![data.memstats, data.runtime, data.tcpEventRelay, data.dnsDatagram].some(object)) {
     throw new Error('Runtime metrics unavailable');
@@ -26,6 +41,7 @@ export function readRuntimeMetrics(data) {
   const relay = data.tcpEventRelay;
   const dns = data.dnsDatagram;
   return {
+    handover: readHandover(data.handover),
     memory: {
       used: sys !== null && released !== null ? Math.max(0, sys - released) : null,
       heap: number(mem.HeapAlloc), stack: number(mem.StackInuse), reserved: sys,

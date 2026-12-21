@@ -17,6 +17,36 @@ function EngineStatus({ name, state, label, children }) {
   );
 }
 
+function DrainProgress({ rows, t, zh }) {
+  if (!rows?.length) return null;
+  const locale = zh ? 'zh-CN' : 'en-US';
+  const format = (n) => n.toLocaleString(locale);
+  return (
+    <div className="runtime-drain">
+      {rows.map(({ name, state, remaining, initial, percent, deadline }) => {
+        const label = state === 'yielded' ? t('Monitoring switch', '切换观察中') : t('Draining', '排空中');
+        return (
+          <div className="runtime-drain-row" key={name}>
+            <div className="runtime-drain-line">
+              <strong>{name} · {label}</strong>
+              <span>{t('Remaining', '剩余连接')} {format(remaining)}{initial !== null && ` / ${format(initial)}`}</span>
+              {percent !== null && <b>{percent}%</b>}
+            </div>
+            {percent !== null && (
+              <progress value={initial - remaining} max={initial} aria-label={`${name} ${t('connections drained', '连接排空进度')}`} />
+            )}
+            {deadline !== null && (
+              <time dateTime={new Date(deadline).toISOString()}>
+                {t('Deadline', '排空截止')} {new Date(deadline).toLocaleString(locale, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false })}
+              </time>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
   const zh = uiLanguage === 'zh';
   const t = (en, cn) => zh ? cn : en;
@@ -55,6 +85,7 @@ export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
         <Stat label={t('GC cycles', 'GC 次数')} value={count(memory?.gcCycles)} />
         <Stat label={t('GC CPU share', 'GC CPU 占比')} value={memory?.gcCPU == null ? '—' : `${(memory.gcCPU * 100).toFixed(2)}%`} />
       </div>
+      <DrainProgress rows={snapshot?.metrics?.handover} t={t} zh={zh} />
       <p className="runtime-footnote">{t('Go memory excludes released pages. Process RSS may differ.', '已扣除归还系统的内存页，与进程 RSS 口径不同。')}</p>
     </section>
     <section className="panel span-5 runtime-engines-panel" aria-label={t('Acceleration status', '加速状态')}>

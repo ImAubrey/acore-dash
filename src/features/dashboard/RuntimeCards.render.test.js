@@ -31,6 +31,19 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
     const snapshot = { metrics, ebpf: { enabled: true }, updatedAt: 0 };
     const html = render(snapshot);
     assert.match(html, /750 B/);
+    assert.doesNotMatch(html, /runtime-drain/);
+    const during = { metrics: readRuntimeMetrics({ memstats: {}, handover: [
+      { name: 'g8', state: 'draining', initial: 1000, remaining: 260, deadline: '2026-12-22T09:30:00Z' },
+      { name: 'g9', state: 'yielded', remaining: 40 }
+    ] }) };
+    const draining = render(during);
+    assert.match(draining, /g8 · Draining/);
+    assert.match(draining, /Remaining 260 \/ 1,000/);
+    assert.match(draining, /74%/);
+    assert.match(draining, /Deadline/);
+    assert.match(draining, /g9 · Monitoring switch/);
+    assert.equal((draining.match(/<progress/g) || []).length, 1);
+    assert.match(render(during, 'zh'), /排空中/);
     assert.match(html, /Configured on/);
     assert.match(html, /live attachment is not reported/);
     assert.match(html, /12\.3k/);

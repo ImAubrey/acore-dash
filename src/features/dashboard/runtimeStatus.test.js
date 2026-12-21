@@ -43,3 +43,16 @@ test('DNS support preserves zero counters without inventing query activity', () 
   assert.equal(readRuntimeMetrics({ memstats: {} }).dns, null);
   assert.equal(readRuntimeMetrics({ memstats: {}, dnsDatagram: {} }).dns, null);
 });
+
+test('handover progress is scoped to old generations and never guesses a baseline', () => {
+  const rows = (handover) => readRuntimeMetrics({ memstats: {}, handover }).handover;
+  assert.deepEqual(rows(null), []);
+  const old = { name: 'g3', state: 'draining', remaining: 1, initial: 31000, deadline: '2026-12-22T01:00:00Z' };
+  const progress = rows([old, { ...old, name: 'g4', state: 'yielded', remaining: 30, initial: 40 },
+    { ...old, state: 'front' }, { ...old, remaining: -1 }, {}, null]);
+  assert.deepEqual(progress.map((item) => item.percent), [99, 25]);
+  assert.equal(rows([{ ...old, remaining: 0 }])[0].percent, 100);
+  assert.equal(rows([{ ...old, remaining: 9, initial: 8 }])[0].percent, null);
+  const [unknown] = rows([{ ...old, initial: undefined, deadline: 'invalid', private: 'ignored' }]);
+  assert.deepEqual(unknown, { name: 'g3', state: 'draining', remaining: 1, initial: null, percent: null, deadline: null });
+});
