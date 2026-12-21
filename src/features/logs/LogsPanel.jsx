@@ -4,7 +4,6 @@ import { ScrollArea } from '../common/ScrollArea';
 
 export function LogsPanel(props) {
   const {
-    page,
     logsDisabled,
     logStreamStatus,
     setLogsDisabled,
@@ -24,7 +23,6 @@ export function LogsPanel(props) {
     renderLogLine
   } = props;
 
-  if (page !== 'logs') return null;
 
   return (
     <section className="panel logs" style={{ '--delay': '0.2s' }}>

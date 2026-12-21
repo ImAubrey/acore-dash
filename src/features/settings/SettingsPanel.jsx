@@ -90,7 +90,6 @@ function SavedMetricsPanels({
 
 export function SettingsPanel(props) {
   const {
-    page,
     metricsHttp,
     setMetricsHttp,
     metricsKeyVisible,
@@ -130,7 +129,6 @@ export function SettingsPanel(props) {
     setConfigMainDirty,
     setConfigMainStatus
   } = props;
-  if (page !== 'settings') return null;
 
   const restartInfoMessage = getRestartInfoMessage(restartInfo);
   const restartInfoTitle = restartInfo

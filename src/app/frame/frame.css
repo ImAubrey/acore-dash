@@ -1,0 +1,513 @@
+/*
+ * Page frame and topbar. This is the only file that sizes the frame: every
+ * page gets the same stage padding, the same topbar and the same gap above
+ * the page. Pages style their own content and never reach into the frame.
+ *
+ * Layout states of the topbar:
+ *   wide   (>= 1280px)  summary | links | actions in one row
+ *   medium (default)    summary | actions, links on the row below
+ *   narrow (<= 760px, or < 1024px on 1x screens)
+ *                       links menu | reload button; summary and server switch hidden
+ */
+
+.stage {
+  --frame-max-width: 1600px;
+  --frame-pad-top: 14px;
+  --frame-pad-inline: clamp(16px, 3.6vw, 44px);
+  --frame-pad-bottom: 58px;
+  --frame-gap: 10px;
+  --topbar-control-height: 40px;
+  --topbar-pad-block: 6px;
+  --topbar-pad-inline: 12px;
+  position: relative;
+  min-height: 100%;
+  padding: var(--frame-pad-top) var(--frame-pad-inline) var(--frame-pad-bottom);
+  /* clip, not hidden: clipping must not turn the stage into a scroll container,
+     or sticky page headers would stick to the stage instead of the viewport. */
+  overflow-x: clip;
+}
+
+@media (max-width: 1023.98px) {
+  .stage {
+    --frame-pad-inline: 10px;
+    --frame-pad-bottom: 44px;
+  }
+}
+
+@media (max-width: 720px) {
+  .stage {
+    --frame-pad-top: 8px;
+    --frame-pad-bottom: calc(20px + env(safe-area-inset-bottom));
+    --topbar-pad-inline: 8px;
+  }
+}
+
+.stage > .topbar,
+.stage > .content {
+  width: min(100%, var(--frame-max-width));
+  margin-inline: auto;
+}
+
+/* Shell: fixed background, decoration and the one scrolling viewport. */
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.app-shell::before,
+.app-shell::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.app-shell::before {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  right: 10%;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 107, 74, 0.4), rgba(255, 107, 74, 0));
+}
+
+.app-shell::after {
+  width: 520px;
+  height: 520px;
+  bottom: -220px;
+  left: -80px;
+  background: radial-gradient(circle at 60% 40%, rgba(47, 154, 160, 0.35), rgba(47, 154, 160, 0));
+}
+
+.app-brand-watermark {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 22px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.2);
+  -webkit-text-stroke: 1px rgba(47, 154, 160, 0.17);
+  font-size: clamp(36px, 5.4vh, 54px);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-shadow:
+    16px 10px 38px rgba(47, 154, 160, 0.13),
+    -8px -8px 30px rgba(255, 107, 74, 0.08);
+  mix-blend-mode: multiply;
+}
+
+@media (max-width: 720px) {
+  .app-brand-watermark {
+    display: none;
+  }
+}
+
+.app-shell-scroll-area,
+.app-shell-scroll-viewport {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+.app-shell-scroll-viewport > .stage {
+  min-height: 100%;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Topbar */
+
+.topbar {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 560px) minmax(0, 1fr);
+  grid-template-areas:
+    "summary actions"
+    "nav nav";
+  gap: 8px 16px;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: var(--frame-gap);
+  padding: var(--topbar-pad-block) var(--topbar-pad-inline);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 14px;
+  background:
+    linear-gradient(105deg, rgba(47, 154, 160, 0.16) 0%, rgba(255, 255, 255, 0.66) 38%, rgba(255, 255, 255, 0.5) 64%, rgba(255, 107, 74, 0.12) 100%);
+  box-shadow: 0 12px 30px rgba(28, 43, 42, 0.08);
+  backdrop-filter: blur(12px);
+  animation: fadeUp 520ms var(--ease-soft) forwards;
+}
+
+.topbar-summary {
+  grid-area: summary;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  width: 100%;
+  height: var(--topbar-control-height);
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid rgba(28, 43, 42, 0.12);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.62);
+  box-shadow: 0 8px 18px rgba(28, 43, 42, 0.06);
+  backdrop-filter: blur(8px);
+}
+
+.topbar-summary-item {
+  display: grid;
+  gap: 2px;
+  min-width: 78px;
+  padding: 5px 9px;
+}
+
+.topbar-summary-item + .topbar-summary-item {
+  border-left: 1px solid rgba(28, 43, 42, 0.1);
+}
+
+.topbar-summary-item span {
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 1.1;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+.topbar-summary-item strong {
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  grid-area: actions;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: min(100%, 280px);
+  min-width: 0;
+}
+
+.topbar-server-switch {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.topbar-server-switch select {
+  width: 100%;
+  height: var(--topbar-control-height);
+  min-height: var(--topbar-control-height);
+  padding: 6px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+}
+
+@media (min-width: 1280px) {
+  .topbar {
+    grid-template-columns: minmax(300px, 1fr) minmax(0, 920px) minmax(300px, 1fr);
+    grid-template-areas: "summary nav actions";
+  }
+
+  .topbar-summary {
+    max-width: 420px;
+  }
+}
+
+@media (max-width: 760px), (max-width: 1023.98px) and (max-resolution: 1.49dppx) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "nav actions";
+    align-items: start;
+    column-gap: 8px;
+  }
+
+  .topbar-summary,
+  .topbar-server-switch {
+    display: none;
+  }
+
+  .topbar-actions {
+    width: auto;
+  }
+}
+
+/* Hot reload: round icon button, live only when edits wait to be applied. */
+
+.hot-reload-orb {
+  --orb-size: var(--topbar-control-height);
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--orb-size);
+  height: var(--orb-size);
+  min-width: var(--orb-size);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--muted);
+  box-shadow: none;
+  cursor: pointer;
+  transition:
+    background var(--motion-fast) var(--ease-soft),
+    color var(--motion-fast) var(--ease-soft),
+    box-shadow var(--motion-fast) var(--ease-soft),
+    transform var(--motion-fast) var(--ease-soft);
+}
+
+.hot-reload-orb svg {
+  display: block;
+  width: 56%;
+  height: 56%;
+}
+
+.hot-reload-orb:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.hot-reload-orb:disabled:not(.is-busy) svg {
+  opacity: 0.38;
+}
+
+.hot-reload-orb.is-ready,
+.hot-reload-orb.is-busy {
+  background: linear-gradient(135deg, #ff8b56, #cf8450);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(207, 132, 80, 0.32);
+}
+
+.hot-reload-orb.is-ready::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(255, 139, 86, 0.5);
+  animation: hot-reload-orb-pulse 2.4s var(--ease-soft) infinite;
+  pointer-events: none;
+}
+
+.hot-reload-orb.is-ready:hover {
+  transform: scale(1.06);
+  box-shadow: 0 8px 18px rgba(207, 132, 80, 0.42);
+}
+
+.hot-reload-orb.is-ready:active {
+  transform: scale(0.94);
+}
+
+.hot-reload-orb:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(255, 139, 86, 0.28);
+}
+
+.hot-reload-orb.is-busy svg {
+  animation: hot-reload-orb-spin 0.9s linear infinite;
+}
+
+@keyframes hot-reload-orb-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgba(255, 139, 86, 0.5);
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(255, 139, 86, 0);
+  }
+}
+
+@keyframes hot-reload-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hot-reload-orb.is-ready::after {
+    animation: none;
+  }
+}
+
+/* Page links: one row when they fit, otherwise a menu button with a list. */
+
+.topbar-nav {
+  grid-area: nav;
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+}
+
+.topbar-nav-scroll {
+  flex: 1 1 100%;
+  width: 100%;
+  min-width: 0;
+}
+
+.topbar-nav-scroll .js-scroll-area__viewport {
+  overflow-y: hidden;
+}
+
+.topbar-nav-links {
+  height: var(--topbar-control-height);
+  padding: 4px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 8px 18px rgba(28, 43, 42, 0.06);
+}
+
+.topbar-nav-scroll .js-scroll-area__content {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 4px;
+  width: max-content;
+  min-width: 100%;
+}
+
+.topbar-nav.is-aligned .topbar-nav-links {
+  width: max-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+
+.topbar-nav-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.topbar-nav-link:hover {
+  color: var(--ink);
+  background: rgba(28, 43, 42, 0.06);
+}
+
+.topbar-nav-link.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.topbar-nav-link-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  opacity: 0.8;
+}
+
+.topbar-nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--topbar-control-height);
+  padding: 5px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--ink);
+  box-shadow: 0 8px 18px rgba(28, 43, 42, 0.06);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar-nav-toggle-icon {
+  display: grid;
+  gap: 3px;
+  width: 16px;
+  flex: 0 0 auto;
+}
+
+.topbar-nav-toggle-icon span {
+  display: block;
+  height: 2px;
+  border-radius: 999px;
+  background: currentColor;
+}
+
+.topbar-nav.is-collapsed {
+  display: block;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-toggle {
+  display: inline-flex;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-scroll {
+  display: none;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-scroll.is-open {
+  display: block;
+  margin-top: 8px;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-scroll.is-open .js-scroll-area__viewport {
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-links {
+  height: auto;
+  max-height: min(60dvh, 420px);
+}
+
+.topbar-nav.is-collapsed .js-scroll-area__content {
+  display: grid;
+  width: 100%;
+}
+
+.topbar-nav.is-collapsed .topbar-nav-link {
+  justify-content: flex-start;
+  width: 100%;
+  min-height: 34px;
+}
+
+@media (max-width: 720px) {
+  .topbar-nav-toggle {
+    font-size: 13px;
+  }
+}

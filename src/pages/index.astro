@@ -1,0 +1,7 @@
+---
+import ConsoleLayout from '../layouts/ConsoleLayout.astro';
+import DashboardApp from '../DashboardApp.jsx';
+---
+<ConsoleLayout title="Acore Control">
+  <DashboardApp client:only="react" />
+</ConsoleLayout>

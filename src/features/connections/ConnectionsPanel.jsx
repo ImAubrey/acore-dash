@@ -146,7 +146,6 @@ const getConnectionRuleLabel = (conn) => {
 
 export function ConnectionsPanel({
   uiLanguage,
-  page,
   connListMode,
   setConnListMode,
   liveConnectionsSnapshot,
@@ -218,12 +217,11 @@ export function ConnectionsPanel({
   );
   const hasVisibleTriggers = visibleTriggers.length > 0;
   React.useEffect(() => {
-    if (page !== 'connections' || !hasVisibleTriggers) return undefined;
+    if (!hasVisibleTriggers) return undefined;
     const timer = window.setInterval(() => setTriggerClock(Date.now()), 1000);
     return () => window.clearInterval(timer);
-  }, [page, hasVisibleTriggers]);
+  }, [hasVisibleTriggers]);
 
-  if (page !== 'connections') return null;
 
   const isClosedMode = connListMode === 'closed';
   const connectionSearchTerms = getConnectionSearchTerms(normalizedConnSearchQuery);

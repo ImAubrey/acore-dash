@@ -446,45 +446,6 @@ const getI18nText = (lang, key) => {
   return group[key] || I18N_MESSAGES.en[key] || key;
 };
 
-const PAGES = {
-  'access-history': { label: 'History', title: 'Access history' },
-  dashboard: {
-    label: 'Dashboard',
-    title: 'Operational heartbeat'
-  },
-  connections: {
-    label: 'Connections',
-    title: 'Live connection intelligence'
-  },
-  nodes: {
-    label: 'Nodes',
-    title: 'Outbound steering'
-  },
-  rules: {
-    label: 'Rules',
-    title: 'Routing rule browser'
-  },
-  firewall: {
-    label: 'Firewall',
-    title: 'Firewall rule browser'
-  },
-  subscriptions: {
-    label: 'Subscriptions',
-    title: 'Subscription updates'
-  },
-  inbounds: {
-    label: 'Inbounds',
-    title: 'Inbound configuration'
-  },
-  logs: {
-    label: 'Logs',
-    title: 'Streaming logs'
-  },
-  settings: {
-    label: 'Settings',
-    title: 'Acore control plane'
-  }
-};
 
 const getHotReloadPending = (base) => {
   if (typeof window === 'undefined') return [];
@@ -531,25 +492,6 @@ const setEditorModePreference = (editor, mode) => {
   return mode;
 };
 
-const getPageFromHash = () => {
-  if (typeof window === 'undefined') return 'connections';
-  const raw = window.location.hash.replace(/^#\/?/, '');
-  if (
-    raw === 'dashboard'
-    || raw === 'access-history'
-    || raw === 'nodes'
-    || raw === 'subscriptions'
-    || raw === 'inbounds'
-    || raw === 'rules'
-    || raw === 'firewall'
-    || raw === 'logs'
-    || raw === 'connections'
-    || raw === 'settings'
-  ) {
-    return raw;
-  }
-  return 'connections';
-};
 
 const formatBytes = (num) => {
   if (!num || num <= 0) return '0 B';
@@ -2460,8 +2402,6 @@ export {
   getInitialUiLanguage,
   I18N_MESSAGES,
   getI18nText,
-  PAGES,
-  getPageFromHash,
   formatBytes,
   formatRate,
   SPLICE_LABEL,

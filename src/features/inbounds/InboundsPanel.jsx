@@ -18,7 +18,6 @@ import { CONNECTION_ACTIVITY_SCALE, getRateActivity } from '../../dashboardShare
 
 export function InboundsPanel(props) {
   const {
-    page,
     configInboundsStatus,
     isFailedStatusText,
     loadInboundsConfig,
@@ -33,7 +32,6 @@ export function InboundsPanel(props) {
     dnsEditorProps
   } = props;
 
-  if (page !== 'inbounds') return null;
 
   return (
     <section className="panel inbounds" style={{ '--delay': '0.16s' }}>

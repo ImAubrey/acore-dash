@@ -22,7 +22,6 @@ import { tcpDialScope, tcpRaceSetting } from './outboundVisualHelpers';
 export function NodesPanel(props) {
   const zh = props.uiLanguage === 'zh';
   const {
-    page,
     groups,
     status,
     refresh,
@@ -102,7 +101,6 @@ export function NodesPanel(props) {
     return [...mergedGroups, ...configOnlyGroups];
   }, [groups, configBalancers]);
 
-  if (page !== 'nodes') return null;
 
   const openOutboundGroupModal = (item) => {
     if (!item || !Array.isArray(item.children) || item.children.length === 0) return;

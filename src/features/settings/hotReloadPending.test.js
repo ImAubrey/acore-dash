@@ -52,10 +52,10 @@ test('the hot reload button exists only in the topbar, left of the node picker',
     assert.doesNotMatch(source, /<HotReloadButton/, `${entry} has no page-level hot reload button`);
     if (source.includes('<HotReloadIconButton')) users.push(entry);
   }
-  assert.deepEqual(users, ['features/layout/HeroHeader.jsx']);
+  assert.deepEqual(users, ['app/frame/Topbar.jsx']);
 
-  const hero = await readFile(`${srcRoot}/features/layout/HeroHeader.jsx`, 'utf8');
-  const button = hero.indexOf('<HotReloadIconButton');
-  const picker = hero.indexOf('className="hero-metrics-switch"');
+  const topbar = await readFile(`${srcRoot}/app/frame/Topbar.jsx`, 'utf8');
+  const button = topbar.indexOf('<HotReloadIconButton');
+  const picker = topbar.indexOf('<SavedServerSwitch');
   assert.ok(button >= 0 && button < picker, 'button is rendered before the saved-node select');
 });

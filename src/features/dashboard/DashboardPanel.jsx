@@ -11,7 +11,6 @@ import { PanelHeader } from '../common/panelPrimitives';
 export function DashboardPanel({
   runtimeStatus,
   uiLanguage,
-  page,
   connStreamLabel,
   toggleConnStream,
   connStreamPaused,
@@ -67,7 +66,6 @@ export function DashboardPanel({
   protocolMix,
   clamp
 }) {
-  if (page !== 'dashboard') return null;
   const zh = uiLanguage === 'zh';
 
   return (

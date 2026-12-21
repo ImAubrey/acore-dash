@@ -8,7 +8,6 @@ import { EditIcon, TrashIcon } from '../connections/actionIcons';
 
 export function SubscriptionsPanel(props) {
   const {
-    page,
     configSubscriptionStatus,
     isFailedStatusText,
     saveSubscriptionBlock,
@@ -31,7 +30,6 @@ export function SubscriptionsPanel(props) {
     toggleSubscriptionDatabaseEnabled
   } = props;
 
-  if (page !== 'subscriptions') return null;
 
   return (
     <section className="panel subscriptions" style={{ '--delay': '0.14s' }}>

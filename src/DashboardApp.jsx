@@ -1,7 +1,10 @@
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createNodeGroupHelpers } from './features/nodes/groupHelpers';
-import { HeroHeader } from './features/layout/HeroHeader';
-import { MainPanels } from './features/layout/MainPanels';
+import { AppFrame } from './app/frame/AppFrame';
+import { Topbar } from './app/frame/Topbar';
+import { PageOutlet } from './app/frame/PageOutlet';
+import { PAGES, getVisiblePages, resolveDisplayPage } from './app/pages.jsx';
+import { useHashPage } from './app/useHashPage';
 import { useBalancerOverrides } from './features/nodes/useBalancerOverrides';
 import { useSubscriptionConfig } from './features/subscriptions/useSubscriptionConfig';
 import { useMainConfigEditor } from './features/settings/useMainConfigEditor';
@@ -19,7 +22,8 @@ import { useRulesModalCrud } from './features/rules/useRulesModalCrud';
 import { useLogsStream } from './features/logs/useLogsStream';
 import { createDetailCellRenderer } from './features/connections/detailCellRenderer';
 import { LocalEditActionsProvider } from './features/common/panelPrimitives';
-import { ScrollArea } from './features/common/ScrollArea';
+import { AppModals } from './features/modals/AppModals';
+import { ProtocolDefinitionsProvider } from './features/rules/ProtocolDefinitionsContext';
 import { ToastViewport } from './features/common/ToastViewport';
 import { dismissToast, toast, toastReducer } from './features/common/toast';
 import { addPendingTarget, clearAppliedTargets, resolveHotReloadTargets } from './features/settings/hotReloadPending';
@@ -59,8 +63,6 @@ import {
   getInitialUiLanguage,
   I18N_MESSAGES,
   getI18nText,
-  PAGES,
-  getPageFromHash,
   formatBytes,
   formatRate,
   SPLICE_LABEL,
@@ -281,17 +283,15 @@ const getRulesFirewallCombinedLayout = () => {
 };
 
 export default function App() {
-  const [page, setPage] = useState(getPageFromHash());
+  const [page, setPage] = useHashPage();
   const [historySeed, setHistorySeed] = useState(null);
   const [rulesFirewallCombined, setRulesFirewallCombined] = useState(getRulesFirewallCombinedLayout);
-  const displayPage = rulesFirewallCombined && page === 'firewall' ? 'rules' : page;
+  const displayPage = resolveDisplayPage(page, { rulesFirewallCombined });
   const [uiLanguage] = useState(getInitialUiLanguage);
-  const visiblePages = useMemo(() => {
-    const pages = { ...PAGES };
-    if (uiLanguage === 'zh') pages['access-history'] = {label:'访问历史', title:'访问历史'};
-    if (rulesFirewallCombined) delete pages.firewall;
-    return pages;
-  }, [rulesFirewallCombined, uiLanguage]);
+  const visiblePages = useMemo(
+    () => getVisiblePages({ uiLanguage, rulesFirewallCombined }),
+    [rulesFirewallCombined, uiLanguage]
+  );
   const [apiBase, setApiBase] = useState(getInitialApiBase());
   const [metricsHttp, setMetricsHttp] = useState(getInitialMetricsHttp());
   const [metricsAccessKey, setMetricsAccessKey] = useState(getInitialMetricsKey());
@@ -1158,9 +1158,6 @@ export default function App() {
     setConnViewMode('source');
     setPage('connections');
     if (typeof window !== 'undefined') {
-      if (window.location.hash !== '#/connections') {
-        window.location.hash = '#/connections';
-      }
       window.requestAnimationFrame(() => {
         const input = document.querySelector('.connections-search input');
         if (input) {
@@ -1211,7 +1208,7 @@ export default function App() {
       toggleProtocol: label => setConnSearchQuery(current => toggleConnectionTerm(current, label)),
       openHistory: (direction, value) => {
         setHistorySeed({apiBase, direction, value});
-        window.location.hash = '#/access-history';
+        setPage('access-history');
       },
       highlightConnCell,
       handleInfoDetail,
@@ -1457,14 +1454,9 @@ export default function App() {
   const connStreamLabel = connStreamPaused
     ? 'paused'
     : connStreamStatus;
-  const basePageMeta = PAGES[displayPage] || PAGES.connections;
-  const pageMeta = displayPage === 'rules' && rulesFirewallCombined
-    ? {
-      ...basePageMeta,
-      title: 'Rules & Firewall',
-      description: 'Routing and firewall controls in one workspace.'
-    }
-    : basePageMeta;
+  const pageTitle = displayPage === 'rules' && rulesFirewallCombined
+    ? 'Rules & Firewall'
+    : PAGES[displayPage].title;
 
   const {
     fetchNodes,
@@ -1651,16 +1643,6 @@ export default function App() {
     setLogLines,
     setLogLevel
   });
-
-  useEffect(() => {
-    if (!window.location.hash) {
-      window.location.hash = '#/dashboard';
-      setPage('dashboard');
-    }
-    const onHash = () => setPage(getPageFromHash());
-    window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
@@ -2045,14 +2027,6 @@ export default function App() {
     triggerHotReloadFromSubscriptions();
   };
 
-  const stageClassName = [
-    'stage',
-    displayPage === 'dashboard' ? 'stage-dashboard' : '',
-    displayPage === 'settings' ? 'stage-settings' : '',
-    displayPage === 'connections' ? 'stage-connections' : ''
-  ]
-    .filter(Boolean)
-    .join(' ');
   const discardLocalRoutingDraft = useCallback(async () => {
     if (discardRoutingDraftBusy) return;
     setDiscardRoutingDraftBusy(true);
@@ -2077,10 +2051,10 @@ export default function App() {
     discardRoutingDraft: discardLocalRoutingDraft
   }), [discardLocalRoutingDraft, discardRoutingDraftBusy, hasRoutingDraft]);
 
-  const heroHeaderProps = {
+  const topbarProps = {
     page: displayPage,
-    pageMeta,
-    PAGES: visiblePages,
+    title: pageTitle,
+    pages: visiblePages,
     metricsPanelHistory,
     currentMetricsPanelId,
     applySavedMetricsPanel,
@@ -2096,7 +2070,6 @@ export default function App() {
   const dashboardPanelProps = {
     runtimeStatus,
     uiLanguage,
-    page: displayPage,
     connStreamLabel,
     toggleConnStream,
     connStreamPaused,
@@ -2155,7 +2128,6 @@ export default function App() {
 
   const connectionsPanelProps = {
     uiLanguage,
-    page: displayPage,
     connListMode,
     setConnListMode,
     liveConnectionsSnapshot: connections,
@@ -2215,7 +2187,6 @@ export default function App() {
 
   const nodesPanelProps = {
     uiLanguage,
-    page: displayPage,
     groups,
     status,
     refresh,
@@ -2250,7 +2221,6 @@ export default function App() {
   };
 
   const subscriptionsPanelProps = {
-    page: displayPage,
     configSubscriptionStatus,
     isFailedStatusText,
     saveSubscriptionBlock,
@@ -2275,7 +2245,6 @@ export default function App() {
 
   const inboundsPanelProps = {
     uiLanguage,
-    page: displayPage,
     configInboundsStatus,
     isFailedStatusText,
     loadInboundsConfig,
@@ -2308,7 +2277,6 @@ export default function App() {
   };
 
   const firewallRulesProps = {
-    page: displayPage,
     configFirewallStatus,
     isFailedStatusText,
     firewallSearchQuery,
@@ -2356,7 +2324,6 @@ export default function App() {
   };
 
   const logsPanelProps = {
-    page: displayPage,
     logsDisabled,
     logStreamStatus,
     setLogsDisabled,
@@ -2379,10 +2346,9 @@ export default function App() {
   const settingsPanelProps = {
     onHistorySettings: () => {
       setHistorySeed({apiBase, settings:true});
-      window.location.hash = '#/access-history';
+      setPage('access-history');
     },
     uiLanguage,
-    page: displayPage,
     metricsHttp,
     setMetricsHttp,
     metricsKeyVisible,
@@ -2479,34 +2445,41 @@ export default function App() {
     closeInfoModal
   };
 
+  const pageProps = {
+    'access-history': {
+      viewKey: apiBase,
+      apiBase,
+      accessKey,
+      uiLanguage,
+      initial: historySeed?.apiBase === apiBase ? historySeed : null,
+      onRestart: triggerRestart
+    },
+    dashboard: dashboardPanelProps,
+    connections: connectionsPanelProps,
+    nodes: nodesPanelProps,
+    rules: rulesPanelProps,
+    firewall: rulesPanelProps,
+    subscriptions: subscriptionsPanelProps,
+    inbounds: inboundsPanelProps,
+    logs: logsPanelProps,
+    settings: settingsPanelProps
+  };
+  const protocolEditorEnabled = displayPage === 'rules' || displayPage === 'firewall' || rulesModalVisible;
+
+  // Protocol definitions are scoped per server, so switching servers remounts
+  // the page and its dialogs but keeps the frame and topbar in place.
   return (
-    <div className="app-shell">
-      <div className="app-brand-watermark" aria-hidden="true">Acore Control</div>
-      <ScrollArea
-        className="app-shell-scroll-area"
-        viewportClassName="app-shell-scroll-viewport"
-        contentClassName={stageClassName}
-        ariaLabel="Acore control content"
-      >
-        <LocalEditActionsProvider value={localEditActions}>
-          <HeroHeader {...heroHeaderProps} />
-          <MainPanels
-            protocolEditorProps={{ apiBase, accessKey, uiLanguage, enabled: displayPage === 'rules' || displayPage === 'firewall' || rulesModalVisible }}
-            historyPanelProps={displayPage === 'access-history' ? {apiBase, accessKey, uiLanguage, initial:historySeed?.apiBase === apiBase ? historySeed : null, onRestart:triggerRestart} : null}
-            dashboardPanelProps={dashboardPanelProps}
-            connectionsPanelProps={connectionsPanelProps}
-            nodesPanelProps={nodesPanelProps}
-            subscriptionsPanelProps={subscriptionsPanelProps}
-            inboundsPanelProps={inboundsPanelProps}
-            rulesPanelProps={rulesPanelProps}
-            logsPanelProps={logsPanelProps}
-            settingsPanelProps={settingsPanelProps}
-            appModalsProps={appModalsProps}
-          />
-        </LocalEditActionsProvider>
-      </ScrollArea>
-      <ToastViewport toasts={toasts} dismiss={dismissNotification} />
-    </div>
+    <AppFrame
+      topbar={<Topbar {...topbarProps} />}
+      overlay={<ToastViewport toasts={toasts} dismiss={dismissNotification} />}
+    >
+      <LocalEditActionsProvider value={localEditActions}>
+        <ProtocolDefinitionsProvider apiBase={apiBase} accessKey={accessKey} uiLanguage={uiLanguage} enabled={protocolEditorEnabled}>
+          <PageOutlet page={displayPage} pageProps={pageProps} />
+          <AppModals {...appModalsProps} />
+        </ProtocolDefinitionsProvider>
+      </LocalEditActionsProvider>
+    </AppFrame>
   );
 }
 
