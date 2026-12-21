@@ -15,7 +15,7 @@ import {
   toSearchText,
   toRuleSearchText
 } from '../../dashboardShared';
-import { getConnectionSearchTerms, matchesConnectionSearch } from './connectionSearch';
+import { filterConnectionGroups, getConnectionSearchTerms } from './connectionSearch';
 
 const CONNECTION_TEXT_COLLATOR = new Intl.Collator(undefined, {
   numeric: true,
@@ -242,18 +242,12 @@ export function useConnectionsViewModel({
 
   const filteredConnections = useMemo(() => {
     if (!isConnectionsPage) return [];
-    if (connectionSearchTerms.length === 0) return sortedConnections;
-    return sortedConnections.filter((conn) => (
-      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms, conn)
-    ));
+    return filterConnectionGroups(sortedConnections, connectionSearchTerms, toSearchText);
   }, [connectionSearchTerms, isConnectionsPage, sortedConnections]);
 
   const filteredClosedConnections = useMemo(() => {
     if (!isConnectionsPage) return [];
-    if (connectionSearchTerms.length === 0) return sortedClosedConnections;
-    return sortedClosedConnections.filter((conn) => (
-      matchesConnectionSearch(toSearchText(conn), connectionSearchTerms, conn)
-    ));
+    return filterConnectionGroups(sortedClosedConnections, connectionSearchTerms, toSearchText);
   }, [connectionSearchTerms, isConnectionsPage, sortedClosedConnections]);
 
   const filteredRuleEntries = useMemo(() => {

@@ -19,13 +19,15 @@ const matchesConnectionId = (connection, id) => (
   || (Array.isArray(connection?.details) && connection.details.some((detail) => matchesDetailId(detail, id)))
 );
 
-export const getConnectionSearchTerms = (value) => (
-  toText(value)
-    .trim()
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
+// Status labels stay together so "!no payload" excludes the whole state.
+const connectionTokens = (value) => (
+  toText(value).trim().replace(/\s+/g, ' ')
+    .match(/!?(?:no payload|partial header|waiting for data|ech mixed|ech\? \(legacy\))(?= |$)|\S+/gi) || []
 );
+
+export const getConnectionSearchTerms = (value) => connectionTokens(toText(value).toLowerCase());
+export const isExcludedTerm = term => term.startsWith('!') && term.length > 1;
+export const invertTerm = term => isExcludedTerm(term) ? term.slice(1) : '!' + term;
 
 export const matchesConnectionSearch = (value, terms, connection) => {
   const normalizedTerms = Array.isArray(terms)
@@ -33,14 +35,39 @@ export const matchesConnectionSearch = (value, terms, connection) => {
     : getConnectionSearchTerms(terms);
   if (normalizedTerms.length === 0) return true;
   const haystack = toText(value).toLowerCase();
-  return normalizedTerms.every((term) => isConnectionIdSearch(term)
-    ? matchesConnectionId(connection, term.slice(3))
-    : haystack.includes(term));
+  return normalizedTerms.every((term) => {
+    const exclude = isExcludedTerm(term);
+    const text = exclude ? term.slice(1) : term;
+    const matches = isConnectionIdSearch(text)
+      ? matchesConnectionId(connection, text.slice(3))
+      : haystack.includes(text);
+    return exclude ? !matches : matches;
+  });
 };
 
-export const splitConnectionSearchValue = (value) => {
+// A group's search text also contains every child. Excluding against that
+// string would hide unrelated siblings and leave hidden IDs in close actions.
+export function filterConnectionGroups(groups, terms, toSearchText) {
+  if (!terms.length) return groups;
+  const matches = row => matchesConnectionSearch(toSearchText(row), terms, row);
+  if (!terms.some(isExcludedTerm)) return groups.filter(matches);
+  const result = [];
+  for (const group of groups) {
+    if (!Array.isArray(group.details) || !group.details.length) {
+      if (matches(group)) result.push(group);
+      continue;
+    }
+    const details = group.details.filter(matches);
+    if (!details.length) continue;
+    result.push(details.length === group.details.length ? group
+      : { ...group, details, connectionCount: details.length });
+  }
+  return result;
+}
+
+export const splitConnectionSearchValue = (value, groupLabels = false) => {
   const raw = toText(value);
-  const parts = raw.trim().split(/\s+/).filter(Boolean);
+  const parts = groupLabels ? connectionTokens(raw) : raw.trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) {
     return { tokens: [], draft: '' };
   }
@@ -52,6 +79,16 @@ export const splitConnectionSearchValue = (value) => {
     draft: parts[parts.length - 1]
   };
 };
+
+export function toggleConnectionTerm(value, label) {
+  const { tokens, draft } = splitConnectionSearchValue(value, true);
+  const same = token => (isExcludedTerm(token) ? token.slice(1) : token).toLowerCase() === label.toLowerCase();
+  const index = tokens.findIndex(same);
+  if (index >= 0) tokens[index] = invertTerm(tokens[index]);
+  else if (same(draft)) return serializeConnectionSearchValue([...tokens, invertTerm(draft)]);
+  else tokens.push(label);
+  return serializeConnectionSearchValue(tokens, draft);
+}
 
 export const serializeConnectionSearchValue = (tokens, draft = '') => {
   const normalizedTokens = (Array.isArray(tokens) ? tokens : [])

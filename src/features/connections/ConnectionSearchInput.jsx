@@ -1,9 +1,25 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import {
   countOverflowingTokens,
+  invertTerm,
+  isExcludedTerm,
   serializeConnectionSearchValue,
   splitConnectionSearchValue
 } from './connectionSearch';
+
+export function SearchConditionChip({ label, excluded, toggle, remove, t }) {
+  const action = excluded ? t('改为包含', 'Include') : t('改为排除', 'Exclude');
+  return (
+    <span className={`history-search-chip${excluded ? ' is-excluded' : ''}`} onClick={e => e.stopPropagation()}>
+      <button type="button" className="history-chip-toggle" aria-pressed={excluded}
+        aria-label={`${action} ${label}`} title={`${action} ${label}`} onClick={toggle}>
+        {excluded && <span aria-hidden="true">− </span>}{label}
+      </button>
+      <button type="button" className="history-chip-remove" onClick={remove}
+        aria-label={`${t('删除', 'Remove')} ${label}`} title={t('删除条件', 'Remove condition')}>×</button>
+    </span>
+  );
+}
 
 function useTrackOverflow(enabled, value) {
   const trackRef = useRef(null);
@@ -35,11 +51,14 @@ export function ConnectionSearchInput({
   placeholder,
   ariaLabel = 'Search all connection fields',
   compact = false,
+  invertible = false,
+  uiLanguage,
   renderToken,
   commitValue = setValue
 }) {
   const inputRef = useRef(null);
-  const { tokens, draft } = splitConnectionSearchValue(value);
+  const { tokens, draft } = splitConnectionSearchValue(value, invertible);
+  const t = (zh, en) => uiLanguage === 'zh' ? zh : en;
   const hasValue = tokens.length > 0 || Boolean(draft);
   const { trackRef, hiddenCount } = useTrackOverflow(compact, value);
 
@@ -82,7 +101,16 @@ export function ConnectionSearchInput({
       {tokens.map((token, index) => renderToken ? renderToken({
         token, index, remove: () => removeToken(index),
         replace: next => updateValue(tokens.map((v, i) => i === index ? next : v), draft),
-      }) : (
+      }) : invertible ? (
+        <SearchConditionChip
+          key={index}
+          label={isExcludedTerm(token) ? token.slice(1) : token}
+          excluded={isExcludedTerm(token)}
+          toggle={() => updateValue(tokens.map((v, i) => i === index ? invertTerm(v) : v), draft)}
+          remove={() => removeToken(index)}
+          t={t}
+        />
+      ) : (
       <button
         type="button"
         className="connection-search-token"

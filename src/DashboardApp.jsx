@@ -13,7 +13,7 @@ import { useRuntimeStatus } from './features/dashboard/useRuntimeStatus';
 import { useDnsQueryTool } from './features/dashboard/useDnsQueryTool';
 import { useConnectionsViewModel } from './features/connections/useConnectionsViewModel';
 import { useConnectionTelemetry } from './features/connections/useConnectionTelemetry';
-import { getConnectionSearchTerms, isConnectionIdSearch, matchesConnectionSearch } from './features/connections/connectionSearch';
+import { getConnectionSearchTerms, isConnectionIdSearch, isExcludedTerm, matchesConnectionSearch, toggleConnectionTerm } from './features/connections/connectionSearch';
 import { getConnectionProtocolView } from './features/connections/connectionProtocol';
 import { useRulesModalCrud } from './features/rules/useRulesModalCrud';
 import { useLogsStream } from './features/logs/useLogsStream';
@@ -1179,9 +1179,10 @@ export default function App() {
   const normalizedRuleSearchQuery = ruleSearchQuery.trim().toLowerCase();
   const normalizedFirewallSearchQuery = firewallSearchQuery.trim().toLowerCase();
   const normalizedLogSearchQuery = logSearchQuery.trim().toLowerCase();
+  const includedTerms = useMemo(() => connSearchTerms.filter(term => !isExcludedTerm(term)), [connSearchTerms]);
   const highlightConnCell = useCallback(
-    (value) => highlightSearchText(value, connSearchTerms),
-    [connSearchTerms]
+    (value) => highlightSearchText(value, includedTerms),
+    [includedTerms]
   );
   const highlightRuleCell = useCallback(
     (value) => highlightSearchText(value, normalizedRuleSearchQuery),
@@ -1207,6 +1208,7 @@ export default function App() {
   const renderDetailCell = useMemo(
     () => createDetailCellRenderer({
       uiLanguage,
+      toggleProtocol: label => setConnSearchQuery(current => toggleConnectionTerm(current, label)),
       openHistory: (direction, value) => {
         setHistorySeed({apiBase, direction, value});
         window.location.hash = '#/access-history';
@@ -2152,6 +2154,7 @@ export default function App() {
   };
 
   const connectionsPanelProps = {
+    uiLanguage,
     page: displayPage,
     connListMode,
     setConnListMode,

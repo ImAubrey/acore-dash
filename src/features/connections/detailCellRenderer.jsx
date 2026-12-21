@@ -78,6 +78,7 @@ function HistoryButton({ direction, value, uiLanguage, openHistory }) {
 
 export function createDetailCellRenderer({
   uiLanguage,
+  toggleProtocol,
   openHistory,
   highlightConnCell,
   handleInfoDetail,
@@ -167,7 +168,14 @@ export function createDetailCellRenderer({
         const { label, splice } = getConnectionProtocolView(detail.metadata);
         return (
           <span className="protocol-cell" title={getConnectionECH(detail.metadata) ? ECH_HINT : undefined}>
-            <span>{highlightConnCell(label)}</span>
+            <span>{toggleProtocol ? label.split(' · ').map((part, index) => (
+              <React.Fragment key={index}>
+                {index > 0 && ' · '}
+                <button type="button" className="protocol-filter"
+                  title={uiLanguage === 'zh' ? '点击筛选，再次点击排除' : 'Click to filter, click again to exclude'}
+                  onClick={() => toggleProtocol(part)}>{highlightConnCell(part)}</button>
+              </React.Fragment>
+            )) : highlightConnCell(label)}</span>
             {splice ? <span className="splice-badge" title="splice mode active">SPLICE</span> : null}
           </span>
         );

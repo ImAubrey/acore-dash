@@ -2608,6 +2608,22 @@ html,
   min-width: 0;
 }
 
+.protocol-filter {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+
+.protocol-filter:hover,
+.protocol-filter:focus-visible {
+  color: var(--accent-4);
+  text-decoration: underline;
+}
+
 .splice-badge {
   display: inline-flex;
   align-items: center;

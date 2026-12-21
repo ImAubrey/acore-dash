@@ -3,6 +3,7 @@ import test from 'node:test';
 import {
   getConnectionSearchTerms,
   matchesConnectionSearch,
+  toggleConnectionTerm,
   serializeConnectionSearchValue,
   splitConnectionSearchValue
 } from './connectionSearch.js';
@@ -38,6 +39,21 @@ test('filters an id condition by the exact identifier instead of matching it any
   assert.equal(matchesConnectionSearch('', 'ID:ABC-012', { uuid: 'ABC-012', id: '42' }), true);
   assert.equal(matchesConnectionSearch('', 'id:9007199254740993', { flowId: '9007199254740993', id: '42' }), true);
   assert.equal(matchesConnectionSearch('', 'id:42', { flowId: '9007199254740993', id: '42' }), true);
+});
+
+test('second click inverts a whole protocol label and keeps the draft and other terms', () => {
+  for (const label of ['no payload', 'partial header', 'waiting for data', 'unknown', 'ECH? (legacy)']) {
+    const first = toggleConnectionTerm('443 exa', label);
+    assert.deepEqual(splitConnectionSearchValue(first, true), { tokens: ['443', label], draft: 'exa' });
+    const second = toggleConnectionTerm(first, label);
+    assert.deepEqual(getConnectionSearchTerms(second), ['443', '!' + label.toLowerCase(), 'exa']);
+    assert.equal(toggleConnectionTerm(second, label), first);
+    assert.equal(matchesConnectionSearch('tcp 443 example ' + label, second), false);
+    assert.equal(matchesConnectionSearch('tcp 443 example tls', second), true);
+  }
+  assert.equal(toggleConnectionTerm('TCP NO PAYLOAD', 'no payload'), 'TCP !NO PAYLOAD ');
+  assert.equal(matchesConnectionSearch('tcp', 'tcp !id:42', { id: '142' }), true);
+  assert.equal(matchesConnectionSearch('tcp', 'tcp !id:42', { flowId: '42' }), false);
 });
 
 test('counts the conditions that do not fit on a single-line search track', async () => {

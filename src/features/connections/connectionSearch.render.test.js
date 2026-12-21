@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
-import { matchesConnectionSearch } from './connectionSearch.js';
+import { filterConnectionGroups, getConnectionSearchTerms, matchesConnectionSearch } from './connectionSearch.js';
 
 test('search uses displayed flow states, including inside regrouped and closed connections', async () => {
   const server = await createServer({
@@ -11,7 +11,7 @@ test('search uses displayed flow states, including inside regrouped and closed c
     server: { middlewareMode: true, hmr: false, watch: null }, appType: 'custom'
   });
   try {
-    const { toSearchText, buildConnectionsView } = await server.ssrLoadModule('/src/dashboardShared.jsx');
+    const { toSearchText, buildConnectionsView, getGroupCloseIds } = await server.ssrLoadModule('/src/dashboardShared.jsx');
     const hit = (item, term) => matchesConnectionSearch(toSearchText(item), term, item);
     const flow = (sniffStatus, type = 'unknown') => ({
       id: sniffStatus, metadata: { network: 'tcp', type, sniffStatus, host: 'example.org',
@@ -34,10 +34,18 @@ test('search uses displayed flow states, including inside regrouped and closed c
     assert.equal(hit(flow('late', 'tls'), 'unknown'), false);
     assert.equal(hit(flow('unmatched', 'splice'), 'unknown'), true);
     assert.equal(hit(flow(undefined), 'unknown'), true);
-    const mixed = { ...group, details: [empty, flow('unmatched')] };
+    const mixed = { ...group, details: [{ ...empty, id: '21' }, { ...flow('unmatched'), id: '22' }] };
     assert.equal(hit(mixed, 'unknown'), true);
-    assert.deepEqual(mixed.details.filter(row => hit(row, 'unknown')).map(row => row.id), ['unmatched']);
+    assert.deepEqual(mixed.details.filter(row => hit(row, 'unknown')).map(row => row.id), ['22']);
     assert.equal(empty.metadata.type, 'unknown');
+    for (const mode of ['current', 'source', 'destination']) {
+      const source = buildConnectionsView([mixed], mode);
+      const [kept] = filterConnectionGroups(source, getConnectionSearchTerms('tcp !no payload'), toSearchText);
+      assert.equal(kept.connectionCount, 1);
+      assert.deepEqual(getGroupCloseIds(kept), [22]);
+      assert.equal(source[0].details.length, 2);
+      assert.deepEqual(filterConnectionGroups(source, getConnectionSearchTerms('!no payload !unknown'), toSearchText), []);
+    }
   } finally {
     await server.close();
   }

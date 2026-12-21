@@ -63,6 +63,7 @@ const extractSearchHostCandidate = (query) => {
   if (!normalized) return '';
   const tokens = normalized.split(/\s+/).filter(Boolean);
   for (const token of tokens) {
+    if (token.startsWith('!')) continue;
     const cleaned = token.replace(/^[`"'(\[]+|[`"')\]]+$/g, '');
     if (!cleaned) continue;
     let host = '';
@@ -144,6 +145,7 @@ const getConnectionRuleLabel = (conn) => {
 };
 
 export function ConnectionsPanel({
+  uiLanguage,
   page,
   connListMode,
   setConnListMode,
@@ -329,11 +331,13 @@ export function ConnectionsPanel({
           actions={isBlockedMode ? null : (
             <>
               <ConnectionSearchInput
+                invertible
+                uiLanguage={uiLanguage}
                 value={connSearchQuery}
                 setValue={setConnSearchQuery}
-                placeholder={isClosedMode
-                  ? 'Search closed connections; Space adds an AND condition'
-                  : 'Search connections; Space adds an AND condition'}
+                placeholder={uiLanguage === 'zh'
+                  ? '空格添加条件，点击标签切换排除'
+                  : 'Space adds a filter. Click a filter to exclude.'}
                 ariaLabel={isClosedMode ? 'Search closed connections' : 'Search all connection fields'}
               />
               <button
