@@ -52,8 +52,18 @@ export const validateDnsEditorConfig = (config) => {
       return `dns.${key} must be a non-negative integer.`;
     }
   }
+  if (config.tcpRaceCache !== undefined && typeof config.tcpRaceCache !== 'boolean') {
+    return 'dns.tcpRaceCache must be true or false.';
+  }
   return '';
 };
+
+// dns.tcpRaceCache is on unless set to false; the default is stored by
+// leaving the key out.
+export const dnsTcpRaceCacheEnabled = (config) => !(isRecord(config) && config.tcpRaceCache === false);
+
+export const setDnsTcpRaceCache = (config, enabled) =>
+  setDnsObjectField(config, 'tcpRaceCache', enabled ? undefined : false);
 
 export const dnsListToText = (value) => {
   if (Array.isArray(value)) return value.map((item) => String(item ?? '').trim()).filter(Boolean).join('\n');

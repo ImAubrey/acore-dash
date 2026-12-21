@@ -12,6 +12,7 @@ import {
   dnsListToText,
   dnsServerSummary,
   dnsTextToList,
+  dnsTcpRaceCacheEnabled,
   formatDnsEditorConfig,
   normalizeDnsHostTargets,
   normalizeDnsServer,
@@ -20,6 +21,7 @@ import {
   removeDnsHost,
   removeDnsServer,
   setDnsObjectField,
+  setDnsTcpRaceCache,
   upsertDnsHost,
   upsertDnsServer,
   validateDnsEditorConfig
@@ -240,6 +242,7 @@ function DnsServerDetails({ summary }) {
 }
 
 export function DnsEditorCard({
+  uiLanguage,
   apiBase,
   dnsConfigReady,
   hotReloadBusy,
@@ -258,6 +261,7 @@ export function DnsEditorCard({
   setConfigDnsStatus,
   isFailedStatusText
 }) {
+  const zh = uiLanguage === 'zh';
   const [section, setSection] = useState(() => getEditorModePreference('dns', 'servers', ['servers', 'hosts', 'global', 'advanced']));
   const [modal, setModal] = useState(null);
   const [modalStatus, setModalStatus] = useState('');
@@ -466,22 +470,22 @@ export function DnsEditorCard({
           />
         </label>
         <label className="dns-field">
-          <span>Serve expired TTL (seconds)</span>
+          <span>{zh ? '过期记录复用时长（秒，0 表示不限）' : 'Stale window (seconds, 0 for unlimited)'}</span>
           <BufferedField
             type="number"
             min="0"
             value={config?.serveExpiredTTL}
-            placeholder="86400"
+            placeholder="0"
             onCommit={(value) => setRootNumber('serveExpiredTTL', value)}
           />
         </label>
         <OptionalBooleanField
-          label="Serve stale"
+          label={zh ? '过期应答（旧版 serveStale）' : 'Serve stale (legacy)'}
           value={config?.serveStale}
           onChange={(value) => setRootField('serveStale', value)}
         />
         <OptionalBooleanField
-          label="Optimistic cache (legacy override)"
+          label={zh ? '乐观缓存（优先于 serveStale）' : 'Optimistic cache (overrides serveStale)'}
           value={config?.optimisticCache}
           onChange={(value) => setRootField('optimisticCache', value)}
         />
@@ -492,6 +496,14 @@ export function DnsEditorCard({
         <ToggleField label="Disable fallback if matched" hint="Skip the fallback list when at least one domain rule matches." checked={config?.disableFallbackIfMatch} onChange={(value) => setRootField('disableFallbackIfMatch', value)} />
         <ToggleField label="Parallel query" checked={config?.enableParallelQuery} onChange={(value) => setRootField('enableParallelQuery', value)} />
         <ToggleField label="Use system hosts" checked={config?.useSystemHosts} onChange={(value) => setRootField('useSystemHosts', value)} />
+        <ToggleField
+          label={zh ? 'TCP 竞速缓存' : 'TCP race cache'}
+          hint={zh
+            ? '默认开启。仅在 DNS 记录有效期内复用胜出 IP。过期后暂停复用，刷新后同族地址集合不变时可继续沿用。关闭缓存仍可竞速。'
+            : 'On by default. Reuse pauses at DNS expiry and can resume when a refresh confirms the same addresses in that family. Turning this off keeps TCP racing available.'}
+          checked={dnsTcpRaceCacheEnabled(config)}
+          onChange={(value) => mutateConfig((current) => setDnsTcpRaceCache(current, value))}
+        />
       </div>
     </div>
   );
@@ -651,7 +663,7 @@ export function DnsEditorCard({
                 <label className="dns-field"><span>Client IP / ECS</span><input value={draft.clientIp ?? ''} placeholder={config?.clientIp || '10.0.0.1'} onChange={(event) => updateModalServer('clientIp', event.target.value, { deleteEmpty: true })} /><small>Applies to ECS-capable queries whenever this server is selected.</small></label>
                 <QueryStrategyField value={draft.queryStrategy} onChange={(value) => updateModalServer('queryStrategy', value, { deleteEmpty: true })} />
                 <label className="dns-field"><span>Timeout (ms)</span><input type="number" min="0" value={draft.timeoutMs ?? ''} placeholder="2000" onChange={(event) => updateModalServerNumber('timeoutMs', event.target.value)} /></label>
-                <label className="dns-field"><span>Serve expired TTL</span><input type="number" min="0" value={draft.serveExpiredTTL ?? ''} placeholder="86400" onChange={(event) => updateModalServerNumber('serveExpiredTTL', event.target.value)} /></label>
+                <label className="dns-field"><span>Serve expired TTL</span><input type="number" min="0" value={draft.serveExpiredTTL ?? ''} placeholder={String(config?.serveExpiredTTL ?? 0)} onChange={(event) => updateModalServerNumber('serveExpiredTTL', event.target.value)} /></label>
                 <OptionalBooleanField label="Disable cache" value={draft.disableCache} onChange={(value) => updateModalServer('disableCache', value)} />
                 <OptionalBooleanField label="Serve stale" value={draft.serveStale} onChange={(value) => updateModalServer('serveStale', value)} />
                 <OptionalBooleanField label="Optimistic cache" value={draft.optimisticCache} onChange={(value) => updateModalServer('optimisticCache', value)} />

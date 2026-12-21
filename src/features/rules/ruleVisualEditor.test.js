@@ -14,6 +14,8 @@ import {
   patchRuleNested,
   patchRuleText,
   patchRuleValue,
+  getRuleTCPConcurrentChoice,
+  patchRuleTCPConcurrent,
   setBalancerFallbackTag,
   setBalancerSelectorSelected,
   validateRuleEditorValue,
@@ -155,4 +157,39 @@ test('destination visual patches preserve the string form and object-only option
   const removed = patchRuleDestination(objectTarget, '');
   assert.equal('destination' in removed, false);
   assert.equal(removed.futureField, true);
+});
+
+test('tcpConcurrent has three states and keeps an explicit false', () => {
+  const base = { outboundTag: 'direct', network: 'tcp', reLookup: true };
+  assert.equal(getRuleTCPConcurrentChoice(base), 'inherit');
+  const off = patchRuleTCPConcurrent(base, 'false');
+  assert.equal(off.tcpConcurrent, false);
+  assert.equal(off.reLookup, true);
+  assert.equal(getRuleTCPConcurrentChoice(off), 'false');
+  const saved = parseRuleEditorJson(formatRuleEditorJson(off));
+  assert.equal(saved.error, '');
+  assert.equal(saved.value.tcpConcurrent, false);
+  assert.equal(getRuleTCPConcurrentChoice(saved.value), 'false');
+  const on = patchRuleTCPConcurrent(off, 'true');
+  assert.equal(on.tcpConcurrent, true);
+  assert.equal(getRuleTCPConcurrentChoice(on), 'true');
+  const inherited = patchRuleTCPConcurrent(on, 'inherit');
+  assert.equal('tcpConcurrent' in inherited, false);
+  assert.equal(inherited.reLookup, true);
+  // reLookup changes never touch tcpConcurrent.
+  assert.equal(patchRuleValue(off, 'reLookup', undefined).tcpConcurrent, false);
+});
+
+test('firewall rules reject tcpConcurrent', () => {
+  assert.match(validateRuleEditorValue({ action: 'block', network: 'tcp', tcpConcurrent: false }, 'firewallRule'), /tcpConcurrent/);
+  assert.equal(validateRuleEditorValue({ outboundTag: 'direct', network: 'tcp', tcpConcurrent: false }, 'routingRule'), '');
+});
+
+test('route TCP overrides require a boolean and a forwarding target', () => {
+  const invalid = { destination: 'direct', tcpConcurrent: 'false' };
+  assert.equal(getRuleTCPConcurrentChoice(invalid), 'invalid');
+  assert.match(validateRuleEditorValue(invalid, 'rule'), /boolean/);
+  assert.match(validateRuleEditorValue({ ruleTag: 'mark', tcpConcurrent: false }, 'rule'), /requires/);
+  assert.equal(validateRuleEditorValue({ vlessRoute: ['1:direct'], tcpConcurrent: false }, 'rule'), '');
+  assert.match(validateRuleEditorValue({ action: 'trigger', trigger: { dynamicRule: invalid } }, 'firewallRule'), /boolean/);
 });

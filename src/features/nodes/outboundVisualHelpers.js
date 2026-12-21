@@ -90,10 +90,43 @@ export const COMMON_OUTBOUND_FIELDS = [
   { path: ['tag'], label: 'Tag', placeholder: 'proxy-out' },
   { path: ['subscription'], label: 'Subscription owner', placeholder: 'Optional subscription name' },
   { path: ['sendThrough6'], label: 'Send through IPv6', placeholder: '2001:db8::/64' },
-  { path: ['targetStrategy'], label: 'Target strategy', type: 'select', options: DOMAIN_STRATEGIES },
-  { path: ['tcpConcurrent'], label: 'Concurrent TCP dialing', type: 'boolean' },
-  { path: ['tcpConcurrentTimeout'], label: 'TCP race timeout (ms)', type: 'integer', min: 1 }
+  { path: ['targetStrategy'], label: 'Target strategy', type: 'select', options: DOMAIN_STRATEGIES }
 ];
+
+export const tcpDialScope = (outbound) => {
+  const protocol = String(outbound?.protocol || '').trim().toLowerCase();
+  const direct = protocol === 'freedom' || protocol === 'direct';
+  if (!direct && !['socks', 'http', 'vmess', 'vless', 'trojan', 'shadowsocks'].includes(protocol)) return null;
+  const stream = outbound.streamSettings;
+  if (stream?.axpath === true || String(stream?.network).toLowerCase() === 'axpath') return 'axpath';
+  const mux = outbound.mux?.enabled && (outbound.mux.concurrency ?? 0) >= 0;
+  if (direct && (stream?.sockopt?.dialerProxy || mux)) {
+    return 'indirect';
+  }
+  return direct ? 'direct' : 'proxy';
+};
+
+export const tcpRaceSetting = (outbound, zh) => {
+  if (outbound.tcpConcurrent === false) return zh ? '关闭' : 'Off';
+  if (outbound.tcpConcurrent === true) return zh ? '开启' : 'On';
+  if (outbound.tcpConcurrent != null) return zh ? '无效设置' : 'Invalid value';
+  return zh ? '默认开启' : 'On by default';
+};
+
+export const setTCPDialMode = (outbound, mode) =>
+  setPathValue(outbound, ['tcpConcurrent'], mode === '' ? undefined : mode === 'true');
+
+export const tcpDialError = (outbound, zh) => {
+  const mode = outbound?.tcpConcurrent;
+  if (mode != null && typeof mode !== 'boolean') {
+    return zh ? 'tcpConcurrent 必须为布尔值。' : 'tcpConcurrent must be a boolean.';
+  }
+  const delay = outbound?.tcpConcurrentTimeout;
+  if (delay != null && (!Number.isInteger(delay) || delay < -2147483648 || delay > 2147483647)) {
+    return zh ? '请填写有效的整数毫秒数。' : 'Enter a valid whole number of milliseconds.';
+  }
+  return '';
+};
 
 export const PROTOCOL_FIELD_GROUPS = {
   blackhole: [{

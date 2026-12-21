@@ -22,6 +22,9 @@ import {
   patchRuleNested,
   patchRuleText,
   patchRuleValue,
+  getRuleTCPConcurrentChoice,
+  patchRuleTCPConcurrent,
+  TCP_CONCURRENT_INHERIT,
   setBalancerFallbackTag,
   setBalancerSelectorSelected,
   validateRuleEditorValue,
@@ -411,7 +414,7 @@ function MatchFields({ value, onChange, disabled }) {
   );
 }
 
-function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
+function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLanguage }) {
   const action = normalizeFirewallAction(value.action);
   const limit = isRecord(value.limit) ? value.limit : {};
   const speed = isRecord(value.speed) ? value.speed : {};
@@ -574,6 +577,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange }) {
             <div className="rule-visual-nested-rule">
               <RuleVisualEditor
                 target="rule"
+                uiLanguage={uiLanguage}
                 value={dynamicRule}
                 disabled={disabled}
                 onChange={(item) => updateNested('trigger', 'dynamicRule', item)}
@@ -736,7 +740,8 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
  * Visual updates pass objects. With sourceText, advanced updates pass the
  * original JSON5 text so comments survive formatting and switching modes.
  */
-export function RuleVisualEditor({ target, value, sourceText, onChange, onValidationChange, selectorOptions = [], disabled = false }) {
+export function RuleVisualEditor({ target, value, sourceText, onChange, onValidationChange, selectorOptions = [], disabled = false, uiLanguage }) {
+  const zh = uiLanguage === 'zh';
   const rule = asRuleRecord(value);
   const [mode, setMode] = useState(() => getEditorModePreference('rule', 'advanced'));
   const [advancedText, setAdvancedText] = useState(() => sourceText ?? formatRuleEditorJson(rule));
@@ -812,7 +817,7 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
               <TextField label="Rule tag" value={valueToText(rule.ruleTag)} disabled={disabled} onChange={(text) => update(patchRuleText(rule, 'ruleTag', text))} />
               <MatchFields value={rule} onChange={update} disabled={disabled} />
             </section>
-            {isFirewall ? <FirewallOptions value={rule} onChange={update} disabled={disabled} onValidationChange={onValidationChange} /> : (
+            {isFirewall ? <FirewallOptions value={rule} onChange={update} disabled={disabled} onValidationChange={onValidationChange} uiLanguage={uiLanguage} /> : (
             <section className="rule-visual-section rule-visual-destination">
               <div className="rule-visual-fields">
                 <TextField label="Destination tag (preferred)" value={getDestinationTag(rule)} disabled={disabled} onChange={(text) => update(patchRuleDestination(rule, text))} />
@@ -822,8 +827,27 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
               </div>
               <label className="rule-visual-check">
                 <input type="checkbox" checked={Boolean(rule.reLookup)} disabled={disabled} onChange={(event) => update(patchRuleValue(rule, 'reLookup', event.target.checked || undefined))} />
-                Re-lookup after route selection
+                {zh ? '命中规则后重新解析域名（reLookup）' : 'Re-lookup after route selection'}
               </label>
+              <div className="rule-visual-fields">
+                <SelectField
+                  label={zh ? '直连 TCP 竞速（tcpConcurrent）' : 'Direct TCP racing (tcpConcurrent)'}
+                  value={getRuleTCPConcurrentChoice(rule)}
+                  disabled={disabled}
+                  onChange={(choice) => update(patchRuleTCPConcurrent(rule, choice))}
+                  options={[
+                    { value: TCP_CONCURRENT_INHERIT, label: zh ? '继承出站' : 'Inherit outbound' },
+                    { value: 'true', label: zh ? '开启竞速' : 'On (race)' },
+                    { value: 'false', label: zh ? '关闭竞速' : 'Off (serial)' },
+                    ...(getRuleTCPConcurrentChoice(rule) === 'invalid'
+                      ? [{ value: 'invalid', label: zh ? '无效设置，请重新选择' : 'Invalid value, choose a setting' }] : [])
+                  ]}
+                />
+              </div>
+              <p className="dial-policy-note">
+                {zh ? '竞速与重新解析相互独立。仅覆盖普通直连 TCP，代理节点、拨号代理、Mux 和 AXPath 沿用各自设置。'
+                  : 'Racing is independent of re-lookup. Only plain direct TCP accepts overrides. Proxy servers, dialer proxies, Mux and AXPath keep their own settings.'}
+              </p>
             </section>
             )}
           </>}

@@ -77,6 +77,25 @@ export const patchRuleText = (value, key, text, options) => {
   return next;
 };
 
+// A rule's optional tcpConcurrent, as the editor's three states.
+export const TCP_CONCURRENT_INHERIT = 'inherit';
+
+export const getRuleTCPConcurrentChoice = (value) => {
+  const rule = asRuleRecord(value);
+  if (rule.tcpConcurrent === true) return 'true';
+  if (rule.tcpConcurrent === false) return 'false';
+  if (rule.tcpConcurrent != null) return 'invalid';
+  return TCP_CONCURRENT_INHERIT;
+};
+
+export const patchRuleTCPConcurrent = (value, choice) => {
+  const next = { ...asRuleRecord(value) };
+  if (choice === 'true' || choice === true) next.tcpConcurrent = true;
+  else if (choice === 'false' || choice === false) next.tcpConcurrent = false;
+  else delete next.tcpConcurrent;
+  return next;
+};
+
 export const patchRuleValue = (value, key, nextValue) => {
   const next = { ...asRuleRecord(value) };
   if (nextValue === undefined || nextValue === null || nextValue === '') delete next[key];
@@ -186,12 +205,21 @@ export const validateTTLMatch = (ttl, hopLimit) => {
   return '';
 };
 
+const validateTCPOverride = (rule) => {
+  if (rule.tcpConcurrent == null) return '';
+  if (typeof rule.tcpConcurrent !== 'boolean') return 'tcpConcurrent must be a boolean.';
+  const target = [getDestinationTag(rule), rule.outboundTag, rule.balancerTag, rule.targetTag]
+    .some(tag => typeof tag === 'string' && tag.trim());
+  const quickTargets = Array.isArray(rule.vlessRoute) && rule.vlessRoute.some(item => String(item).includes(':'));
+  return target || quickTargets ? '' : 'tcpConcurrent requires a destination, outbound, balancer or VLESS route target.';
+};
+
 export const validateRuleEditorValue = (value, target) => {
   const rule = asRuleRecord(value);
   const ttlError = validateTTLMatch(rule.ttl, rule.hopLimit);
   if (ttlError) return ttlError;
-  if (target !== 'firewallRule' && target !== 'firewall') return '';
-  for (const key of ['destination', 'outboundTag', 'balancerTag', 'reLookup']) {
+  if (target !== 'firewallRule' && target !== 'firewall') return validateTCPOverride(rule);
+  for (const key of ['destination', 'outboundTag', 'balancerTag', 'reLookup', 'tcpConcurrent']) {
     if (rule[key] !== undefined) return `Firewall rules do not support ${key}.`;
   }
   const rawAction = rule.action;
@@ -206,6 +234,8 @@ export const validateRuleEditorValue = (value, target) => {
     const dynamicRule = rule.trigger.dynamicRule;
     if (dynamicRule !== undefined && !isRecord(dynamicRule)) return 'trigger.dynamicRule must be an object.';
     if (isRecord(dynamicRule)) {
+      const overrideError = validateTCPOverride(dynamicRule);
+      if (overrideError) return `trigger.dynamicRule ${overrideError}`;
       const dynamicTTLError = validateTTLMatch(dynamicRule.ttl, dynamicRule.hopLimit);
       if (dynamicTTLError) return `trigger.dynamicRule ${dynamicTTLError}`;
     }

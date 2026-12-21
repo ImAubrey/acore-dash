@@ -520,3 +520,37 @@
     flex-direction: column;
   }
 }
+
+.dial-policy-note {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sniffing-fields .outbound-visual-grid {
+  align-items: start;
+}
+
+.sniffing-protocols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.sniffing-protocols label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.sniffing-protocols input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent-4);
+}

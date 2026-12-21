@@ -112,7 +112,11 @@ export function InboundsPanel(props) {
                         ) : (
                           <span className="meta-pill">no listen/port</span>
                         )}
-                        <span className="meta-pill">{sniffingEnabled ? 'sniffing on' : 'sniffing off'}</span>
+                        <span className="meta-pill">
+                          {!sniffingEnabled ? 'sniffing off' : inbound.sniffing.routeOnly
+                            ? (props.uiLanguage === 'zh' ? '嗅探 · 仅路由' : 'sniffing · route only')
+                            : (props.uiLanguage === 'zh' ? '嗅探 · 允许改写' : 'sniffing · override allowed')}
+                        </span>
                         {clients > 0 ? <span className="meta-pill">{`${clients} clients`}</span> : null}
                       </div>
                       <div className="outbound-actions">
@@ -168,7 +172,7 @@ export function InboundsPanel(props) {
             </div>
           )}
         </div>
-        <DnsEditorCard {...dnsEditorProps} openInfoModal={openInfoModal} />
+        <DnsEditorCard {...dnsEditorProps} uiLanguage={props.uiLanguage} openInfoModal={openInfoModal} />
       </div>
     </section>
   );

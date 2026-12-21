@@ -22,6 +22,8 @@ import {
   parseOutboundValue,
   removeOutboundArrayItem,
   setPathValue,
+  setTCPDialMode,
+  tcpDialScope,
   updateOutboundArrayItem,
   updateOutboundField,
   validateBlackholeResponseArray
@@ -670,7 +672,53 @@ const HeadersEditor = ({ outbound, commit, disabled }) => {
   );
 };
 
-export function OutboundVisualEditor({ value, onChange, disabled = false }) {
+export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
+  const scope = tcpDialScope(outbound);
+  if (!scope) return null;
+  const zh = uiLanguage === 'zh';
+  if (scope === 'axpath') return (
+    <div className="connections-header-note">
+      {zh ? 'AXPath 独立选路，不使用 TCP 竞速设置。' : 'AXPath selects its own paths and skips TCP racing.'}
+    </div>
+  );
+  const mode = outbound.tcpConcurrent;
+  const direct = scope === 'direct';
+  const delay = outbound.tcpConcurrentTimeout;
+  const invalidMode = mode != null && typeof mode !== 'boolean';
+  return (
+    <fieldset className="outbound-visual-group" disabled={disabled}>
+      <legend>{zh ? 'TCP 拨号' : 'TCP dialing'}</legend>
+      <div className="outbound-visual-grid">
+        <label className="outbound-visual-field">
+          {zh ? '并发竞速' : 'Concurrent TCP dialing'}
+          <select value={invalidMode ? 'invalid' : mode == null ? '' : String(mode)}
+            onChange={event => commit(setTCPDialMode(outbound, event.target.value))}>
+            {invalidMode && <option value="invalid" disabled>{zh ? '无效设置' : 'Invalid value'}</option>}
+            <option value="">{zh ? '默认（开启）' : 'Default (on)'}</option>
+            <option value="true">{zh ? '开启' : 'On'}</option>
+            <option value="false">{zh ? '关闭' : 'Off'}</option>
+          </select>
+        </label>
+        <label className="outbound-visual-field">
+          {zh ? '备用地址族启动延迟（毫秒）' : 'Fallback family delay (ms)'}
+          <input type="number" min="0" max="2147483647" step="1" placeholder="250"
+            value={delay ?? ''} disabled={!direct && mode === false}
+            onChange={event => commit(setPathValue(outbound, ['tcpConcurrentTimeout'],
+              event.target.value === '' ? undefined : event.target.valueAsNumber))} />
+        </label>
+      </div>
+      <p className="dial-policy-note">
+        {direct && (zh ? '路由规则可单独覆盖此直连出站的竞速设置。' : 'Routing rules can override this setting for direct TCP connections.')}
+        {scope === 'indirect' && (zh ? '使用多路复用或拨号代理时，路由规则不覆盖此设置。' : 'Route overrides do not apply with multiplexing or a dialer proxy.')}
+        {scope === 'proxy' && (zh ? '此设置控制到代理节点的 TCP 连接。' : 'This setting controls TCP connections to the proxy server.')}
+        {' '}{zh ? '双栈竞速时，若首组全部失败，另一族立即加入。延迟留空或填 0 使用 250 毫秒。'
+          : 'In a dual-stack race, the other family starts sooner if all first attempts fail. Blank or 0 uses 250 ms.'}
+      </p>
+    </fieldset>
+  );
+}
+
+export function OutboundVisualEditor({ value, onChange, disabled = false, uiLanguage }) {
   const [mode, setMode] = useState(() => getEditorModePreference('outbound', 'advanced'));
   const parsed = useMemo(() => parseOutboundValue(value), [value]);
   const outbound = parsed.outbound;
@@ -840,6 +888,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false }) {
         </button>
       </div>
 
+      <TCPDialFields outbound={outbound} commit={commit} disabled={disabled} uiLanguage={uiLanguage} />
       {mode === 'visual' ? renderVisual() : (
         <div className="outbound-advanced-editor">
           <CodeMirror

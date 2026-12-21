@@ -17,8 +17,10 @@ import {
   UploadIcon
 } from '../connections/actionIcons';
 import { CONNECTION_ACTIVITY_SCALE, getRateActivity } from '../../dashboardShared';
+import { tcpDialScope, tcpRaceSetting } from './outboundVisualHelpers';
 
 export function NodesPanel(props) {
+  const zh = props.uiLanguage === 'zh';
   const {
     page,
     groups,
@@ -114,6 +116,7 @@ export function NodesPanel(props) {
     const tag = String(ob?.tag || item.tag || '').trim();
     const runtime = tag ? runtimeOutboundsByTag.get(tag) : null;
     const protocol = ob?.protocol || runtime?.type || 'unknown';
+    const dialScope = tcpDialScope(ob);
     const nodeStatus = tag ? statusByTag[tag] : null;
     const alive = nodeStatus ? nodeStatus.alive : null;
     const delay = nodeStatus ? formatDelay(nodeStatus.delay) : '';
@@ -173,7 +176,13 @@ export function NodesPanel(props) {
               </button>
             ) : null}
           </div>
-          <p>{protocol}</p>
+          <p>
+            {protocol}
+            {dialScope === 'axpath' && ' · AXPath'}
+            {dialScope && dialScope !== 'axpath' && (
+              <span> · {zh ? 'TCP 竞速' : 'TCP race'} {tcpRaceSetting(ob, zh)}</span>
+            )}
+          </p>
         </div>
         <div className="outbound-side">
           {hasSideMeta ? (

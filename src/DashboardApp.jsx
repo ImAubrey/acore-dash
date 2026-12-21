@@ -737,6 +737,8 @@ export default function App() {
           proxySettings: outbound?.proxySettings || null,
           mux: outbound?.mux || null,
           targetStrategy: outbound?.targetStrategy || '',
+          tcpConcurrent: outbound.tcpConcurrent,
+          tcpConcurrentTimeout: outbound.tcpConcurrentTimeout,
           parentTag
         },
         groupChild: true,
@@ -2209,6 +2211,7 @@ export default function App() {
   };
 
   const nodesPanelProps = {
+    uiLanguage,
     page: displayPage,
     groups,
     status,
@@ -2268,6 +2271,7 @@ export default function App() {
   };
 
   const inboundsPanelProps = {
+    uiLanguage,
     page: displayPage,
     configInboundsStatus,
     isFailedStatusText,
@@ -2420,6 +2424,7 @@ export default function App() {
   };
 
   const appModalsProps = {
+    uiLanguage,
     rulesModalVisible,
     rulesModalClosing,
     rulesModalTarget,

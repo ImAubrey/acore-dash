@@ -796,6 +796,10 @@ export function useRulesModalCrud({
         setRulesModalStatus('Firewall rules do not support reLookup.');
         return;
       }
+      if (parsed.tcpConcurrent !== undefined) {
+        setRulesModalStatus('Firewall rules do not support tcpConcurrent.');
+        return;
+      }
       const actionRaw = parsed.action;
       if (
         actionRaw !== undefined

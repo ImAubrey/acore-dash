@@ -225,6 +225,9 @@ export function RulesPanel({
                 const balancerTag = String(rule.balancerTag || '').trim();
                 const targetTag = String(rule.targetTag || '').trim();
                 const hasReLookup = hasRuleReLookup(rule);
+                const ruleFlags = [];
+                if (hasReLookup) ruleFlags.push('reLookup=true');
+                if (typeof rule.tcpConcurrent === 'boolean') ruleFlags.push(`tcpConcurrent=${rule.tcpConcurrent}`);
 
                 let effectiveDestination = '';
                 let effectiveField = '';
@@ -300,11 +303,13 @@ export function RulesPanel({
                         {effectiveNote ? (
                           <p className="rule-meta">{highlightRuleCell(`Note: ${effectiveNote}`)}</p>
                         ) : null}
-                        {hasReLookup ? (
+                        {ruleFlags.length ? (
                           <p className="rule-meta">
                             {highlightRuleCell('Flags:')}
                             <span className="candidate-tags">
-                              <span className="candidate-tag">{highlightRuleCell('reLookup=true')}</span>
+                              {ruleFlags.map((flag) => (
+                                <span key={flag} className="candidate-tag">{highlightRuleCell(flag)}</span>
+                              ))}
                             </span>
                           </p>
                         ) : null}

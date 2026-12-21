@@ -10,6 +10,8 @@ import { getFirewallRuleList } from '../../dashboardShared';
 import { ScrollArea } from '../common/ScrollArea';
 import { TrashIcon } from '../connections/actionIcons';
 import { OutboundVisualEditor } from '../nodes/OutboundVisualEditor';
+import { tcpDialError } from '../nodes/outboundVisualHelpers';
+import { SniffingFields } from '../inbounds/SniffingFields';
 import { RuleVisualEditor } from '../rules/RuleVisualEditor.jsx';
 import { SubscriptionVisualEditor } from '../subscriptions/SubscriptionVisualEditor.jsx';
 
@@ -31,6 +33,7 @@ const INFO_MODAL_EDITOR_EXTENSIONS = [
 ];
 
 export function AppModals({
+  uiLanguage,
   rulesModalVisible,
   rulesModalClosing,
   rulesModalTarget,
@@ -111,6 +114,8 @@ export function AppModals({
     if (!rulesModalVisible) return null;
     const modalState = rulesModalClosing ? 'closing' : 'open';
     const modalTarget = rulesModalTarget;
+    const dialError = modalTarget === 'outbound'
+      ? tcpDialError(parsedRulesModalValue.value, uiLanguage === 'zh') : '';
     const modalItems = modalTarget === 'rule'
       ? configRules
       : modalTarget === 'balancer'
@@ -178,6 +183,7 @@ export function AppModals({
     ].filter((item) => item.value) : [];
     const editor = usesRuleVisualEditor && parsedRulesModalValue.value ? (
       <RuleVisualEditor
+        uiLanguage={uiLanguage}
         key={`${modalTarget}:${rulesModalMode}:${rulesModalIndex}`}
         target={modalTarget}
         value={parsedRulesModalValue.value}
@@ -189,6 +195,7 @@ export function AppModals({
       />
     ) : modalTarget === 'outbound' ? (
       <OutboundVisualEditor
+        uiLanguage={uiLanguage}
         value={rulesModalText}
         disabled={rulesModalSaving}
         onChange={updateRulesModalText}
@@ -228,7 +235,9 @@ export function AppModals({
                   : `Insert new ${modalTitle}`}
               </h3>
               <p className="group-meta">
-                {rulesModalMode === 'edit'
+                {modalTarget === 'inbound'
+                  ? (uiLanguage === 'zh' ? '嗅探设置与下方 JSON5 同步。' : 'Sniffing settings stay in sync with the JSON5 below.')
+                  : rulesModalMode === 'edit'
                   ? `Update this ${modalTitle} and choose where to place it. JSON5 remains available under Advanced.`
                   : 'Complete the visual form, then choose where to insert it. JSON5 remains available under Advanced.'}
               </p>
@@ -254,10 +263,14 @@ export function AppModals({
               </div>
             ) : null}
             <p className="group-meta">{CONFIG_JSON5_HINT}</p>
+            {modalTarget === 'inbound' && parsedRulesModalValue.value && (
+              <SniffingFields inbound={parsedRulesModalValue.value} onChange={updateRulesModalText}
+                disabled={rulesModalSaving} uiLanguage={uiLanguage} />
+            )}
             <div className="rules-modal-editor-host">{editor}</div>
           </ScrollArea>
           <div className="rules-modal-footer modal-fixed-footer">
-            <span className="status">{rulesModalStatus}</span>
+            <span className="status" aria-live="polite">{dialError || rulesModalStatus}</span>
             <div className="confirm-actions">
               <button className="ghost small" onClick={formatRulesModalJson} disabled={rulesModalSaving}>
                 Format
@@ -265,7 +278,7 @@ export function AppModals({
               <button className="ghost small" onClick={closeRulesModal} disabled={rulesModalSaving}>
                 Cancel
               </button>
-              <button className="primary small" onClick={saveRulesModal} disabled={rulesModalSaving || Boolean(rulesVisualError)}>
+              <button className="primary small" onClick={saveRulesModal} disabled={rulesModalSaving || Boolean(rulesVisualError || dialError)}>
                 {rulesModalSaving ? 'Saving...' : 'Save'}
               </button>
             </div>

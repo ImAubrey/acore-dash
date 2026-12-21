@@ -62,7 +62,7 @@ export const getConnectionProtocolView = (metadata) => {
     if (lower === 'unknown' && waiting) return;
     tokens.push(part);
   });
-  if (waiting && (type === 'unknown' || type === 'splice')) tokens.push(waiting);
+  if (waiting && parts.every(part => part === 'unknown' || part === SPLICE_LABEL)) tokens.push(waiting);
   if (observation === 'unmatched' && type === 'splice') tokens.push('unknown');
   if (observation === 'late') tokens.push('late');
   const echLabel = getConnectionECHLabel(metadata);

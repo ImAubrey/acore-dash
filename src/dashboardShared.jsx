@@ -1,7 +1,7 @@
 import { formatConfigJson } from './features/common/configJson.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
-import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionECHLabel, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
+import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionProtocolView, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
 
 const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? '/api' : '');
 const API_BASE_STORAGE_KEY = 'acore_ui_api_base';
@@ -1144,9 +1144,26 @@ const collectSearchTokens = (value, out, seen) => {
     value.forEach((item) => collectSearchTokens(item, out, seen));
     return;
   }
-  if (value.metadata) {
-    const echLabel = getConnectionECHLabel(value.metadata);
-    if (echLabel) out.push(echLabel);
+  const meta = value.metadata;
+  if (meta && typeof meta === 'object' && ('network' in meta || 'type' in meta || 'sniffStatus' in meta)) {
+    // Groups can carry an aggregate "unknown" even if every detail has a
+    // more precise observation. Index protocol labels on individual flows.
+    const grouped = Array.isArray(value.details) && value.details.length > 0;
+    if (!grouped) {
+      const view = getConnectionProtocolView(meta);
+      out.push(view.label);
+      if (view.splice) out.push(SPLICE_LABEL);
+    }
+    for (const key of Object.keys(meta)) {
+      const field = meta[key];
+      if (key === 'type' && /(^|\+)unknown(\+|$)/i.test(field)) continue;
+      if (field === 'unknown' && /^(geoip|geosite|category)status$/i.test(key)) continue;
+      collectSearchTokens(field, out, seen);
+    }
+    for (const key of Object.keys(value)) {
+      if (key !== 'metadata') collectSearchTokens(value[key], out, seen);
+    }
+    return;
   }
   Object.values(value).forEach((item) => collectSearchTokens(item, out, seen));
 };

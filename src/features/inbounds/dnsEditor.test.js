@@ -4,6 +4,7 @@ import {
   addDnsHost,
   dnsListToText,
   dnsServerSummary,
+  dnsTcpRaceCacheEnabled,
   dnsTextToList,
   formatDnsEditorConfig,
   moveDnsServer,
@@ -12,6 +13,7 @@ import {
   reorderDnsServers,
   renameDnsHost,
   setDnsHostValue,
+  setDnsTcpRaceCache,
   setDnsHostTargets,
   upsertDnsHost,
   upsertDnsServer,
@@ -139,4 +141,24 @@ test('commits or rejects host modal drafts without touching the original config'
   assert.deepEqual(renamed.config.hosts['full:a.test'], ['9.9.9.9', '2001:db8::1']);
   assert.deepEqual(original.hosts, { 'a.test': '1.1.1.1', 'b.test': '8.8.8.8' });
   assert.match(upsertDnsHost(original, 'a.test', 'b.test', ['9.9.9.9']).error, /already exists/);
+});
+
+test('TCP race cache is on by default and only false is stored', () => {
+  assert.equal(dnsTcpRaceCacheEnabled({}), true);
+  assert.equal(dnsTcpRaceCacheEnabled(undefined), true);
+  assert.equal(dnsTcpRaceCacheEnabled({ tcpRaceCache: true }), true);
+  assert.equal(dnsTcpRaceCacheEnabled({ tcpRaceCache: false }), false);
+
+  const off = setDnsTcpRaceCache({ servers: ['1.1.1.1'] }, false);
+  assert.deepEqual(off, { servers: ['1.1.1.1'], tcpRaceCache: false });
+  assert.equal(formatDnsEditorConfig(off).includes('"tcpRaceCache": false'), true);
+  const on = setDnsTcpRaceCache(off, true);
+  assert.deepEqual(on, { servers: ['1.1.1.1'] });
+  assert.equal(Object.prototype.hasOwnProperty.call(on, 'tcpRaceCache'), false);
+
+  // A saved config is read back with the same value.
+  const reread = parseDnsEditorText(formatDnsEditorConfig(off)).config;
+  assert.equal(dnsTcpRaceCacheEnabled(reread), false);
+  assert.equal(validateDnsEditorConfig(reread), '');
+  assert.match(validateDnsEditorConfig({ tcpRaceCache: 'no' }), /tcpRaceCache/);
 });
