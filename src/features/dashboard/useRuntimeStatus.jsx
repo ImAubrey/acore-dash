@@ -52,6 +52,7 @@ export function useRuntimeStatus({ apiBase, accessKey, enabled }) {
   }, [apiBase, accessKey, enabled, revision]);
   return {
     snapshot: snapshot?.apiBase === apiBase && snapshot?.accessKey === accessKey ? snapshot : null,
-    refresh: () => setRevision((value) => value + 1)
+    refresh: () => setRevision((value) => value + 1),
+    endDrain: () => fetchJson(`${apiBase}/core/drain/end`, { method: 'POST', accessKey })
   };
 }

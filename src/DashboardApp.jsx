@@ -2069,6 +2069,7 @@ export default function App() {
 
   const dashboardPanelProps = {
     runtimeStatus,
+    notify,
     uiLanguage,
     connStreamLabel,
     toggleConnStream,

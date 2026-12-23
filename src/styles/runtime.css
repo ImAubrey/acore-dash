@@ -218,3 +218,17 @@
 .runtime-drain-row progress::-webkit-progress-bar { background: transparent; }
 .runtime-drain-row progress::-webkit-progress-value { background: var(--accent-2); }
 .runtime-drain-row progress::-moz-progress-bar { background: var(--accent-2); }
+
+.runtime-drain-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.runtime-drain-action span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.runtime-drain-action[role="group"] span { color: var(--ink); }
+.runtime-drain-action button:disabled { opacity: .5; cursor: not-allowed; box-shadow: none; }

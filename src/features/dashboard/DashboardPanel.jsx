@@ -10,6 +10,7 @@ import { PanelHeader } from '../common/panelPrimitives';
 
 export function DashboardPanel({
   runtimeStatus,
+  notify,
   uiLanguage,
   connStreamLabel,
   toggleConnStream,
@@ -130,7 +131,7 @@ export function DashboardPanel({
         </div>
       </section>
 
-      <RuntimeCards snapshot={runtimeStatus?.snapshot} refresh={runtimeStatus?.refresh} formatBytes={formatBytes} uiLanguage={uiLanguage} />
+      <RuntimeCards snapshot={runtimeStatus?.snapshot} refresh={runtimeStatus?.refresh} endDrain={runtimeStatus?.endDrain} notify={notify} formatBytes={formatBytes} uiLanguage={uiLanguage} />
 
       <TrafficTempoCard
         formatRate={formatRate}

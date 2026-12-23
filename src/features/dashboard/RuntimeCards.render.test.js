@@ -44,6 +44,12 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
     assert.match(draining, /g9 · Monitoring switch/);
     assert.equal((draining.match(/<progress/g) || []).length, 1);
     assert.match(render(during, 'zh'), /排空中/);
+    // An older core reports progress but cannot end the drain.
+    assert.match(render(during, 'zh'), /升级后可用.*<button[^>]*disabled=""[^>]*>一键排空/);
+    const [g8, g9] = during.metrics.handover;
+    const endable = { metrics: { ...during.metrics, handover: [{ ...g8, endable: true }, g9] } };
+    assert.match(render(endable, 'zh'), /<button type="button" class="danger small">一键排空/);
+    assert.doesNotMatch(render({ metrics: { ...during.metrics, handover: [g9] } }, 'zh'), /一键排空/);
     assert.match(html, /Configured on/);
     assert.match(html, /live attachment is not reported/);
     assert.match(html, /12\.3k/);

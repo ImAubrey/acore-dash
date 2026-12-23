@@ -26,7 +26,7 @@ function readHandover(rows) {
     // Keep at least one connection visible even when the result rounds to 100%.
     const percent = initial === null ? null : Math.floor(100 * (initial - remaining) / initial);
     const deadline = typeof row.deadline === 'string' ? Date.parse(row.deadline) : NaN;
-    return [{ name, state, remaining, initial, percent, deadline: deadline > 0 ? deadline : null }];
+    return [{ name, state, remaining, initial, percent, deadline: deadline > 0 ? deadline : null, endable: state === 'draining' && row.endable === true }];
   });
 }
 
@@ -68,4 +68,14 @@ export function relayState(relay) {
   if (relay.mode === 'off' || /^auto\(off(?::.*)?\)$/.test(relay.mode)) return 'disabled';
   if (relay.mode === 'meter') return 'meter';
   return 'unknown';
+}
+
+// Error bodies are {"error","detail"} JSON from the core, plain text from a proxy.
+export function drainError(err) {
+  try {
+    const body = JSON.parse(err.message);
+    return body.detail || body.error || err.message;
+  } catch {
+    return err.message;
+  }
 }

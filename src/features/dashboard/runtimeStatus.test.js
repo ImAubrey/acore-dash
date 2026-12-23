@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readEbpfConfig, readRuntimeMetrics, relayState } from './runtimeStatus.js';
+import { drainError, readEbpfConfig, readRuntimeMetrics, relayState } from './runtimeStatus.js';
 
 test('runtime memory excludes released pages and preserves missing measurements', () => {
   const snapshot = readRuntimeMetrics({ memstats: { Sys: 1000, HeapReleased: 250, HeapAlloc: 400, NumGC: 0 }, runtime: { memoryLimit: 0 } });
@@ -52,7 +52,14 @@ test('handover progress is scoped to old generations and never guesses a baselin
     { ...old, state: 'front' }, { ...old, remaining: -1 }, {}, null]);
   assert.deepEqual(progress.map((item) => item.percent), [99, 25]);
   assert.equal(rows([{ ...old, remaining: 0 }])[0].percent, 100);
+  // A rollback needs the generation in probation, whatever the core says.
+  assert.deepEqual(rows([{ ...old, endable: true }, { ...old, state: 'yielded', endable: true }]).map((item) => item.endable), [true, false]);
   assert.equal(rows([{ ...old, remaining: 9, initial: 8 }])[0].percent, null);
   const [unknown] = rows([{ ...old, initial: undefined, deadline: 'invalid', private: 'ignored' }]);
-  assert.deepEqual(unknown, { name: 'g3', state: 'draining', remaining: 1, initial: null, percent: null, deadline: null });
+  assert.deepEqual(unknown, { name: 'g3', state: 'draining', remaining: 1, initial: null, percent: null, deadline: null, endable: false });
+});
+
+test('drain errors show the reason the core gives', () => {
+  assert.equal(drainError(new Error('{"error":"drain failed","detail":"the keeper did not answer"}')), 'the keeper did not answer');
+  assert.equal(drainError(new Error('Bad Gateway')), 'Bad Gateway');
 });

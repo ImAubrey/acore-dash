@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { formatConnectionCount } from '../common/formatConnectionCount';
-import { relayState } from './runtimeStatus';
+import { drainError, relayState } from './runtimeStatus';
 
 function Stat({ label, value }) {
   return <div className="runtime-stat"><span>{label}</span><strong>{value}</strong></div>;
@@ -17,12 +18,51 @@ function EngineStatus({ name, state, label, children }) {
   );
 }
 
-function DrainProgress({ rows, t, zh }) {
+// Ends every draining generation at once instead of at its deadline.
+function DrainNow({ rows, endDrain, refresh, notify, format, t }) {
+  const [step, setStep] = useState('idle');
+  const draining = rows.filter((row) => row.state === 'draining');
+  if (!draining.length) return null;
+  const supported = draining.some((row) => row.endable);
+  const names = draining.map((row) => row.name).join(', ');
+  const remaining = draining.reduce((sum, row) => sum + row.remaining, 0);
+  const run = async () => {
+    setStep('busy');
+    const say = (tone, message) => notify?.({ channel: 'core-drain', tone, message });
+    try {
+      const { ended = [], pending = [] } = await endDrain();
+      if (pending.length) say('progress', `${pending.join(', ')} ${t('is still closing connections.', '仍在关闭连接，稍后自动退出。')}`);
+      else say('success', ended.length ? `${ended.join(', ')} ${t('drained.', '已排空。')}` : t('Nothing left to drain.', '没有需要排空的旧代。'));
+    } catch (err) {
+      say('error', `${t('Drain failed:', '排空失败：')} ${drainError(err)}`);
+    }
+    setStep('idle');
+    refresh?.();
+  };
+  if (step === 'idle') {
+    return (
+      <div className="runtime-drain-action">
+        <span>{supported ? '' : t('Update the core to end the drain from here.', '当前内核不支持立即排空，升级后可用。')}</span>
+        <button type="button" className="danger small" disabled={!supported} onClick={() => setStep('confirm')}>{t('Drain now', '一键排空')}</button>
+      </div>
+    );
+  }
+  return (
+    <div className="runtime-drain-action" role="group" aria-label={t('Confirm drain', '确认排空')}>
+      <span>{t(`Close the ${format(remaining)} connections left on ${names}? Clients have to reconnect.`, `立即断开 ${names} 剩余的 ${format(remaining)} 条连接？客户端需要重新连接。`)}</span>
+      <button type="button" className="ghost small" disabled={step === 'busy'} onClick={() => setStep('idle')}>{t('Cancel', '取消')}</button>
+      <button type="button" className="danger small" disabled={step === 'busy'} onClick={run}>{step === 'busy' ? t('Draining…', '排空中…') : t('Confirm', '确认排空')}</button>
+    </div>
+  );
+}
+
+function DrainProgress({ rows, endDrain, refresh, notify, t, zh }) {
   if (!rows?.length) return null;
   const locale = zh ? 'zh-CN' : 'en-US';
   const format = (n) => n.toLocaleString(locale);
   return (
     <div className="runtime-drain">
+      <DrainNow rows={rows} endDrain={endDrain} refresh={refresh} notify={notify} format={format} t={t} />
       {rows.map(({ name, state, remaining, initial, percent, deadline }) => {
         const label = state === 'yielded' ? t('Monitoring switch', '切换观察中') : t('Draining', '排空中');
         return (
@@ -47,7 +87,7 @@ function DrainProgress({ rows, t, zh }) {
   );
 }
 
-export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
+export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes, uiLanguage }) {
   const zh = uiLanguage === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const memory = snapshot?.metrics?.memory;
@@ -85,7 +125,7 @@ export function RuntimeCards({ snapshot, refresh, formatBytes, uiLanguage }) {
         <Stat label={t('GC cycles', 'GC 次数')} value={count(memory?.gcCycles)} />
         <Stat label={t('GC CPU share', 'GC CPU 占比')} value={memory?.gcCPU == null ? '—' : `${(memory.gcCPU * 100).toFixed(2)}%`} />
       </div>
-      <DrainProgress rows={snapshot?.metrics?.handover} t={t} zh={zh} />
+      <DrainProgress rows={snapshot?.metrics?.handover} endDrain={endDrain} refresh={refresh} notify={notify} t={t} zh={zh} />
       <p className="runtime-footnote">{t('Go memory excludes released pages. Process RSS may differ.', '已扣除归还系统的内存页，与进程 RSS 口径不同。')}</p>
     </section>
     <section className="panel span-5 runtime-engines-panel" aria-label={t('Acceleration status', '加速状态')}>
