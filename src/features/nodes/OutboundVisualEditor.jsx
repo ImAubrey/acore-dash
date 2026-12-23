@@ -730,7 +730,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
       ? [...OUTBOUND_PROTOCOLS, protocol]
       : OUTBOUND_PROTOCOLS;
   const endpointArrayPath = outbound ? getLegacyEndpointArrayPath(outbound, protocol) : null;
-  const protocolGroups = endpointArrayPath ? [] : getProtocolGroups(protocol);
+  const protocolGroups = endpointArrayPath ? [] : getProtocolGroups(protocol, outbound);
 
   useEffect(() => {
     if (parsed.error) {

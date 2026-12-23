@@ -517,7 +517,22 @@ export const getLegacyEndpointArrayPath = (outbound, protocol) => {
   return null;
 };
 
-export const getProtocolGroups = (protocol) => {
+// Cores before 2026-12-23 know the pre-connect count only as "testpre", later
+// ones take both names and prefer "preConn". So the old name is written unless
+// the outbound already uses the new one, which would win over it.
+const followPreConn = (groups, outbound) => {
+  if (outbound?.settings?.preConn == null) return groups;
+  return groups.map((group) => ({
+    ...group,
+    fields: group.fields.map((field) => (
+      field.path.join('.') === 'settings.testpre' ? { ...field, path: ['settings', 'preConn'] } : field
+    ))
+  }));
+};
+
+export const getProtocolGroups = (protocol, outbound) => followPreConn(protocolGroups(protocol), outbound);
+
+const protocolGroups = (protocol) => {
   const normalized = String(protocol || '').trim().toLowerCase();
   if (normalized === 'direct') return PROTOCOL_FIELD_GROUPS.freedom;
   if (normalized === 'block') return PROTOCOL_FIELD_GROUPS.blackhole;

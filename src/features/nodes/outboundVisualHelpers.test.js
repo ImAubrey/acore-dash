@@ -121,6 +121,12 @@ test('detects legacy endpoint arrays and maps protocol aliases', () => {
   assert.equal(getProtocolGroups('direct'), PROTOCOL_FIELD_GROUPS.freedom);
   assert.equal(getProtocolGroups('block'), PROTOCOL_FIELD_GROUPS.blackhole);
   assert.equal(getProtocolGroups('hy2'), PROTOCOL_FIELD_GROUPS.hysteria);
+  const preConnectPath = (settings) => getProtocolGroups('vless', { settings })
+    .flatMap((group) => group.fields)
+    .find((field) => field.label === 'Pre-connect count').path.join('.');
+  assert.equal(preConnectPath({}), 'settings.testpre');
+  assert.equal(preConnectPath({ testpre: 2 }), 'settings.testpre');
+  assert.equal(preConnectPath({ preConn: 0 }), 'settings.preConn');
   assert.equal(isSupportedOutboundProtocol('VLESS'), true);
   assert.equal(isSupportedOutboundProtocol('hysteria2'), true);
   assert.equal(isSupportedOutboundProtocol('custom-extension'), false);
