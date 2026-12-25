@@ -62,7 +62,10 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
       runtime: { garbageCollector: false, memoryLimit: 3000, rust: { activeTasks: 12, workerThreads: 16, uptimeSeconds } },
       tcpEventRelay: { mode: 'tokio', engine: { active: 3, relayed: 9 } }
     }), updatedAt: 0 }, 'zh');
-    assert.match(rust(), /<strong>640 B<\/strong><span>进程内存占用（Rust 内核）/);
+    assert.match(rust(), /<strong>640 B<\/strong><span>进程内存占用</);
+    assert.match(rust(), /内核内存<span class="runtime-core rust"[^>]*>Rust 内核</);
+    assert.match(html, /class="runtime-core go"[^>]*>Go core</);
+    assert.doesNotMatch(render(during), /runtime-core/);
     assert.match(rust(), /内存峰值<\/span><strong>930 B.*软内存上限<\/span><strong>3000 B.*已运行<\/span><strong>1 天 1 小时</);
     assert.doesNotMatch(rust(), /GC 次数|堆与栈|分片|Go 内存|>—</);
     assert.match(rust({ anonBytes: 600 }), /堆与栈<\/span><strong>600 B/);

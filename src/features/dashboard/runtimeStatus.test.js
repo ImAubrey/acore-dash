@@ -15,12 +15,15 @@ test('runtime memory excludes released pages and preserves missing measurements'
 });
 
 test('the Rust core reports process memory instead of Go memstats', () => {
-  const { memory, relay } = readRuntimeMetrics({
+  const { core, memory, relay } = readRuntimeMetrics({
     memstats: { rssBytes: 640, peakRssBytes: 930 },
     runtime: { garbageCollector: false, memoryLimit: 0, rust: { activeTasks: 12, workerThreads: 16, uptimeSeconds: 716 } },
     tcpEventRelay: { mode: 'tokio', engine: { active: 3, relayed: 9 } }
   });
   assert.deepEqual(memory, { native: true, used: 640, peak: 930, heap: null, limit: 0, tasks: 12, workers: 16, uptime: 716 });
+  assert.equal(core, 'Rust');
+  assert.equal(readRuntimeMetrics({ memstats: { NumGC: 0 }, runtime: {} }).core, 'Go');
+  assert.equal(readRuntimeMetrics({ memstats: {} }).core, null);
   assert.equal(relayState(relay), 'enabled');
   assert.equal(relay.shards, null);
 });

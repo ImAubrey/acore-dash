@@ -133,6 +133,9 @@
   font-size: 12px;
 }
 
+.runtime-core { display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 6px; font: 600 11px/1.4 var(--mono); vertical-align: middle; white-space: nowrap; }
+.runtime-core.rust { color: #8a5917; background: rgba(242, 179, 84, .2); }
+.runtime-core.go { color: #22736c; background: rgba(47, 154, 160, .14); }
 .runtime-badge { display: inline-flex; flex-shrink: 0; gap: 6px; align-items: center; padding: 3px 8px; border-radius: 20px; background: rgba(81, 99, 97, .08); color: var(--muted); font-size: 11px; line-height: 1.4; white-space: nowrap; }
 .runtime-badge::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
 .runtime-badge.enabled { color: #22736c; background: rgba(47, 154, 160, .12); }

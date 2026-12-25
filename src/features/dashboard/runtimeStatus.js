@@ -41,6 +41,8 @@ export function readRuntimeMetrics(data) {
   const relay = data.tcpEventRelay;
   const dns = data.dnsDatagram;
   return {
+    // Which implementation answers. Only Go's memstats count GC cycles.
+    core: settings.garbageCollector === false ? 'Rust' : number(mem.NumGC) !== null ? 'Go' : null,
     handover: readHandover(data.handover),
     // The Rust core has no garbage collector and no Go memstats: it reports
     // what the kernel counts for the process.

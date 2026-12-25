@@ -98,6 +98,7 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
   const zh = uiLanguage === 'zh';
   const t = (en, cn) => zh ? cn : en;
   const memory = snapshot?.metrics?.memory;
+  const core = snapshot?.metrics?.core;
   const relay = snapshot?.metrics?.relay;
   const dns = snapshot?.metrics?.dns;
   const ebpf = snapshot?.ebpf;
@@ -118,12 +119,15 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
   return <>
     <section className="panel span-7 runtime-memory-panel" aria-label={t('Core memory', '内核内存')}>
       <div className="panel-header">
-        <h2>{t('Core memory', '内核内存')}</h2>
+        <h2>
+          {t('Core memory', '内核内存')}
+          {core && <span className={`runtime-core ${core.toLowerCase()}`} title={t(`The connected core is the ${core} version`, `当前连接的内核是 ${core} 版本`)}>{t(`${core} core`, `${core} 内核`)}</span>}
+        </h2>
         <span className={`runtime-badge ${snapshot?.metrics ? 'enabled' : 'unknown'}`}>{!snapshot ? t('Loading', '读取中') : snapshot.metrics ? t('Live', '实时') : t('Unavailable', '无法获取')}</span>
       </div>
       <div className="runtime-memory-headline">
         <strong>{bytes(memory?.used)}</strong>
-        <span>{memory?.native ? t('Process memory (Rust core)', '进程内存占用（Rust 内核）') : t('Go memory', 'Go 内存占用')}</span>
+        <span>{memory?.native ? t('Process memory', '进程内存占用') : t('Go memory', 'Go 内存占用')}</span>
       </div>
       <div className="runtime-stat-grid">
         {memory?.native ? <>
