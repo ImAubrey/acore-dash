@@ -14,6 +14,17 @@ test('runtime memory excludes released pages and preserves missing measurements'
   assert.throws(() => readRuntimeMetrics({ error: 'unauthorized' }));
 });
 
+test('the Rust core reports process memory instead of Go memstats', () => {
+  const { memory, relay } = readRuntimeMetrics({
+    memstats: { rssBytes: 640, peakRssBytes: 930 },
+    runtime: { garbageCollector: false, memoryLimit: 0, rust: { activeTasks: 12, workerThreads: 16, uptimeSeconds: 716 } },
+    tcpEventRelay: { mode: 'tokio', engine: { active: 3, relayed: 9 } }
+  });
+  assert.deepEqual(memory, { native: true, used: 640, peak: 930, heap: null, limit: 0, tasks: 12, workers: 16, uptime: 716 });
+  assert.equal(relayState(relay), 'enabled');
+  assert.equal(relay.shards, null);
+});
+
 test('missing and unfamiliar engine modes are unknown, not disabled', () => {
   assert.equal(relayState(readRuntimeMetrics({ memstats: {} }).relay), 'unknown');
   for (const mode of ['on', 'auto(on)']) assert.equal(relayState({ mode }), 'enabled');

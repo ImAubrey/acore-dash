@@ -57,6 +57,18 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
     assert.doesNotMatch(html, />Active<\/span>/);
     assert.match(render({ ...snapshot, ebpf: { enabled: true, dryRun: true } }), /Dry run/);
     assert.match(render({ ...snapshot, metrics: { ...metrics, relay: { mode: 'on', failed: true } } }), /Fallback/);
+    const rust = (memstats, uptimeSeconds = 90061) => render({ metrics: readRuntimeMetrics({
+      memstats: { rssBytes: 640, peakRssBytes: 930, ...memstats },
+      runtime: { garbageCollector: false, memoryLimit: 3000, rust: { activeTasks: 12, workerThreads: 16, uptimeSeconds } },
+      tcpEventRelay: { mode: 'tokio', engine: { active: 3, relayed: 9 } }
+    }), updatedAt: 0 }, 'zh');
+    assert.match(rust(), /<strong>640 B<\/strong><span>进程内存占用（Rust 内核）/);
+    assert.match(rust(), /内存峰值<\/span><strong>930 B.*软内存上限<\/span><strong>3000 B.*已运行<\/span><strong>1 天 1 小时</);
+    assert.doesNotMatch(rust(), /GC 次数|堆与栈|分片|Go 内存|>—</);
+    assert.match(rust({ anonBytes: 600 }), /堆与栈<\/span><strong>600 B/);
+    assert.match(rust({}, 716), /11 分钟 56 秒/);
+    assert.match(rust({}, 0), /已运行<\/span><strong>0 秒</);
+    assert.doesNotMatch(html, /Rust/);
     assert.match(render(null), /Loading/);
     const failed = render({ metrics: null, ebpf: null, unavailable: true, updatedAt: 0 });
     assert.match(failed, /Unavailable/);

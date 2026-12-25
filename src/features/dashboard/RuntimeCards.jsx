@@ -87,6 +87,13 @@ function DrainProgress({ rows, endDrain, refresh, notify, t, zh }) {
   );
 }
 
+function formatUptime(seconds, zh) {
+  const units = zh ? ['天', '小时', '分钟', '秒'] : ['d', 'h', 'm', 's'];
+  const values = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60];
+  const first = Math.min(values.findIndex((value) => value > 0) >>> 0, 3);
+  return values.slice(first, first + 2).map((value, i) => zh ? `${value} ${units[first + i]}` : `${value}${units[first + i]}`).join(' ');
+}
+
 export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes, uiLanguage }) {
   const zh = uiLanguage === 'zh';
   const t = (en, cn) => zh ? cn : en;
@@ -107,6 +114,7 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
   const dnsState = !dns ? 'unknown' : dns.queries > 0 ? 'enabled' : 'configured';
   const dnsLabel = !dns ? unknown : dns.queries > 0 ? t('Active', '已运行') : t('Available', '可用');
   const interval = t('Every 5s', '每 5 秒');
+  const limit = <Stat label={t('Soft limit', '软内存上限')} value={memory?.limit === 0 ? t('Unlimited', '未限制') : bytes(memory?.limit)} />;
   return <>
     <section className="panel span-7 runtime-memory-panel" aria-label={t('Core memory', '内核内存')}>
       <div className="panel-header">
@@ -115,18 +123,29 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
       </div>
       <div className="runtime-memory-headline">
         <strong>{bytes(memory?.used)}</strong>
-        <span>{t('Go memory', 'Go 内存占用')}</span>
+        <span>{memory?.native ? t('Process memory (Rust core)', '进程内存占用（Rust 内核）') : t('Go memory', 'Go 内存占用')}</span>
       </div>
       <div className="runtime-stat-grid">
-        <Stat label={t('Heap allocated', '堆已分配')} value={bytes(memory?.heap)} />
-        <Stat label={t('Stack in use', '栈占用')} value={bytes(memory?.stack)} />
-        <Stat label={t('Reserved', '运行时保留')} value={bytes(memory?.reserved)} />
-        <Stat label={t('Soft limit', '软内存上限')} value={memory?.limit === 0 ? t('Unlimited', '未限制') : bytes(memory?.limit)} />
-        <Stat label={t('GC cycles', 'GC 次数')} value={count(memory?.gcCycles)} />
-        <Stat label={t('GC CPU share', 'GC CPU 占比')} value={memory?.gcCPU == null ? '—' : `${(memory.gcCPU * 100).toFixed(2)}%`} />
+        {memory?.native ? <>
+          <Stat label={t('Peak', '内存峰值')} value={bytes(memory.peak)} />
+          {memory.heap !== null && <Stat label={t('Heap and stacks', '堆与栈')} value={bytes(memory.heap)} />}
+          {limit}
+          <Stat label={t('Uptime', '已运行')} value={memory.uptime === null ? '—' : formatUptime(memory.uptime, zh)} />
+          <Stat label={t('Running tasks', '活动任务')} value={count(memory.tasks)} />
+          <Stat label={t('Worker threads', '工作线程')} value={count(memory.workers)} />
+        </> : <>
+          <Stat label={t('Heap allocated', '堆已分配')} value={bytes(memory?.heap)} />
+          <Stat label={t('Stack in use', '栈占用')} value={bytes(memory?.stack)} />
+          <Stat label={t('Reserved', '运行时保留')} value={bytes(memory?.reserved)} />
+          {limit}
+          <Stat label={t('GC cycles', 'GC 次数')} value={count(memory?.gcCycles)} />
+          <Stat label={t('GC CPU share', 'GC CPU 占比')} value={memory?.gcCPU == null ? '—' : `${(memory.gcCPU * 100).toFixed(2)}%`} />
+        </>}
       </div>
       <DrainProgress rows={snapshot?.metrics?.handover} endDrain={endDrain} refresh={refresh} notify={notify} t={t} zh={zh} />
-      <p className="runtime-footnote">{t('Go memory excludes released pages. Process RSS may differ.', '已扣除归还系统的内存页，与进程 RSS 口径不同。')}</p>
+      <p className="runtime-footnote">{memory?.native
+        ? t('Resident memory (RSS) of the process. The Rust core has no garbage collector.', '进程实际占用的物理内存（RSS）。Rust 内核没有垃圾回收，因此没有 GC 数据。')
+        : t('Go memory excludes released pages. Process RSS may differ.', '已扣除归还系统的内存页，与进程 RSS 口径不同。')}</p>
     </section>
     <section className="panel span-5 runtime-engines-panel" aria-label={t('Acceleration status', '加速状态')}>
       <div className="panel-header">
@@ -151,7 +170,7 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
         <EngineStatus name={t('Fast forwarding engine', '快速转发引擎')} state={state} label={states[state]}>
           {!relay ? t('Forwarding mode unavailable.', '当前内核未报告转发引擎模式。')
             : relay.failed ? t('Engine unavailable, using the standard path.', '引擎不可用，使用常规路径。')
-            : <>{relay.mode || unknown} · {t('Active', '活动')} {count(relay.active)} · {t('Relayed', '已转发')} {count(relay.relayed)} · {t('Shards', '分片')} {count(relay.shards)}</>}
+            : <>{relay.mode || unknown} · {t('Active', '活动')} {count(relay.active)} · {t('Relayed', '已转发')} {count(relay.relayed)}{relay.shards !== null && <> · {t('Shards', '分片')} {count(relay.shards)}</>}</>}
         </EngineStatus>
         <EngineStatus name={t('DNS fast path', 'DNS 快速路径')} state={dnsState} label={dnsLabel}>
           {dns ? <>{t('Queries', '查询')} {count(dns.queries)} · {t('Cache hits', '缓存命中')} {count(dns.cached)} · {t('Forwarded', '已转发')} {count(dns.forwarded)}</>

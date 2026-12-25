@@ -42,7 +42,13 @@ export function readRuntimeMetrics(data) {
   const dns = data.dnsDatagram;
   return {
     handover: readHandover(data.handover),
-    memory: {
+    // The Rust core has no garbage collector and no Go memstats: it reports
+    // what the kernel counts for the process.
+    memory: settings.garbageCollector === false ? {
+      native: true, used: number(mem.rssBytes), peak: number(mem.peakRssBytes), heap: number(mem.anonBytes),
+      limit: number(settings.memoryLimit), tasks: number(settings.rust?.activeTasks),
+      workers: number(settings.rust?.workerThreads), uptime: number(settings.rust?.uptimeSeconds)
+    } : {
       used: sys !== null && released !== null ? Math.max(0, sys - released) : null,
       heap: number(mem.HeapAlloc), stack: number(mem.StackInuse), reserved: sys,
       gcCycles: number(mem.NumGC), gcCPU: number(mem.GCCPUFraction),
@@ -64,7 +70,8 @@ export function readRuntimeMetrics(data) {
 export function relayState(relay) {
   if (!relay) return 'unknown';
   if (relay.failed) return 'error';
-  if (relay.mode === 'on' || relay.mode === 'auto(on)') return 'enabled';
+  // The Rust core always forwards with its own engine.
+  if (['on', 'auto(on)', 'tokio'].includes(relay.mode)) return 'enabled';
   if (relay.mode === 'off' || /^auto\(off(?::.*)?\)$/.test(relay.mode)) return 'disabled';
   if (relay.mode === 'meter') return 'meter';
   return 'unknown';
