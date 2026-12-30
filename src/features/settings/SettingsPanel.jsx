@@ -8,27 +8,11 @@ import {
   PanelHeader,
   StatusText
 } from '../common/panelPrimitives';
-import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
-
-const getRestartModeLabel = (mode) => (mode === 'hotReload' ? 'Hot reload' : 'Restart');
-
-const getRestartInfoMessage = (restartInfo) => {
-  if (!restartInfo) return '';
-  const modeLabel = getRestartModeLabel(restartInfo.mode);
-  const id = restartInfo.id;
-  if (restartInfo.inProgress) return `${modeLabel}: in progress (id ${id})`;
-  if (restartInfo.ok) return `${modeLabel}: ok (id ${id})`;
-  if (restartInfo.rolledBack && restartInfo.rollbackOk) {
-    return `${modeLabel}: failed, rolled back (id ${id})`;
-  }
-  if (restartInfo.rolledBack) return `${modeLabel}: failed, rollback failed (id ${id})`;
-  return `${modeLabel}: failed (id ${id})`;
-};
+import { formatMetricsPanelOptionLabel, getStoredServerAccessKey } from '../../dashboardShared';
 
 function SavedMetricsPanels({
   metricsPanelHistory,
   currentMetricsPanelId,
-  metricsKeyVisible,
   applySavedMetricsPanel,
   removeSavedMetricsPanel
 }) {
@@ -70,7 +54,7 @@ function SavedMetricsPanels({
                 <div className="metrics-history-keyline">
                   <span className="metrics-history-key-label">key</span>
                   <span className="mono metrics-history-key-value">
-                    {item.key ? (metricsKeyVisible ? item.key : '••••••••') : '(empty)'}
+                    {getStoredServerAccessKey(item.base) ? 'in memory' : '(empty)'}
                   </span>
                 </div>
                 <div className="metrics-history-refreshline">
@@ -111,10 +95,13 @@ export function SettingsPanel(props) {
     getRestartLabel,
     isFailedStatusText,
     settingsStatus,
-    restartInfo,
     settingsPath,
     uiStatePath,
     startupInfo,
+    unconfirmedReload,
+    recheckReload,
+    checkingReload,
+    mainConfigReady,
     loadMainConfig,
     apiBase,
     resetMainConfigEditor,
@@ -129,11 +116,6 @@ export function SettingsPanel(props) {
     setConfigMainDirty,
     setConfigMainStatus
   } = props;
-
-  const restartInfoMessage = getRestartInfoMessage(restartInfo);
-  const restartInfoTitle = restartInfo
-    ? (restartInfo.error || restartInfo.rollbackError || '')
-    : '';
 
   const handleMainConfigTextChange = (value) => {
     setConfigMainText(value);
@@ -151,7 +133,6 @@ export function SettingsPanel(props) {
       <SavedMetricsPanels
         metricsPanelHistory={metricsPanelHistory}
         currentMetricsPanelId={currentMetricsPanelId}
-        metricsKeyVisible={metricsKeyVisible}
         applySavedMetricsPanel={applySavedMetricsPanel}
         removeSavedMetricsPanel={removeSavedMetricsPanel}
       />
@@ -185,7 +166,7 @@ export function SettingsPanel(props) {
               <EyeIcon hidden={metricsKeyVisible} />
             </button>
           </div>
-          <span className="hint">Optional. Sent as X-Access-Key header (streams use access_key).</span>
+          <span className="hint">Optional. Kept in memory until you reload or close this page.</span>
         </div>
         <div className="control-block settings-metrics-refresh">
           <label>Connections auto refresh</label>
@@ -217,11 +198,21 @@ export function SettingsPanel(props) {
           <button className="ghost" type="button" onClick={props.onHistorySettings}>
             {props.uiLanguage === 'zh' ? '本机访问历史设置' : 'Local access history settings'}
           </button>
-          <button className="danger" onClick={triggerRestart} disabled={restartCooldown > 0}>
+          <button className="danger" onClick={triggerRestart} disabled={checkingReload || restartCooldown > 0}>
             {getRestartLabel('Restart core')}
           </button>
         </div>
         <div className="settings-meta">
+          {unconfirmedReload && (
+            <span className="status" role="status">
+              {unconfirmedReload.mode === 'restart' ? 'Restart' : 'Hot reload'} result unknown.{' '}
+              {unconfirmedReload.id ? (
+                <button className="ghost small" onClick={recheckReload} disabled={checkingReload}>
+                  Recheck task {unconfirmedReload.id}
+                </button>
+              ) : 'No task ID was returned. Check the running configuration.'}
+            </span>
+          )}
           {settingsPath ? <span className="status">Config: {settingsPath}</span> : null}
           {uiStatePath ? <span className="status">UI state: {uiStatePath}</span> : null}
           {startupInfo.available ? <span className="status">Startup info: ready</span> : null}
@@ -234,24 +225,25 @@ export function SettingsPanel(props) {
         <div className="group-header">
           <div>
             <h3>Main config editor</h3>
-            <p className="group-meta">Only edits `Observatory`, `log`, `metrics`, and `stats`.</p>
+            <p className="group-meta">Edit Observatory, log, metrics or stats. Omitted sections stay unchanged.</p>
           </div>
           <div className="rules-editor-actions">
             <button
               className="ghost small"
+              disabled={configMainSaving}
               onClick={() => {
                 loadMainConfig(apiBase).catch(() => {});
               }}
             >
               Reload config
             </button>
-            <button className="ghost small" onClick={resetMainConfigEditor} disabled={!configMainDirty}>
+            <button className="ghost small" onClick={resetMainConfigEditor} disabled={!mainConfigReady || configMainSaving || !configMainDirty}>
               Reset
             </button>
-            <button className="ghost small" onClick={formatMainConfigEditor} disabled={configMainSaving}>
+            <button className="ghost small" onClick={formatMainConfigEditor} disabled={!mainConfigReady || configMainSaving}>
               Format
             </button>
-            <button className="primary small" onClick={saveMainConfig} disabled={configMainSaving}>
+            <button className="primary small" onClick={saveMainConfig} disabled={!mainConfigReady || configMainSaving}>
               {configMainSaving ? 'Saving...' : 'Save main'}
             </button>
           </div>
@@ -266,14 +258,15 @@ export function SettingsPanel(props) {
         </div>
         <p className="group-meta">{CONFIG_JSON5_HINT}</p>
         <div className="rules-modal-editor config-json-editor">
-          <CodeMirror
+          {mainConfigReady && <CodeMirror
+            editable={!configMainSaving}
             value={configMainText}
             minHeight="320px"
             theme={githubLight}
             extensions={CONFIG_JSON5_EXTENSIONS}
             onChange={handleMainConfigTextChange}
             aria-label="Edit main config JSON5"
-          />
+          />}
         </div>
       </div>
     </section>

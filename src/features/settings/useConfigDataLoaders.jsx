@@ -14,6 +14,8 @@ import {
 
 export function useConfigDataLoaders({
   apiBase,
+  apiBaseRef,
+  markHotReloadPending,
   notify,
   configRulesPath,
   configFirewallPath,
@@ -48,8 +50,7 @@ export function useConfigDataLoaders({
   setDnsCacheFlushBusy,
   setSettingsPath,
   setStartupInfo,
-  setSettingsStatus,
-  setRestartInfo
+  setSettingsStatus
 }) {
   const applyNodesPayload = (payload) => {
     const nextOutbounds = payload && payload.outbounds ? payload.outbounds : [];
@@ -60,7 +61,7 @@ export function useConfigDataLoaders({
 
   const fetchNodes = async (base = apiBase) => {
     const data = await fetchJson(`${base}/nodes`);
-    applyNodesPayload(data);
+    if (!apiBaseRef || base === apiBaseRef.current) applyNodesPayload(data);
     return data;
   };
 
@@ -354,6 +355,7 @@ export function useConfigDataLoaders({
   const loadSettings = async (base = apiBase) => {
     try {
       const resp = await fetchJson(`${base}/settings`);
+      if (apiBaseRef && base !== apiBaseRef.current) return;
       if (resp.path) {
         setSettingsPath(resp.path);
       }
@@ -364,23 +366,19 @@ export function useConfigDataLoaders({
       }
       setSettingsStatus('');
     } catch (err) {
+      if (apiBaseRef && base !== apiBaseRef.current) return;
       setSettingsStatus(`Load failed: ${err.message}`);
       notify?.({ channel: 'settings-load', message: `Settings load failed: ${err.message}`, tone: 'error' });
     }
   };
 
-  const loadRestartInfo = async (base = apiBase, taskId = '') => {
-    try {
-      const id = String(taskId || '').trim();
-      const query = id ? `?id=${encodeURIComponent(id)}` : '';
-      const resp = await fetchJson(`${base}/core/restart/status${query}`);
-      const restart = resp?.restart || null;
-      setRestartInfo(restart);
-      return restart;
-    } catch (_err) {
-      // ignore restart status failures (e.g. older core without this endpoint)
-      return null;
-    }
+  const loadRestartInfo = async (base, id, signal) => {
+    if (!id) return null;
+    const resp = await fetchJson(`${base}/core/restart/status?id=${encodeURIComponent(id)}`, {
+      cache: 'no-store',
+      signal
+    });
+    return resp?.restart || null;
   };
 
   const uploadRoutingDraft = async (base = apiBase) => {
@@ -400,6 +398,8 @@ export function useConfigDataLoaders({
       })
     });
     saveRoutingDraft(null, base);
+    markHotReloadPending?.('all', base);
+    if (apiBaseRef && base !== apiBaseRef.current) return true;
     setConfigRulesBaseline(nextRules);
     setHasRoutingDraft(false);
     setConfigRulesStatus('');
@@ -419,6 +419,8 @@ export function useConfigDataLoaders({
       })
     });
     saveFirewallDraft(null, base);
+    markHotReloadPending?.('all', base);
+    if (apiBaseRef && base !== apiBaseRef.current) return true;
     setConfigFirewall(firewall);
     setConfigFirewallBaseline(firewall);
     setHasFirewallDraft(false);
