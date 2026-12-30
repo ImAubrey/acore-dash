@@ -1,4 +1,3 @@
-import { splitPanelAddress } from './features/settings/metricsPanels.js';
 import React, { startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { createNodeGroupHelpers } from './features/nodes/groupHelpers';
 import { AppFrame } from './app/frame/AppFrame';
@@ -45,9 +44,11 @@ import {
   normalizeApiBase,
   getStoredServerAccessKey,
   setStoredServerAccessKey,
+  getStoredServerRefreshInterval,
   getServerStorageId,
   setStoredServerRefreshInterval,
   getInitialMetricsHttp,
+  normalizeAccessKey,
   getInitialMetricsKey,
   getInitialAccessKey,
   getInitialApiBase,
@@ -55,6 +56,7 @@ import {
   getMetricsPanelId,
   getInitialRefreshInterval,
   getInitialMetricsPanelHistory,
+  saveMetricsPanelHistory,
   addMetricsPanelHistoryEntry,
   removeMetricsPanelHistoryEntry,
   getSubscriptionUrlDisplay,
@@ -288,13 +290,13 @@ export default function App() {
     () => getVisiblePages({ uiLanguage, rulesFirewallCombined }),
     [rulesFirewallCombined, uiLanguage]
   );
-  const [apiBase, setApiBase] = useState(getInitialApiBase);
-  const [metricsHttp, setMetricsHttp] = useState(getInitialMetricsHttp);
-  const [metricsAccessKey, setMetricsAccessKey] = useState(getInitialMetricsKey);
-  const [metricsPanelHistory, setMetricsPanelHistory] = useState(getInitialMetricsPanelHistory);
-  const [accessKey, setAccessKey] = useState(getInitialAccessKey);
+  const [apiBase, setApiBase] = useState(getInitialApiBase());
+  const [metricsHttp, setMetricsHttp] = useState(getInitialMetricsHttp());
+  const [metricsAccessKey, setMetricsAccessKey] = useState(getInitialMetricsKey());
+  const [metricsPanelHistory, setMetricsPanelHistory] = useState(getInitialMetricsPanelHistory());
+  const [accessKey, setAccessKey] = useState(getInitialAccessKey());
   const runtimeStatus = useRuntimeStatus({ apiBase, accessKey, enabled: displayPage === 'dashboard' });
-  const [connRefreshInterval, setConnRefreshInterval] = useState(getInitialRefreshInterval);
+  const [connRefreshInterval, setConnRefreshInterval] = useState(getInitialRefreshInterval());
   const [connections, setConnections] = useState({ uploadTotal: 0, downloadTotal: 0, connections: [] });
   const [dnsCacheStats, setDnsCacheStats] = useState(() => ({ ...EMPTY_DNS_CACHE_STATS }));
   const [dnsCacheStatus, setDnsCacheStatus] = useState('');
@@ -488,26 +490,14 @@ export default function App() {
     return label;
   };
 
-  const panelRequest = useRef(0);
-  const keyEdited = useRef(false);
-
-  const changeMetricsHttp = (value) => {
-    setMetricsHttp(value);
-    if (!keyEdited.current) {
-      const { base, key } = splitPanelAddress(value);
-      setMetricsAccessKey(key ?? getStoredServerAccessKey(base));
-    }
-  };
-
-  const applyPanel = async (address, key, interval) => {
-    const request = ++panelRequest.current;
-    const { base: raw } = splitPanelAddress(address);
+  // 禁止修改 Metrics 密钥保存、恢复和面板切换逻辑，见控制台 AGENTS.md。
+  const applyApiBase = (value) => {
+    const raw = String(value || '').trim();
     const nextBase = normalizeApiBase(raw);
-    const scopedAccessKey = setStoredServerAccessKey(nextBase, key);
-    const scopedRefresh = setStoredServerRefreshInterval(nextBase, interval);
-    keyEdited.current = false;
-    setMetricsHttp(raw);
-    setMetricsKeyVisible(false);
+    const nextAccessKey = getStoredServerAccessKey(nextBase);
+    const nextRefresh = getStoredServerRefreshInterval(nextBase);
+    const scopedAccessKey = setStoredServerAccessKey(nextBase, nextAccessKey);
+    const scopedRefresh = setStoredServerRefreshInterval(nextBase, nextRefresh);
     if (typeof window !== 'undefined') {
       if (raw) {
         window.localStorage.setItem(API_BASE_STORAGE_KEY, raw);
@@ -515,12 +505,6 @@ export default function App() {
         window.localStorage.removeItem(API_BASE_STORAGE_KEY);
       }
     }
-    if (nextBase !== apiBaseRef.current || scopedAccessKey !== accessKey) {
-      setStartupInfo({ available: false, detail: '' });
-      setSettingsPath('');
-      for (const channel of ['core-reload', 'core-restart', 'main-config']) dismissNotification(channel);
-    }
-    apiBaseRef.current = nextBase;
     setApiBase(nextBase);
     setAccessKey(scopedAccessKey);
     setMetricsAccessKey(scopedAccessKey);
@@ -528,57 +512,78 @@ export default function App() {
     setHasRoutingDraft(Boolean(getRoutingDraft(nextBase)));
     setHasFirewallDraft(Boolean(getFirewallDraft(nextBase)));
     setHotReloadPending(getHotReloadPending(nextBase));
+    return nextBase;
+  };
+
+  const applyAccessKey = (value, base = apiBase) => {
+    const raw = setStoredServerAccessKey(base, value);
+    setAccessKey(raw);
+    setMetricsAccessKey(raw);
+    return raw;
+  };
+
+  const persistMetricsPanelHistory = (items) => {
+    const saved = saveMetricsPanelHistory(items);
+    setMetricsPanelHistory(saved);
+    return saved;
+  };
+
+  const persistReachableMetricsPanel = async (base, key, refreshInterval) => {
     try {
-      await fetchNodes(nextBase);
-      if (panelRequest.current !== request) return;
-      setMetricsPanelHistory(addMetricsPanelHistoryEntry(nextBase, scopedRefresh));
-      return { saved: true };
-    } catch (error) {
-      if (panelRequest.current !== request) return;
-      return { saved: false, error };
+      await fetchNodes(base);
+    } catch (err) {
+      return { saved: false, error: err };
     }
+    const nextHistory = addMetricsPanelHistoryEntry(
+      metricsPanelHistory,
+      base,
+      key,
+      refreshInterval
+    );
+    persistMetricsPanelHistory(nextHistory);
+    return { saved: true, error: null };
   };
 
   const applyMetricsSettings = async () => {
-    const result = await applyPanel(metricsHttp, metricsAccessKey, connRefreshInterval);
-    if (!result) return;
-    const { saved, error } = result;
+    const nextBase = applyApiBase(metricsHttp);
+    const nextKey = applyAccessKey(metricsAccessKey, nextBase);
+    const nextRefresh = setStoredServerRefreshInterval(nextBase, connRefreshInterval);
+    setConnRefreshInterval(nextRefresh);
+    const { saved, error } = await persistReachableMetricsPanel(nextBase, nextKey, nextRefresh);
     if (saved) {
       setSettingsStatus('Metrics settings updated.');
       notify({ channel: 'metrics-settings', message: 'Metrics settings updated.', tone: 'success' });
       return;
     }
     const reason = String(error?.message || 'connection failed');
-    setSettingsStatus(`Metrics settings updated (not saved to history): ${reason}`);
+    setSettingsStatus(`Metrics settings updated (not saved to cookie): ${reason}`);
     notify({ channel: 'metrics-settings', message: `Metrics settings updated, but could not save this panel: ${reason}`, tone: 'error' });
   };
 
   const applySavedMetricsPanel = async (entry) => {
     const base = String(entry?.base || '').trim();
+    const key = normalizeAccessKey(entry?.key || '');
+    const refresh = normalizeRefreshInterval(entry?.connRefreshInterval);
     if (!base) return;
-    const nextRefresh = normalizeRefreshInterval(entry.connRefreshInterval);
-    const result = await applyPanel(base, getStoredServerAccessKey(base), nextRefresh);
-    if (!result) return;
-    const { saved, error } = result;
+    setMetricsHttp(base);
+    setMetricsAccessKey(key);
+    const nextBase = applyApiBase(base);
+    const nextKey = applyAccessKey(key, nextBase);
+    const nextRefresh = applyConnRefreshInterval(refresh, nextBase);
+    const { saved, error } = await persistReachableMetricsPanel(nextBase, nextKey, nextRefresh);
     if (saved) {
       setSettingsStatus(`Switched to: ${base} (refresh ${nextRefresh}s)`);
       notify({ channel: 'metrics-settings', message: `Switched metrics panel to ${base}.`, tone: 'success' });
       return;
     }
     const reason = String(error?.message || 'connection failed');
-    setSettingsStatus(`Switched to: ${base} (refresh ${nextRefresh}s, not saved to history: ${reason})`);
+    setSettingsStatus(`Switched to: ${base} (refresh ${nextRefresh}s, not saved to cookie: ${reason})`);
     notify({ channel: 'metrics-settings', message: `Switched metrics panel, but could not save it: ${reason}`, tone: 'error' });
   };
 
   const removeSavedMetricsPanel = (id) => {
-    ++panelRequest.current;
-    setMetricsPanelHistory(removeMetricsPanelHistoryEntry(id));
-    if (getServerStorageId(id) === getServerStorageId(apiBase)) setAccessKey('');
-    if (getServerStorageId(id) === getServerStorageId(splitPanelAddress(metricsHttp).base)) {
-      keyEdited.current = false;
-      setMetricsAccessKey('');
-      setMetricsKeyVisible(false);
-    }
+    const next = removeMetricsPanelHistoryEntry(metricsPanelHistory, id);
+    persistMetricsPanelHistory(next);
     setSettingsStatus('Saved metrics panel removed.');
     notify({ channel: 'metrics-settings', message: 'Saved metrics panel removed.', tone: 'success' });
   };
@@ -1672,6 +1677,9 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setStartupInfo({ available: false, detail: '' });
+    setSettingsPath('');
+    for (const channel of ['core-reload', 'core-restart', 'main-config']) dismissNotification(channel);
     setHasRoutingDraft(Boolean(getRoutingDraft(apiBase)));
     setHasFirewallDraft(Boolean(getFirewallDraft(apiBase)));
     setHotReloadPending(getHotReloadPending(apiBase));
@@ -2347,14 +2355,11 @@ export default function App() {
     },
     uiLanguage,
     metricsHttp,
-    setMetricsHttp: changeMetricsHttp,
+    setMetricsHttp,
     metricsKeyVisible,
     setMetricsKeyVisible,
     metricsAccessKey,
-    setMetricsAccessKey: (value) => {
-      keyEdited.current = true;
-      setMetricsAccessKey(value);
-    },
+    setMetricsAccessKey,
     metricsPanelHistory,
     currentMetricsPanelId,
     applyMetricsSettings,
@@ -2363,6 +2368,8 @@ export default function App() {
     connRefreshInterval,
     applyConnRefreshInterval,
     CONNECTION_REFRESH_OPTIONS,
+    applyApiBase,
+    applyAccessKey,
     setSettingsStatus,
     triggerDnsCacheFlushFromSettings,
     dnsCacheFlushBusy,

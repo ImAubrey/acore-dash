@@ -8,11 +8,12 @@ import {
   PanelHeader,
   StatusText
 } from '../common/panelPrimitives';
-import { formatMetricsPanelOptionLabel, getStoredServerAccessKey } from '../../dashboardShared';
+import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
 
 function SavedMetricsPanels({
   metricsPanelHistory,
   currentMetricsPanelId,
+  metricsKeyVisible,
   applySavedMetricsPanel,
   removeSavedMetricsPanel
 }) {
@@ -54,7 +55,7 @@ function SavedMetricsPanels({
                 <div className="metrics-history-keyline">
                   <span className="metrics-history-key-label">key</span>
                   <span className="mono metrics-history-key-value">
-                    {getStoredServerAccessKey(item.base) ? 'in memory' : '(empty)'}
+                    {item.key ? (metricsKeyVisible ? item.key : '••••••••') : '(empty)'}
                   </span>
                 </div>
                 <div className="metrics-history-refreshline">
@@ -133,6 +134,7 @@ export function SettingsPanel(props) {
       <SavedMetricsPanels
         metricsPanelHistory={metricsPanelHistory}
         currentMetricsPanelId={currentMetricsPanelId}
+        metricsKeyVisible={metricsKeyVisible}
         applySavedMetricsPanel={applySavedMetricsPanel}
         removeSavedMetricsPanel={removeSavedMetricsPanel}
       />
@@ -166,7 +168,7 @@ export function SettingsPanel(props) {
               <EyeIcon hidden={metricsKeyVisible} />
             </button>
           </div>
-          <span className="hint">Optional. Kept in memory until you reload or close this page.</span>
+          <span className="hint">Optional. Sent as X-Access-Key header (streams use access_key).</span>
         </div>
         <div className="control-block settings-metrics-refresh">
           <label>Connections auto refresh</label>

@@ -1,4 +1,3 @@
-import { createMetricsPanels, splitPanelAddress } from './features/settings/metricsPanels.js';
 import { formatConfigJson } from './features/common/configJson.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
@@ -6,8 +5,12 @@ import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionProtocolView, ge
 
 const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? '/api' : '');
 const API_BASE_STORAGE_KEY = 'acore_ui_api_base';
+// 禁止修改 Metrics 密钥的按面板持久化、兼容读取及请求选键逻辑，见控制台 AGENTS.md。
+const ACCESS_KEY_STORAGE_KEY = 'acore_ui_access_key';
 const CONNECTION_REFRESH_STORAGE_KEY = 'acore_ui_connection_refresh';
 const SERVER_STATES_STORAGE_KEY = 'acore_ui_server_states';
+const METRICS_PANEL_HISTORY_COOKIE_KEY = 'acore_ui_metrics_panels';
+const METRICS_PANEL_HISTORY_LIMIT = 12;
 const ACCESS_KEY_HEADER = 'X-Access-Key';
 const ACCESS_KEY_QUERY = 'access_key';
 const ROUTING_DRAFT_STORAGE_KEY = 'acore_ui_routing_draft';
@@ -102,7 +105,7 @@ const parseFirewallDraft = (raw) => {
 const getStoredApiBaseRaw = () => {
   if (typeof window === 'undefined') return DEFAULT_API_BASE;
   const stored = window.localStorage.getItem(API_BASE_STORAGE_KEY);
-  return stored !== null ? splitPanelAddress(stored).base : DEFAULT_API_BASE;
+  return stored !== null ? stored : DEFAULT_API_BASE;
 };
 
 const normalizeStorageUrl = (value) => {
@@ -145,6 +148,18 @@ const readServerStateMap = () => {
   return parseServerStateMap(window.localStorage.getItem(SERVER_STATES_STORAGE_KEY));
 };
 
+const writeServerStateMap = (map) => {
+  if (typeof window === 'undefined') return;
+  const entries = Object.entries(map || {}).filter(([, value]) => {
+    return value && typeof value === 'object' && Object.keys(value).length > 0;
+  });
+  if (entries.length === 0) {
+    window.localStorage.removeItem(SERVER_STATES_STORAGE_KEY);
+    return;
+  }
+  window.localStorage.setItem(SERVER_STATES_STORAGE_KEY, JSON.stringify(Object.fromEntries(entries)));
+};
+
 const getServerState = (base) => {
   const map = readServerStateMap();
   const id = getServerStorageId(base);
@@ -159,6 +174,11 @@ const targetMatchesLegacyServer = (target) => {
   return targetId === legacyId || targetId.startsWith(`${legacyId}/`) || targetId.startsWith(`${legacyId}?`);
 };
 
+const getLegacyAccessKey = (target) => {
+  if (typeof window === 'undefined' || !targetMatchesLegacyServer(target)) return '';
+  return normalizeAccessKey(window.localStorage.getItem(ACCESS_KEY_STORAGE_KEY));
+};
+
 const getLegacyRefreshInterval = (target) => {
   if (typeof window === 'undefined' || !targetMatchesLegacyServer(target)) return DEFAULT_CONNECTION_REFRESH;
   const stored = window.localStorage.getItem(CONNECTION_REFRESH_STORAGE_KEY);
@@ -166,22 +186,40 @@ const getLegacyRefreshInterval = (target) => {
   return DEFAULT_CONNECTION_REFRESH;
 };
 
-let metricsPanels;
-const getMetricsPanels = () => {
-  if (!metricsPanels) {
-    metricsPanels = createMetricsPanels({
-      storage: typeof window !== 'undefined' ? window.localStorage : null,
-      cookies: typeof document !== 'undefined' ? document : null,
-      normalizeBase: normalizeApiBase,
-      serverId: getServerStorageId,
-      normalizeRefresh: normalizeRefreshInterval
-    });
+const updateServerState = (base, patch) => {
+  if (typeof window === 'undefined') return {};
+  const map = readServerStateMap();
+  const id = getServerStorageId(base);
+  const current = map[id] && typeof map[id] === 'object' && !Array.isArray(map[id]) ? map[id] : {};
+  const next = { ...current, ...(patch || {}) };
+  Object.keys(next).forEach((key) => {
+    if (next[key] === undefined || next[key] === null || next[key] === '') {
+      delete next[key];
+    }
+  });
+  if (Object.keys(next).length > 0) {
+    map[id] = next;
+  } else {
+    delete map[id];
   }
-  return metricsPanels;
+  writeServerStateMap(map);
+  return next;
 };
 
-const getStoredServerAccessKey = (base) => getMetricsPanels().getKey(base);
-const setStoredServerAccessKey = (base, value) => getMetricsPanels().setKey(base, value);
+const getStoredServerAccessKey = (base) => {
+  const state = getServerState(base);
+  if (typeof state.accessKey === 'string') return normalizeAccessKey(state.accessKey);
+  return getLegacyAccessKey(base);
+};
+
+const setStoredServerAccessKey = (base, value) => {
+  const key = normalizeAccessKey(value);
+  updateServerState(base, { accessKey: key || undefined });
+  if (typeof window !== 'undefined') {
+    window.localStorage.removeItem(ACCESS_KEY_STORAGE_KEY);
+  }
+  return key;
+};
 
 const getStoredServerRefreshInterval = (base) => {
   const state = getServerState(base);
@@ -193,8 +231,8 @@ const getStoredServerRefreshInterval = (base) => {
 
 const setStoredServerRefreshInterval = (base, value) => {
   const normalized = normalizeRefreshInterval(value);
+  updateServerState(base, { connRefreshInterval: normalized });
   if (typeof window !== 'undefined') {
-    getMetricsPanels().setRefresh(base, normalized);
     window.localStorage.removeItem(CONNECTION_REFRESH_STORAGE_KEY);
   }
   return normalized;
@@ -278,7 +316,7 @@ const getMetricsPanelId = (base) => {
 
 const formatMetricsPanelOptionLabel = (entry) => {
   const base = normalizeApiBase(entry?.base || entry?.apiBase || '');
-  const key = getStoredServerAccessKey(base);
+  const key = normalizeAccessKey(entry?.key || entry?.accessKey || '');
   const refresh = normalizeRefreshInterval(
     entry?.connRefreshInterval
     ?? entry?.connRefresh
@@ -299,9 +337,28 @@ const getRequestStorageId = (url) => {
   return normalizeStorageUrl(requestUrl);
 };
 
-const getStoredAccessKey = (baseOrUrl) => baseOrUrl === undefined
-  ? getStoredServerAccessKey()
-  : getMetricsPanels().requestKey(getRequestStorageId(baseOrUrl));
+const findServerStateForRequest = (url) => {
+  const requestId = getRequestStorageId(url);
+  if (!requestId) return {};
+  const entries = Object.entries(readServerStateMap())
+    .filter(([, state]) => state && typeof state === 'object' && !Array.isArray(state))
+    .sort(([a], [b]) => b.length - a.length);
+  const match = entries.find(([id]) => {
+    return requestId === id || requestId.startsWith(`${id}/`) || requestId.startsWith(`${id}?`);
+  });
+  return match ? match[1] : {};
+};
+
+const getStoredAccessKey = (baseOrUrl) => {
+  if (baseOrUrl !== undefined) {
+    const state = findServerStateForRequest(baseOrUrl);
+    if (typeof state.accessKey === 'string') {
+      return normalizeAccessKey(state.accessKey);
+    }
+    return getStoredServerAccessKey(baseOrUrl);
+  }
+  return getStoredServerAccessKey();
+};
 
 const withAccessKey = (options = {}, url = '') => {
   const { accessKey: explicitAccessKey, ...fetchOptions } = options || {};
@@ -804,9 +861,136 @@ const buildConicGradient = (items, colors, options = {}) => {
   return `conic-gradient(from ${startDeg}deg, ${segments.join(', ')})`;
 };
 
-const getInitialMetricsPanelHistory = () => getMetricsPanels().history();
-const addMetricsPanelHistoryEntry = (base, refresh) => getMetricsPanels().remember(base, refresh);
-const removeMetricsPanelHistoryEntry = (base) => getMetricsPanels().forget(base);
+const readCookie = (name) => {
+  if (typeof document === 'undefined') return '';
+  const cookieName = `${String(name || '').trim()}=`;
+  if (!cookieName) return '';
+  const parts = String(document.cookie || '').split(';');
+  for (const part of parts) {
+    const text = String(part || '').trim();
+    if (!text.startsWith(cookieName)) continue;
+    return text.slice(cookieName.length);
+  }
+  return '';
+};
+
+const writeCookie = (name, value, days = 365) => {
+  if (typeof document === 'undefined') return;
+  const key = String(name || '').trim();
+  if (!key) return;
+  const expires = new Date(Date.now() + Math.max(1, Number(days) || 1) * 86400000).toUTCString();
+  document.cookie = `${key}=${value}; expires=${expires}; path=/; SameSite=Lax`;
+};
+
+const deleteCookie = (name) => {
+  if (typeof document === 'undefined') return;
+  const key = String(name || '').trim();
+  if (!key) return;
+  document.cookie = `${key}=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/; SameSite=Lax`;
+};
+
+const normalizeMetricsPanelEntry = (entry) => {
+  if (!entry || typeof entry !== 'object') return null;
+  const rawBase = String(entry.base || entry.apiBase || '').trim();
+  const rawKey = normalizeAccessKey(entry.key || entry.accessKey || '');
+  const connRefreshInterval = normalizeRefreshInterval(
+    entry.connRefreshInterval
+    ?? entry.connRefresh
+    ?? entry.refreshInterval
+    ?? entry.refresh
+  );
+  const base = normalizeApiBase(rawBase);
+  if (!base) return null;
+  const id = getMetricsPanelId(base);
+  return { id, base, key: rawKey, connRefreshInterval };
+};
+
+const parseMetricsPanelHistory = (raw) => {
+  const text = String(raw || '').trim();
+  if (!text) return [];
+  try {
+    const decoded = decodeURIComponent(text);
+    const parsed = JSON.parse(decoded);
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const out = [];
+    parsed.forEach((item) => {
+      const normalized = normalizeMetricsPanelEntry(item);
+      if (!normalized || seen.has(normalized.id)) return;
+      seen.add(normalized.id);
+      out.push(normalized);
+    });
+    return out;
+  } catch (_err) {
+    return [];
+  }
+};
+
+const getInitialMetricsPanelHistory = () => {
+  const raw = readCookie(METRICS_PANEL_HISTORY_COOKIE_KEY);
+  return parseMetricsPanelHistory(raw);
+};
+
+// 面板历史 Cookie 按原格式保留密钥，禁止移除、迁移或自动清理。
+const saveMetricsPanelHistory = (items) => {
+  const list = Array.isArray(items) ? items : [];
+  const normalized = [];
+  const seen = new Set();
+  list.forEach((item) => {
+    const entry = normalizeMetricsPanelEntry(item);
+    if (!entry || seen.has(entry.id)) return;
+    seen.add(entry.id);
+    normalized.push(entry);
+  });
+  if (normalized.length === 0) {
+    deleteCookie(METRICS_PANEL_HISTORY_COOKIE_KEY);
+    return [];
+  }
+  const payload = encodeURIComponent(JSON.stringify(normalized));
+  writeCookie(METRICS_PANEL_HISTORY_COOKIE_KEY, payload);
+  return normalized;
+};
+
+const addMetricsPanelHistoryEntry = (
+  items,
+  base,
+  key,
+  connRefreshInterval,
+  limit = METRICS_PANEL_HISTORY_LIMIT
+) => {
+  const entry = normalizeMetricsPanelEntry({ base, key, connRefreshInterval });
+  if (!entry) return Array.isArray(items) ? items : [];
+  const list = Array.isArray(items) ? items : [];
+  const next = [];
+  const seen = new Set();
+  let replaced = false;
+  list.forEach((item) => {
+    const normalized = normalizeMetricsPanelEntry(item);
+    if (!normalized) return;
+    if (normalized.id === entry.id) {
+      if (!replaced) {
+        next.push(entry);
+        seen.add(entry.id);
+        replaced = true;
+      }
+      return;
+    }
+    if (seen.has(normalized.id)) return;
+    seen.add(normalized.id);
+    next.push(normalized);
+  });
+  if (!replaced) {
+    next.unshift(entry);
+  }
+  const max = Math.max(1, Math.trunc(Number(limit) || METRICS_PANEL_HISTORY_LIMIT));
+  return next.slice(0, max);
+};
+
+const removeMetricsPanelHistoryEntry = (items, id) => {
+  const target = String(id || '').trim();
+  if (!target) return Array.isArray(items) ? items : [];
+  return (Array.isArray(items) ? items : []).filter((item) => String(item?.id || '').trim() !== target);
+};
 
 const CHART_COLORS = ['#ff6b4a', '#2f9aa0', '#f2b354', '#3b73d4', '#7cc57a', '#cf8450'];
 const DASHBOARD_CACHE_WINDOW_MS = 30 * 1000;
@@ -2129,8 +2313,11 @@ const renderLogLine = (line) => {
 export {
   DEFAULT_API_BASE,
   API_BASE_STORAGE_KEY,
+  ACCESS_KEY_STORAGE_KEY,
   CONNECTION_REFRESH_STORAGE_KEY,
   SERVER_STATES_STORAGE_KEY,
+  METRICS_PANEL_HISTORY_COOKIE_KEY,
+  METRICS_PANEL_HISTORY_LIMIT,
   ACCESS_KEY_HEADER,
   ACCESS_KEY_QUERY,
   ROUTING_DRAFT_STORAGE_KEY,
@@ -2171,6 +2358,7 @@ export {
   formatMetricsPanelOptionLabel,
   getInitialRefreshInterval,
   getInitialMetricsPanelHistory,
+  saveMetricsPanelHistory,
   addMetricsPanelHistoryEntry,
   removeMetricsPanelHistoryEntry,
   getStoredAccessKey,
