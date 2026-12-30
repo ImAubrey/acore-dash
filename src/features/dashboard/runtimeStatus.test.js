@@ -49,6 +49,44 @@ test('eBPF config availability, disabled, dry run and observer mode remain disti
   assert.doesNotMatch(JSON.stringify(data), /private|password/);
 });
 
+test('TC requires a verified program on every reported hook and retains only display fields', () => {
+  const read = (hooks) => readRuntimeMetrics({ ebpfTproxy: { mode: 'tc', hooks, objectPath: '/private' } }).ebpfTproxy;
+  const ingress = { interface: 'br-lan', direction: 'ingress', status: 'attached', programId: 17 };
+  const egress = { ...ingress, direction: 'egress', programId: 23 };
+  assert.deepEqual(read([{ ...ingress, password: 'private' }, egress]), {
+    mode: 'tc', status: 'attached', hooks: [ingress, egress]
+  });
+  for (const [status, overall] of [['missing', 'incomplete'], ['replaced', 'incomplete'], ['unknown', 'unknown'], ['pending', 'pending']]) {
+    const report = read([ingress, { ...egress, status }]);
+    assert.equal(report.status, overall);
+    assert.deepEqual(report.hooks[1], { interface: 'br-lan', direction: 'egress', status });
+  }
+  for (const hooks of [[], undefined, null, {}, 'attached']) assert.equal(read(hooks).status, 'unknown');
+  for (const invalid of [
+    null, [], {}, ingress, { ...egress, status: 'private' }, { ...egress, direction: 'private' },
+    ...[1, '', '.', '..', ' ', 'br-lan\n', '/private', 'a'.repeat(16)].map((name) => ({ ...egress, interface: name })),
+    ...[undefined, null, 0, -1, 1.5, '23', true, Number.MAX_SAFE_INTEGER + 1].map((programId) => ({ ...egress, programId }))
+  ]) {
+    const report = read([ingress, invalid]);
+    assert.equal(report.status, 'unknown');
+    assert.equal(report.hooks[1].status, 'unknown');
+    assert.equal(report.hooks[1].programId, undefined);
+    assert.doesNotMatch(JSON.stringify(report), /private/);
+  }
+});
+
+test('only absent or null eBPF reports fall back to config, and only TC provides hooks', () => {
+  const read = (ebpfTproxy) => readRuntimeMetrics({ memstats: {}, ebpfTproxy }).ebpfTproxy;
+  assert.equal(readRuntimeMetrics({ memstats: {} }).ebpfTproxy, null);
+  assert.equal(read(null), null);
+  for (const invalid of [false, 'tc', [], {}, { mode: ['tc'] }, { mode: 'private' }]) {
+    assert.deepEqual(read(invalid), { mode: 'unknown' });
+  }
+  for (const mode of ['observer', 'dryRun', 'external', 'skLookup', 'none', 'multiple']) {
+    assert.deepEqual(read({ mode, hooks: [{ status: 'attached', programId: 5 }], password: 'private' }), { mode });
+  }
+});
+
 test('DNS support preserves zero counters without inventing query activity', () => {
   const idle = readRuntimeMetrics({ dnsDatagram: { queries: { total: 0, cached: 0 } } });
   assert.equal(idle.dns.queries, 0);

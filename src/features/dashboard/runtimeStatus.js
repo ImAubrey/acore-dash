@@ -15,6 +15,39 @@ export function readEbpfConfig(response) {
   };
 }
 
+function readEbpfRuntime(report) {
+  if (report == null) return null;
+  const mode = object(report) ? report.mode : null;
+  if (mode !== 'tc') {
+    return { mode: ['observer', 'dryRun', 'external', 'skLookup', 'none', 'multiple'].includes(mode) ? mode : 'unknown' };
+  }
+
+  // Every row is required. Dropping a malformed hook could turn a partial report green.
+  const seen = new Set();
+  const encoder = new TextEncoder();
+  const hooks = Array.from(Array.isArray(report.hooks) ? report.hooks : [], (row) => {
+    if (!object(row)) return { status: 'unknown' };
+    const { interface: name, direction, status, programId } = row;
+    // Linux interface names fit in IFNAMSIZ including the trailing NUL.
+    if (typeof name !== 'string' || !name || name.length > 15 || name === '.' || name === '..'
+      || /[\s/:\p{C}]/u.test(name) || encoder.encode(name).length > 15 || !['ingress', 'egress'].includes(direction)) {
+      return { status: 'unknown' };
+    }
+    const key = `${name}:${direction}`;
+    const hook = { interface: name, direction };
+    if (seen.has(key)) return { ...hook, status: 'unknown' };
+    seen.add(key);
+    if (status === 'attached' && Number.isSafeInteger(programId) && programId > 0) {
+      return { ...hook, status, programId };
+    }
+    return { ...hook, status: ['missing', 'replaced', 'pending'].includes(status) ? status : 'unknown' };
+  });
+  const status = hooks.length && hooks.every((hook) => hook.status === 'attached') ? 'attached'
+    : hooks.some((hook) => hook.status === 'missing' || hook.status === 'replaced') ? 'incomplete'
+    : hooks.length && !hooks.some((hook) => hook.status === 'unknown') ? 'pending' : 'unknown';
+  return { mode, status, hooks };
+}
+
 function readHandover(rows) {
   if (!Array.isArray(rows)) return [];
   const valid = (value) => Number.isSafeInteger(value) && value >= 0;
@@ -31,7 +64,7 @@ function readHandover(rows) {
 }
 
 export function readRuntimeMetrics(data) {
-  if (!object(data) || ![data.memstats, data.runtime, data.tcpEventRelay, data.dnsDatagram].some(object)) {
+  if (!object(data) || ![data.memstats, data.runtime, data.tcpEventRelay, data.dnsDatagram, data.ebpfTproxy].some(object)) {
     throw new Error('Runtime metrics unavailable');
   }
   const mem = data.memstats || {};
@@ -44,6 +77,7 @@ export function readRuntimeMetrics(data) {
     // Which implementation answers. Only Go's memstats count GC cycles.
     core: settings.garbageCollector === false ? 'Rust' : number(mem.NumGC) !== null ? 'Go' : null,
     handover: readHandover(data.handover),
+    ebpfTproxy: readEbpfRuntime(data.ebpfTproxy),
     // The Rust core has no garbage collector and no Go memstats: it reports
     // what the kernel counts for the process.
     memory: settings.garbageCollector === false ? {

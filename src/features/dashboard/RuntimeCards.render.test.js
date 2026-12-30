@@ -56,6 +56,26 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
     assert.match(html, /Available/);
     assert.doesNotMatch(html, />Active<\/span>/);
     assert.match(render({ ...snapshot, ebpf: { enabled: true, dryRun: true } }), /Dry run/);
+    const renderEbpf = (ebpfTproxy, language = 'en', ebpf = snapshot.ebpf) => render({
+      ebpf, metrics: readRuntimeMetrics({ memstats: {}, ebpfTproxy }), updatedAt: 0
+    }, language);
+    const ingress = { interface: 'br-lan', direction: 'ingress', status: 'attached', programId: 17 };
+    const egress = { ...ingress, direction: 'egress', programId: 23 };
+    const tc = { mode: 'tc', hooks: [ingress, egress] };
+    assert.match(renderEbpf(tc, 'en', { enabled: false }), /TC attached.*br-lan · ingress · Program ID 17.*br-lan · egress · Program ID 23/);
+    assert.match(renderEbpf(tc, 'zh', null), /TC 已挂载.*br-lan · 入站 · 程序 ID 17.*br-lan · 出站 · 程序 ID 23/);
+    for (const [status, label] of [['missing', '缺失'], ['replaced', '已被替换'], ['pending', '待挂载'], ['unknown', '未知']]) {
+      const partial = renderEbpf({ mode: 'tc', hooks: [ingress, { ...egress, status }] }, 'zh');
+      assert.ok(partial.includes(`br-lan · 出站 · ${label}`));
+      assert.doesNotMatch(partial, /已挂载|配置已开启|程序 ID 23/);
+    }
+    assert.match(renderEbpf({ mode: 'tc', hooks: [] }), /TC unknown.*No TC hooks reported/);
+    assert.match(renderEbpf({ mode: 'tc', hooks: [ingress, null] }), /TC unknown.*Unknown hook/);
+    assert.match(renderEbpf({ mode: 'none' }, 'zh'), /未启用 TC/);
+    for (const mode of ['observer', 'dryRun', 'external', 'skLookup', 'none', 'multiple', 'private']) {
+      assert.doesNotMatch(renderEbpf({ ...tc, mode }), /TC attached|Program ID|Configured on|private/);
+    }
+    assert.match(renderEbpf(null), /Configured on.*live attachment is not reported/);
     assert.match(render({ ...snapshot, metrics: { ...metrics, relay: { mode: 'on', failed: true } } }), /Fallback/);
     const rust = (memstats, uptimeSeconds = 90061) => render({ metrics: readRuntimeMetrics({
       memstats: { rssBytes: 640, peakRssBytes: 930, ...memstats },

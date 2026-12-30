@@ -18,6 +18,46 @@ function EngineStatus({ name, state, label, children }) {
   );
 }
 
+function EbpfStatus({ live, config, t }) {
+  const row = (state, label, detail) => <EngineStatus name="eBPF" state={state} label={label}>{detail}</EngineStatus>;
+  if (live?.mode === 'tc') {
+    const [state, label] = {
+      attached: ['enabled', t('TC attached', 'TC 已挂载')],
+      incomplete: ['error', t('TC incomplete', 'TC 挂载异常')],
+      pending: ['meter', t('TC pending', 'TC 待挂载')],
+      unknown: ['unknown', t('TC unknown', 'TC 状态未知')]
+    }[live.status];
+    const statuses = {
+      missing: t('Missing', '缺失'), replaced: t('Replaced', '已被替换'),
+      pending: t('Pending', '待挂载'), unknown: t('Unknown', '未知')
+    };
+    const directions = { ingress: t('ingress', '入站'), egress: t('egress', '出站') };
+    if (!live.hooks.length) return row(state, label, t('No TC hooks reported.', '内核未报告 TC 挂载点。'));
+    return row(state, label, live.hooks.map(({ interface: name, direction, status, programId }, index) => {
+      const result = status === 'attached' ? `${t('Program ID', '程序 ID')} ${programId}` : statuses[status];
+      const line = name ? `${name} · ${directions[direction]} · ${result}` : t('Unknown hook', '未知挂载点');
+      return <span key={index}>{index > 0 && <br />}{line}</span>;
+    }));
+  }
+
+  // Fall back to configuration only for cores without a live report.
+  const mode = live?.mode ?? (!config ? 'unavailable' : !config.enabled ? 'disabled' : config.dryRun ? 'dryRun' : 'configured');
+  switch (mode) {
+    case 'unavailable': return row('unknown', t('Not reported', '未提供'), t('Configuration unavailable.', '内核未提供 eBPF 配置信息。'));
+    case 'disabled': return row('disabled', t('Disabled', '未开启'), t('Disabled in the current configuration.', '当前配置未启用。'));
+    case 'configured': return row('configured', t('Configured on', '配置已开启'), config.observerOnly
+      ? t('Observer mode. Attachment status unavailable.', '仅观察模式，挂载状态未知。')
+      : t('eBPF live attachment is not reported.', '内核未报告实际挂载状态。'));
+    case 'dryRun': return row('meter', t('Dry run', '演练模式'), t('Dry run does not attach the data plane.', '演练模式不会挂载数据面。'));
+    case 'observer': return row('meter', t('Observer only', '仅观察'), t('This instance only observes flows.', '当前实例仅观察流量。'));
+    case 'external': return row('unknown', t('External TC', '外部 TC'), t('External TC program attachment is unverified.', '无法核实外部 TC 程序的挂载状态。'));
+    case 'skLookup': return row('unknown', 'SK_LOOKUP', t('TC status does not apply to SK_LOOKUP.', 'SK_LOOKUP 模式不涉及 TC 挂载。'));
+    case 'none': return row('disabled', t('TC disabled', '未启用 TC'), t('The core is not using TC.', '当前内核未使用 TC。'));
+    case 'multiple': return row('unknown', t('Multiple instances', '多个实例'), t('TC status is unavailable for multiple instances.', '多个实例运行时无法确认 TC 挂载状态。'));
+    default: return row('unknown', t('Unknown', '未知'), t('Unrecognized eBPF status.', '无法识别内核报告的 eBPF 状态。'));
+  }
+}
+
 // Ends every draining generation at once instead of at its deadline.
 function DrainNow({ rows, endDrain, refresh, notify, format, t }) {
   const [step, setStep] = useState('idle');
@@ -101,7 +141,6 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
   const core = snapshot?.metrics?.core;
   const relay = snapshot?.metrics?.relay;
   const dns = snapshot?.metrics?.dns;
-  const ebpf = snapshot?.ebpf;
   const state = relayState(relay);
   const bytes = (value) => value === null || value === undefined ? '—' : formatBytes(value);
   const count = (value) => value === null || value === undefined ? '—' : formatConnectionCount(value);
@@ -110,8 +149,6 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
     enabled: t('Enabled', '已开启'), disabled: t('Disabled', '未开启'),
     meter: t('Meter only', '仅观测'), error: t('Fallback', '已回退'), unknown
   };
-  const ebpfState = !ebpf ? 'unknown' : !ebpf.enabled ? 'disabled' : ebpf.dryRun ? 'meter' : 'configured';
-  const ebpfLabel = ebpfState === 'configured' ? t('Configured on', '配置已开启') : ebpfState === 'meter' ? t('Dry run', '演练模式') : states[ebpfState];
   const dnsState = !dns ? 'unknown' : dns.queries > 0 ? 'enabled' : 'configured';
   const dnsLabel = !dns ? unknown : dns.queries > 0 ? t('Active', '已运行') : t('Available', '可用');
   const interval = t('Every 5s', '每 5 秒');
@@ -164,13 +201,7 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
         </button>
       </div>
       <div className="runtime-engine-list">
-        <EngineStatus name="eBPF" state={ebpfState} label={ebpfLabel}>
-          {!ebpf ? t('Configuration unavailable.', '内核未提供 eBPF 配置信息。')
-            : !ebpf.enabled ? t('Disabled in the current configuration.', '当前配置未启用。')
-            : ebpf.dryRun ? t('Dry run does not attach the data plane.', '演练模式不会挂载数据面。')
-            : ebpf.observerOnly ? t('Observer mode. Attachment status unavailable.', '仅观察模式，挂载状态未知。')
-            : t('eBPF live attachment is not reported.', '内核未报告实际挂载状态。')}
-        </EngineStatus>
+        <EbpfStatus live={snapshot?.metrics?.ebpfTproxy} config={snapshot?.ebpf} t={t} />
         <EngineStatus name={t('Fast forwarding engine', '快速转发引擎')} state={state} label={states[state]}>
           {!relay ? t('Forwarding mode unavailable.', '当前内核未报告转发引擎模式。')
             : relay.failed ? t('Engine unavailable, using the standard path.', '引擎不可用，使用常规路径。')
