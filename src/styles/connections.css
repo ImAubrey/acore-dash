@@ -559,13 +559,13 @@
 @media (min-width: 1025px) {
   .connections-table.blocked-rules-table .row {
     grid-template-columns:
-      minmax(0, 2.2fr)
-      minmax(0, 1.8fr)
-      minmax(0, 1fr)
+      minmax(0, 1.6fr)
+      minmax(0, 1.6fr)
+      minmax(0, 1.2fr)
       minmax(114px, 0.7fr)
-      minmax(0, 0.8fr)
-      minmax(0, 0.8fr)
-      minmax(0, 0.9fr);
+      minmax(0, 1.6fr)
+      minmax(114px, 0.9fr)
+      minmax(0, 1.2fr);
   }
 }
 
