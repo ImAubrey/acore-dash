@@ -10,6 +10,15 @@ export function InfoIcon() {
   );
 }
 
+/** The bolt on traffic that is spliced. */
+export function SpliceIcon() {
+  return (
+    <svg className="splice-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d="M13.5 2 4.5 13.5h6L9.5 22l10-12.5h-6.5z" />
+    </svg>
+  );
+}
+
 export function HistoryIcon() {
   return (
     <svg className="conn-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">

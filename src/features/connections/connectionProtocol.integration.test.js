@@ -33,7 +33,10 @@ test('real connection cells, regrouping and search use the same protocol identit
     assert.equal(renderCell('inboundName', connection, detail), 'dokodemo-door');
     assert.ok(DETAIL_COLUMNS.some((column) => column.key === 'inboundName'));
     const splice = { metadata: { ...metadata, type: 'http1+splice' } };
-    assert.match(renderToStaticMarkup(renderCell('protocol', connection, splice)), /TCP · HTTP · H1.*splice-badge.*SPLICE/);
+    assert.match(renderToStaticMarkup(renderCell('protocol', connection, splice)), /TCP · HTTP · H1/);
+    const traffic = (flow) => renderToStaticMarkup(renderCell('upload', connection, flow, { upload: 1024, download: 0, resolved: true }));
+    assert.match(traffic(splice), /is-spliced.*1\.00 KB\/s.*0 B\/s.*splice-icon/);
+    assert.doesNotMatch(traffic(detail), /splice/);
     assert.equal(matchesConnectionSearch(toSearchText(detail), 'tcp unknown'), true);
     assert.equal(matchesConnectionSearch(toSearchText(known), 'unknown'), false);
 

@@ -35,7 +35,7 @@ import { usePageInterval } from '../common/pageActive';
 import { PanelHeader } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
 import { getVisibleTriggerBuckets } from '../rules/dynamicRules';
-import { CloseIcon, InfoIcon } from './actionIcons';
+import { CloseIcon, InfoIcon, SpliceIcon } from './actionIcons';
 import { BlockedRulesView } from './BlockedRulesView';
 import { toggleColumn } from './connectionOrder';
 import {
@@ -46,6 +46,7 @@ import {
   toggleConnectionTerm
 } from './connectionSearch';
 import { ConnectionSearchInput } from './ConnectionSearchInput';
+import { getSpliceHint } from './connectionProtocol';
 import { resolveMixedDestinationRoot } from './destinationNames';
 import { TrafficPair, createDetailCellRenderer } from './detailCellRenderer';
 import { indexLiveFlows } from './limitedFlows';
@@ -166,7 +167,7 @@ function ConnectionRow({
   destination,
   closed,
   rate,
-  splice,
+  spliceHint,
   compactText,
   expanded,
   onToggle,
@@ -191,11 +192,13 @@ function ConnectionRow({
       forceFold={compactText}
     />
   );
+  const splice = Boolean(spliceHint);
   const traffic = (direction) => (
-    <span className="mono">
+    <span className={joinClassNames('mono traffic-cell', splice ? 'is-spliced' : '')} title={spliceHint}>
       {highlight(closed
         ? formatBytes(conn[direction] || 0)
         : formatRateOrSplice(rate[direction], splice, rate.resolved))}
+      {splice && direction === 'download' ? <SpliceIcon /> : null}
     </span>
   );
 
@@ -229,7 +232,7 @@ function ConnectionRow({
       {closed ? foldedText('mono', formatTime(conn.closedAt || conn.lastSeen || conn.start || '')) : (
         <span className="mono session-cell" title={`${sessions} sessions`}>
           <span>{highlight(formatConnectionCount(sessions))}</span>
-          {splice ? <span className="splice-badge" title="splice mode active">SPLICE</span> : null}
+          {splice ? <SpliceIcon /> : null}
         </span>
       )}
       {traffic('upload')}
@@ -342,7 +345,14 @@ export function ConnectionsPanel({
 
   // A flow that ended shows its volume instead of a rate and cannot be closed.
   const renderClosedCell = (key, conn, detail, rate, detailKey) => (key === 'upload'
-    ? <TrafficPair upload={highlight(formatBytes(detail.upload || 0))} download={highlight(formatBytes(detail.download || 0))} />
+    ? (
+      <TrafficPair
+        upload={highlight(formatBytes(detail.upload || 0))}
+        download={highlight(formatBytes(detail.download || 0))}
+        splice={isSpliceType(detail?.metadata?.type)}
+        uiLanguage={uiLanguage}
+      />
+    )
     : renderLiveCell(key, conn, key === 'close' ? { ...detail, id: null } : detail, rate, detailKey));
 
   const [triggerClock, setTriggerClock] = useState(() => Date.now());
@@ -385,8 +395,10 @@ export function ConnectionsPanel({
             : destination}
           closed={isClosedMode}
           rate={rate}
-          splice={isSpliceType(conn?.metadata?.type)
-            || (conn.details?.length > 0 && conn.details.every((detail) => isSpliceType(detail?.metadata?.type)))}
+          spliceHint={isSpliceType(conn?.metadata?.type)
+            || (conn.details?.length > 0 && conn.details.every((detail) => isSpliceType(detail?.metadata?.type)))
+            ? getSpliceHint(uiLanguage)
+            : undefined}
           compactText={compactText}
           expanded={expanded}
           onToggle={isExactFlowSearch ? undefined : () => rows.toggle(id)}

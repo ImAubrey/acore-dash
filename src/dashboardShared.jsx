@@ -1920,7 +1920,7 @@ const DETAIL_COLUMNS = [
   {
     key: 'upload',
     label: 'Up / Down',
-    width: 'minmax(92px, 0.9fr)',
+    width: 'minmax(100px, 0.9fr)',
     cellClassName: 'mono',
     hint: `${TRAFFIC_DIRECTION_HINTS.upload}; ${TRAFFIC_DIRECTION_HINTS.download}`
   },

@@ -1,4 +1,7 @@
 export const SPLICE_LABEL = 'splice';
+export const getSpliceHint = (uiLanguage) => (uiLanguage === 'zh'
+  ? 'Splice 加速：流量由系统内核直接转发'
+  : 'Accelerated by splice: the system kernel forwards this traffic by itself');
 export const ECH_HINT = 'ECH extension observed; may be GREASE. ECH acceptance is not confirmed.';
 
 export const getConnectionECH = (metadata) => {

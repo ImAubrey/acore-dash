@@ -354,8 +354,7 @@
   min-width: 0;
 }
 
-.domain-source-pill,
-.splice-badge {
+.domain-source-pill {
   flex: 0 0 auto;
 }
 
@@ -394,7 +393,62 @@
   color: var(--amber-ink);
 }
 
-.cell-pair.is-traffic > :last-child > :first-child {
+.cell-pair.is-traffic > :nth-child(2) > :first-child {
+  color: var(--teal-ink);
+}
+
+/* Spliced traffic is accelerated: a colour block with a bolt holds both
+   directions, whether they share a cell or have one each. */
+
+.is-spliced {
+  padding: 3px 6px;
+  background: var(--teal-fill);
+  color: var(--teal-ink);
+  font-weight: 600;
+}
+
+.splice-icon {
+  flex: 0 0 auto;
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+.cell-pair.is-spliced {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 3px;
+  max-width: 124px;
+  margin-left: -6px;
+  border-radius: var(--radius-s);
+}
+
+.cell-pair.is-spliced > .splice-icon {
+  grid-area: 1 / 2 / span 2;
+  align-self: center;
+}
+
+.traffic-cell {
+  white-space: nowrap;
+}
+
+.traffic-cell.is-spliced {
+  margin-inline: -6px -8px;
+  border-radius: var(--radius-s) 0 0 var(--radius-s);
+}
+
+.traffic-cell.is-spliced + .traffic-cell.is-spliced {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-inline: 0;
+  padding-left: 0;
+  border-radius: 0 var(--radius-s) var(--radius-s) 0;
+}
+
+/* Rows show the bolt beside the sessions only where the rates are dropped. */
+
+.session-cell > .splice-icon {
+  display: none;
   color: var(--teal-ink);
 }
 
@@ -604,6 +658,10 @@
   .connections-table .row > :nth-child(5),
   .connections-table .row > :nth-child(6) {
     display: none;
+  }
+
+  .session-cell > .splice-icon {
+    display: block;
   }
 
   .detail-row {

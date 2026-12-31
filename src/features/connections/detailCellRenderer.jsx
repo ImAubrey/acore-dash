@@ -1,7 +1,8 @@
 import React from 'react';
-import { CloseIcon, HistoryIcon, InfoIcon } from './actionIcons';
+import { joinClassNames } from '../common/classNames.js';
+import { CloseIcon, HistoryIcon, InfoIcon, SpliceIcon } from './actionIcons';
 import { getConnectionCategory } from './connectionCategory';
-import { ECH_HINT, getConnectionECH, getConnectionProtocolView } from './connectionProtocol';
+import { ECH_HINT, getConnectionECH, getConnectionProtocolView, getSpliceHint } from './connectionProtocol';
 import {
   AutoFoldText,
   formatRateOrSplice,
@@ -66,12 +67,17 @@ export function CellPair({ className, children: [first, second] }) {
   );
 }
 
-export function TrafficPair({ upload, download }) {
+/** Upload over download. Spliced traffic stands in a block of its own with a bolt. */
+export function TrafficPair({ upload, download, splice, uiLanguage }) {
   return (
-    <CellPair className="is-traffic">
-      <><span aria-label="Upload">↑</span> {upload}</>
-      <><span aria-label="Download">↓</span> {download}</>
-    </CellPair>
+    <span
+      className={joinClassNames('cell-pair is-traffic', splice ? 'is-spliced' : '')}
+      title={splice ? getSpliceHint(uiLanguage) : undefined}
+    >
+      <span><span aria-label="Upload">↑</span> {upload}</span>
+      <span><span aria-label="Download">↓</span> {download}</span>
+      {splice ? <SpliceIcon /> : null}
+    </span>
   );
 }
 
@@ -182,7 +188,7 @@ export function createDetailCellRenderer({
           </CellPair>
         );
       case 'protocol': {
-        const { label, splice } = getConnectionProtocolView(detail.metadata);
+        const { label } = getConnectionProtocolView(detail.metadata);
         return (
           <span className="protocol-cell" title={getConnectionECH(detail.metadata) ? ECH_HINT : undefined}>
             <span>{toggleProtocol ? label.split(' · ').map((part, index) => (
@@ -193,7 +199,6 @@ export function createDetailCellRenderer({
                   onClick={() => toggleProtocol(part)}>{highlightConnCell(part)}</button>
               </React.Fragment>
             )) : highlightConnCell(label)}</span>
-            {splice ? <span className="splice-badge" title="splice mode active">SPLICE</span> : null}
           </span>
         );
       }
@@ -226,10 +231,16 @@ export function createDetailCellRenderer({
         );
       }
       case 'upload': {
-        const show = (rate) => highlightConnCell(
-          formatRateOrSplice(rate || 0, isSpliceType(detail?.metadata?.type), detailRate?.resolved)
+        const splice = isSpliceType(detail?.metadata?.type);
+        const show = (rate) => highlightConnCell(formatRateOrSplice(rate || 0, splice, detailRate?.resolved));
+        return (
+          <TrafficPair
+            upload={show(detailRate?.upload)}
+            download={show(detailRate?.download)}
+            splice={splice}
+            uiLanguage={uiLanguage}
+          />
         );
-        return <TrafficPair upload={show(detailRate?.upload)} download={show(detailRate?.download)} />;
       }
       case 'lastSeen':
         return (
