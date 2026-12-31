@@ -94,10 +94,13 @@ function SubscriptionList({
                     </button>
                   </EntityActions>
                 )}
-              >
-                <p className="mono">{url || '(no url)'}</p>
-                {disabled || !reports ? null : <UpdateFacts report={findSubscriptionStatus(reports, entry)} t={t} />}
-              </EntityCard>
+                wide={(
+                  <>
+                    <p className="mono">{url || '(no url)'}</p>
+                    {disabled || !reports ? null : <UpdateFacts report={findSubscriptionStatus(reports, entry)} t={t} />}
+                  </>
+                )}
+              />
             );
           })}
         </div>

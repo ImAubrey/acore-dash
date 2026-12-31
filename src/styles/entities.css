@@ -34,10 +34,15 @@
   gap: 6px 12px;
 }
 
-.entity-info {
+.entity-info,
+.entity-wide {
   display: grid;
   gap: 3px;
   min-width: 0;
+}
+
+.entity-wide {
+  grid-column: 1 / -1;
 }
 
 .entity-title {
@@ -54,7 +59,7 @@
   white-space: nowrap;
 }
 
-.entity-info p {
+:is(.entity-info, .entity-wide) p {
   overflow-wrap: anywhere;
 }
 
@@ -93,6 +98,7 @@
   }
 
   .entity-side {
+    order: 1;
     justify-content: space-between;
   }
 
@@ -117,7 +123,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.subscription-status-note {
+.panel .subscription-status-note {
   margin-bottom: 12px;
 }
 

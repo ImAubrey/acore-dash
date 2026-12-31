@@ -69,8 +69,9 @@ export function TrafficBadge({ stats }) {
 
 /**
  * One row of a list of things that can be edited. `children` are the lines
- * below its title, `tags` short facts (a text, or `{ text, title, className }`),
- * `actions` its buttons. `handle` turns the number into a drag handle.
+ * below its title, `wide` lines take the whole width below the buttons too,
+ * `tags` are short facts (a text, or `{ text, title, className }`), `actions`
+ * its buttons. `handle` turns the number into a drag handle.
  */
 export function EntityCard({
   index,
@@ -80,6 +81,7 @@ export function EntityCard({
   titleExtra,
   tags = [],
   actions,
+  wide,
   children,
   className,
   ...rowProps
@@ -112,6 +114,7 @@ export function EntityCard({
         ) : null}
         {actions}
       </div>
+      {wide ? <div className="entity-wide">{wide}</div> : null}
     </div>
   );
 }
