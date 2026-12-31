@@ -337,6 +337,10 @@
   min-width: 0;
 }
 
+.protocol-definitions .group-header {
+  align-items: center;
+}
+
 /* The list of templates is as wide as its text, like the buttons beside it. */
 
 .protocol-add {
