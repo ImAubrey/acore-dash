@@ -58,6 +58,12 @@
   gap: 8px;
 }
 
+/* As high as the buttons beside it, so that heads with and without them agree. */
+
+.group-header > .rule-list-title {
+  min-height: var(--control-height);
+}
+
 .rule-count {
   font-variant-numeric: tabular-nums;
 }
@@ -329,6 +335,13 @@
   height: 7px;
   border-radius: 50%;
   background: var(--accent-2);
+}
+
+@container (max-width: 560px) {
+  .protocol-list .rule-title {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
 }
 
 .protocol-format-help {

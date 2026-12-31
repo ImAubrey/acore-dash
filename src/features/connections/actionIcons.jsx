@@ -3,8 +3,8 @@ export function InfoIcon() {
   return (
     <svg className="conn-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <g fill="currentColor" stroke="none">
-        <circle cx="12" cy="7.5" r="1.3" />
-        <rect x="11" y="10.6" width="2" height="7" rx="1" />
+        <circle cx="12" cy="5.4" r="2" />
+        <rect x="10.4" y="9.6" width="3.2" height="11" rx="1.6" />
       </g>
     </svg>
   );

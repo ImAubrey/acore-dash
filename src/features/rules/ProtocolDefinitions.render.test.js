@@ -20,7 +20,7 @@ test('Protocol definitions render as lists in writable, changed, read-only, pend
 
     // Both sets are lists of the shared rows; a built-in opens read-only when it has a definition.
     const clean = render({});
-    assert.equal([...clean.matchAll(/class="entity-list"/g)].length, 2);
+    assert.equal([...clean.matchAll(/class="entity-list protocol-list"/g)].length, 2);
     assert.match(clean, /my-udp-protocol<\/h4><span class="meta-pill firewall-action-pill speed">Active<\/span><span class="routing-protocol-chip">UDP<\/span><span class="meta-pill">1 rule</);
     assert.match(clean, /aria-label="Edit protocol definition 1"/); assert.match(clean, /aria-label="Delete protocol definition 1"/);
     assert.match(clean, /aria-label="Info for tls"/); assert.doesNotMatch(clean, /aria-label="Info for http"/);

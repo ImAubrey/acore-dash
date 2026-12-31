@@ -135,7 +135,7 @@ function CustomDefinitions({ editor, openInfoModal, t }) {
           empty={t('No custom protocols.', '还没有自定义协议。')}
         >
           {search.entries.length === 0 ? <EmptyState message={t('No matching protocols.', '没有匹配的协议。')} /> : (
-            <div className="entity-list">
+            <div className="entity-list protocol-list">
               {search.entries.map(({ item, index }) => {
                 const name = String(item.definition?.protocol || t(`Draft ${index + 1}`, `草稿 ${index + 1}`));
                 if (!writable) {
@@ -249,7 +249,7 @@ function BuiltinProtocols({ snapshot, openInfoModal, t }) {
       </div>
       <RuleColumn label={t('Built-in protocols', '内置协议')}>
         {search.entries.length === 0 ? <EmptyState message={t('No matching protocols.', '没有匹配的协议。')} /> : (
-          <div className="entity-list">
+          <div className="entity-list protocol-list">
             {search.entries.map(({ item: { name, definition }, index }) => (
               <ReadOnlyRow
                 key={name}
