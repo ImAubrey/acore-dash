@@ -477,7 +477,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
           <NumberField label="Burst bytes" value={speed.burstBytes} disabled={disabled} onChange={(item) => updateNested('speed', 'burstBytes', item)} />
         </div>
       ) : null}
-      {bucketError ? <p className="rule-warning" role="alert">{bucketError}</p> : null}
+      {bucketError ? <p className="rule-meta rule-warning" role="alert">{bucketError}</p> : null}
       {action === 'trigger' ? (
         <div className="form-stack">
           <div className="form-grid">
