@@ -381,7 +381,12 @@
   line-height: 1.35;
 }
 
-.cell-lines.is-named > :not(:first-child) {
+.cell-lines.is-named > * {
+  justify-self: start;
+  max-width: 100%;
+}
+
+:where(.cell-lines.is-named) > :not(:first-child) {
   color: var(--muted);
   font-family: var(--mono);
 }

@@ -53,13 +53,9 @@ export function DetailActionButtons({
   );
 }
 
-/** Names that belong together, one above the other. */
+/** Names that belong together, each an element, one above the other. */
 function CellLines({ children }) {
-  return (
-    <span className="cell-lines is-named">
-      {children.map((line, index) => <span key={index}>{line}</span>)}
-    </span>
-  );
+  return <span className="cell-lines is-named">{children}</span>;
 }
 
 /** Upload over download. Spliced traffic stands in a block of its own with a bolt. */
@@ -218,7 +214,7 @@ export function createDetailCellRenderer({
         return (
           <CellLines>
             {flowValue('outbound', detail)}
-            {groupRule ? highlightConnCell(groupRule) : flowValue('rule', detail)}
+            {groupRule ? <span>{highlightConnCell(groupRule)}</span> : flowValue('rule', detail)}
           </CellLines>
         );
       }

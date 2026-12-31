@@ -1452,7 +1452,7 @@ const AutoFoldText = ({
     <span ref={containerRef} className={`auto-fold ${className || ''}`.trim()} title={title}>
       {canFold ? (
         <span ref={measureRef} className="auto-fold-measure" aria-hidden="true">
-          {renderText ? renderText(full) : full}
+          {full}
         </span>
       ) : null}
       <span className="auto-fold-content">
