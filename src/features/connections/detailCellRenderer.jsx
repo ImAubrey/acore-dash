@@ -56,6 +56,25 @@ export function DetailActionButtons({
   );
 }
 
+/** Two values that belong together, one above the other. */
+export function CellPair({ className, children: [first, second] }) {
+  return (
+    <span className={`cell-pair ${className}`}>
+      <span>{first}</span>
+      <span>{second}</span>
+    </span>
+  );
+}
+
+export function TrafficPair({ upload, download }) {
+  return (
+    <CellPair className="is-traffic">
+      <><span aria-label="Upload">↑</span> {upload}</>
+      <><span aria-label="Download">↓</span> {download}</>
+    </CellPair>
+  );
+}
+
 function HistoryButton({ direction, value, uiLanguage, openHistory }) {
   if (!openHistory || !value) return null;
   const label = uiLanguage === 'zh'
@@ -156,14 +175,11 @@ export function createDetailCellRenderer({
       case 'inboundName':
         return highlightConnCell(detail.metadata?.inboundName || '-');
       case 'outbound':
-        return highlightConnCell(detail.metadata?.outboundTag || '-');
-      case 'rule':
-        return highlightConnCell(
-          detail.rulePayload
-          || detail.rule
-          || conn?.rulePayload
-          || conn?.rule
-          || '-'
+        return (
+          <CellPair className="is-route">
+            {highlightConnCell(detail.metadata?.outboundTag || '-')}
+            {highlightConnCell(detail.rulePayload || detail.rule || conn?.rulePayload || conn?.rule || '-')}
+          </CellPair>
         );
       case 'protocol': {
         const { label, splice } = getConnectionProtocolView(detail.metadata);
@@ -209,18 +225,12 @@ export function createDetailCellRenderer({
           </span>
         );
       }
-      case 'upload':
-        return highlightConnCell(formatRateOrSplice(
-          detailRate?.upload || 0,
-          isSpliceType(detail?.metadata?.type),
-          detailRate?.resolved
-        ));
-      case 'download':
-        return highlightConnCell(formatRateOrSplice(
-          detailRate?.download || 0,
-          isSpliceType(detail?.metadata?.type),
-          detailRate?.resolved
-        ));
+      case 'upload': {
+        const show = (rate) => highlightConnCell(
+          formatRateOrSplice(rate || 0, isSpliceType(detail?.metadata?.type), detailRate?.resolved)
+        );
+        return <TrafficPair upload={show(detailRate?.upload)} download={show(detailRate?.download)} />;
+      }
       case 'lastSeen':
         return (
           <span title={formatTime(getDetailLastSeen(detail))}>

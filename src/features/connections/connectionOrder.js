@@ -72,14 +72,9 @@ export function sortConnections(groups, { key, dir }, rates = null) {
     .map((entry) => sortDetails(entry.conn));
 }
 
-/** The visible columns after a click on `key`. Upload and download go together; one column always stays. */
+/** The visible columns after a click on `key`. One column always stays. */
 export function toggleColumn(visible, key) {
-  const group = TRAFFIC_KEYS.includes(key) ? TRAFFIC_KEYS : [key];
   const next = new Set(visible);
-  if (group.some((name) => next.has(name))) {
-    group.forEach((name) => next.delete(name));
-    return next.size > 0 ? next : visible;
-  }
-  group.forEach((name) => next.add(name));
-  return next;
+  if (!next.delete(key)) return next.add(key);
+  return next.size > 0 ? next : visible;
 }

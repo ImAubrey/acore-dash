@@ -47,7 +47,7 @@ import {
 } from './connectionSearch';
 import { ConnectionSearchInput } from './ConnectionSearchInput';
 import { resolveMixedDestinationRoot } from './destinationNames';
-import { createDetailCellRenderer } from './detailCellRenderer';
+import { TrafficPair, createDetailCellRenderer } from './detailCellRenderer';
 import { indexLiveFlows } from './limitedFlows';
 import { useConnectionsView, useExpandedRows } from './useConnectionsView';
 
@@ -341,8 +341,8 @@ export function ConnectionsPanel({
   }), [uiLanguage, highlight, setConnSearchQuery, openHistory, openInfoModal, closeConnections]);
 
   // A flow that ended shows its volume instead of a rate and cannot be closed.
-  const renderClosedCell = (key, conn, detail, rate, detailKey) => (key === 'upload' || key === 'download'
-    ? highlight(formatBytes(detail[key] || 0))
+  const renderClosedCell = (key, conn, detail, rate, detailKey) => (key === 'upload'
+    ? <TrafficPair upload={highlight(formatBytes(detail.upload || 0))} download={highlight(formatBytes(detail.download || 0))} />
     : renderLiveCell(key, conn, key === 'close' ? { ...detail, id: null } : detail, rate, detailKey));
 
   const [triggerClock, setTriggerClock] = useState(() => Date.now());

@@ -3,6 +3,9 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
   const getGroupStrategy = (group) => normalizeGroupStrategy(group?.strategy);
   const getFallbackTag = (group) => String(group?.fallbackTag || '').trim();
   const normalizeTag = (value) => String(value || '').trim();
+  const getMembers = (group) => (Array.isArray(group?.principleTargets) ? group.principleTargets : [])
+    .map(normalizeTag)
+    .filter(Boolean);
   const runtimeOutboundsByTag = new Map();
   (outbounds || []).forEach((ob) => {
     const tag = normalizeTag(ob?.tag);
@@ -15,11 +18,19 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     if (!tag) return;
     balancerGroupsByTag.set(tag, group);
   });
-  const isNodeDown = (tag) => {
-    const key = String(tag || '').trim();
-    if (!key) return false;
+  // The core gives a group the status of its members. A balanced group whose
+  // members are all down has none, so its members are looked at.
+  const isNodeDown = (tag, visited = new Set()) => {
+    const key = normalizeTag(tag);
+    if (!key || visited.has(key)) return false;
     const nodeStatus = statusByTag?.[key];
-    return Boolean(nodeStatus) && nodeStatus.alive === false;
+    if (nodeStatus) return nodeStatus.alive === false;
+    const group = balancerGroupsByTag.get(key);
+    if (!group) return false;
+    const nextVisited = new Set(visited).add(key);
+    const currentTarget = normalizeTag(group.currentTarget);
+    const members = currentTarget ? [currentTarget] : getMembers(group);
+    return members.length > 0 && members.every((member) => isNodeDown(member, nextVisited));
   };
 
   const pickSelectorStrategyTarget = (tags) => {
@@ -62,7 +73,7 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
    * strategy shares its members out and keeps the fallback tag in reserve.
    */
   const getCandidateRole = (group, candidate) => {
-    const members = (Array.isArray(group?.principleTargets) ? group.principleTargets : []).map(normalizeTag).filter(Boolean);
+    const members = getMembers(group);
     const strategy = getGroupStrategy(group);
     const fallbackTag = getFallbackTag(group);
     if (strategy === 'fallback') return candidate === (members[0] || fallbackTag) ? 'primary' : 'backup';
@@ -113,6 +124,19 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     return false;
   };
 
+  /**
+   * The members a balanced group shares its traffic among. With a fallback tag
+   * the core leaves out those that are down and takes the fallback when none is
+   * left; without one it does not look at their health.
+   */
+  const getSharedTargets = (group) => {
+    const members = getMembers(group);
+    const fallbackTag = getFallbackTag(group);
+    if (!fallbackTag) return members;
+    const up = members.filter((tag) => !isNodeDown(tag));
+    return up.length > 0 ? up : [fallbackTag];
+  };
+
   const getGroupSelectedTags = (group, selected) => {
     if (group?.overrideTarget) {
       const overrideTag = String(group.overrideTarget || '').trim();
@@ -122,39 +146,19 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     if (pendingTag) {
       return [pendingTag];
     }
-    const strategy = getGroupStrategy(group);
-    const fallbackTag = getFallbackTag(group);
-    const currentTarget = String(group?.currentTarget || '').trim();
-    if (currentTarget && strategy === 'fallback') {
-      return [currentTarget];
-    }
-    if (currentTarget && !!fallbackTag) {
-      return [currentTarget];
-    }
-    if (strategy === 'fallback') {
-      const raw = Array.isArray(group?.principleTargets) ? group.principleTargets : [];
-      const picked = pickSelectorStrategyTarget(raw);
-      return picked ? [picked] : [];
-    }
-    const excludeFallback = !isManualGroup(group) && !!fallbackTag;
-    const raw = isManualGroup(group)
-      ? (selected ? [selected] : [])
-      : (Array.isArray(group?.principleTargets) ? group.principleTargets : []);
-    const seen = new Set();
-    return raw.filter((tag) => {
-      const value = String(tag || '').trim();
-      if (!value || seen.has(value)) return false;
-      if (excludeFallback && value === fallbackTag) return false;
-      if (!isManualGroup(group) && isNodeDown(value)) return false;
-      seen.add(value);
-      return true;
-    });
+    if (!picksInOrder(group)) return getSharedTargets(group);
+    const isFallbackGroup = getGroupStrategy(group) === 'fallback';
+    const currentTarget = normalizeTag(group?.currentTarget);
+    if (currentTarget && (isFallbackGroup || getFallbackTag(group))) return [currentTarget];
+    const picked = isFallbackGroup ? pickSelectorStrategyTarget(getMembers(group)) : normalizeTag(selected);
+    return picked ? [picked] : [];
   };
 
   /**
-   * The candidates that carry the group's traffic now. The core names the
-   * outbound at the end of nested groups, so more than one candidate can lead
-   * to it; the one in use is the first of them, as the core tries them in order.
+   * The candidates that carry the group's traffic now: every member a balanced
+   * group shares it among, one candidate in any other group. There the core
+   * names the outbound at the end of nested groups, so more than one candidate
+   * can lead to it; the first of them is in use, as they are tried in order.
    */
   const getCandidatesInUse = (group, candidates, selected = '') => {
     const targets = getGroupSelectedTags(group, selected);
@@ -165,7 +169,7 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     if (group?.overrideTarget && fallbackTag && currentTarget
       && !targets.some((target) => doesCandidateResolveToTarget(target, currentTarget))
       && doesCandidateResolveToTarget(fallbackTag, currentTarget)) return [fallbackTag];
-    if (exact.length > 0 && (chosenByHand || !currentTarget)) return exact;
+    if (exact.length > 0 && (chosenByHand || !currentTarget || !picksInOrder(group))) return exact;
     const first = candidates.find((candidate) => (
       targets.some((target) => doesCandidateResolveToTarget(candidate, target))
     ));

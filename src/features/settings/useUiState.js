@@ -4,7 +4,6 @@ import {
   UI_STATE_SAVE_DELAY_MS,
   buildUiStatePayload,
   fetchJson,
-  normalizeDetailColumnsVisible,
   normalizeUiState
 } from '../../dashboardShared';
 
@@ -22,7 +21,7 @@ const readUiState = (resp) => {
     connStreamPaused: stored.connStreamPaused ?? false,
     connSortKey: stored.connSortKey || 'default',
     connSortDir: stored.connSortDir || 'desc',
-    detailColumnsVisible: normalizeDetailColumnsVisible(detailColumns || DEFAULT_COLUMNS)
+    detailColumnsVisible: new Set(detailColumns || DEFAULT_COLUMNS)
   };
 };
 

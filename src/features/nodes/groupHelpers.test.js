@@ -28,18 +28,29 @@ test('a fallback group on its backup shows the backup in use', () => {
   assert.deepEqual(inspect({ ...group, overrideTarget: 'nuro' }).inUse, ['nuro']);
 });
 
-test('a balanced group has several primaries and keeps the fallback tag as backup', () => {
+test('a balanced group uses all primaries that are up, and its fallback when none is', () => {
+  // The core reports the member of one pick; the others take their turns.
   assert.deepEqual(inspect(home), {
-    roles: { 'lzh-1': 'primary', 'lzh-2': 'primary', nb_random: 'backup' }, inUse: ['lzh-2']
+    roles: { 'lzh-1': 'primary', 'lzh-2': 'primary', nb_random: 'backup' }, inUse: ['lzh-1', 'lzh-2']
   });
-  assert.deepEqual(inspect({ ...home, currentTarget: 'nb_random' }).inUse, ['nb_random']);
+  const down = { alive: false };
+  assert.deepEqual(inspect(home, { statusByTag: { 'lzh-1': down } }).inUse, ['lzh-2']);
+  const spent = { ...home, currentTarget: 'nb_random' };
+  assert.deepEqual(inspect(spent, { statusByTag: { 'lzh-1': down, 'lzh-2': down } }).inUse, ['nb_random']);
+  assert.deepEqual(inspect({ ...home, overrideTarget: 'lzh-1' }).inUse, ['lzh-1']);
 });
 
-test('a balanced group without a fallback shares the traffic among what is up', () => {
+test('a balanced group without a fallback uses its members whatever their health', () => {
   const group = { tag: 'lb', strategy: 'random', principleTargets: ['nuro', 'hk', 'lzh-1'] };
   const { roles, inUse } = inspect(group, { statusByTag: { hk: { alive: false } } });
   assert.deepEqual(Object.values(roles), ['primary', 'primary', 'primary']);
-  assert.deepEqual(inUse, ['nuro', 'lzh-1']);
+  assert.deepEqual(inUse, ['nuro', 'hk', 'lzh-1']);
+});
+
+test('a nested group is down when all it leads to is', () => {
+  const group = { tag: 'lb', strategy: 'roundrobin', fallbackTag: 'nb_random', principleTargets: ['o_wan', 'hk'] };
+  assert.deepEqual(inspect(group).inUse, ['o_wan', 'hk']);
+  assert.deepEqual(inspect(group, { statusByTag: { nuro: { alive: false } } }).inUse, ['hk']);
 });
 
 test('a tag that is both member and fallback is a primary', () => {

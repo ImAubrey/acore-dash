@@ -1900,40 +1900,24 @@ const DETAIL_COLUMNS = [
   { key: 'user', label: 'User', width: 'minmax(0, 0.9fr)' },
   { key: 'inbound', label: 'Inbound', width: 'minmax(0, 0.9fr)' },
   { key: 'inboundName', label: 'Inbound Type', width: 'minmax(0, 1.2fr)', cellClassName: 'mono' },
-  { key: 'outbound', label: 'Outbound', width: 'minmax(0, 0.9fr)' },
-  { key: 'rule', label: 'Rule', width: 'minmax(0, 1fr)', cellClassName: 'mono' },
+  { key: 'outbound', label: 'Outbound / Rule', width: 'minmax(0, 1.6fr)' },
   { key: 'protocol', label: 'Protocol', width: 'minmax(0, 1.2fr)', cellClassName: 'mono', hint: 'Current protocol; unknown means the protocol is empty, not that all detectors completed.' },
   { key: 'category', label: 'Category', width: 'minmax(0, 1.5fr)', hint: 'GeoSite and destination GeoIP categories (ip:); hover for domain and IP' },
   { key: 'firewallFlow', label: 'Firewall Flow', width: 'minmax(0, 1.2fr)', cellClassName: 'mono' },
   { key: 'ja4', label: 'JA4 DB', width: 'minmax(0, 1fr)', cellClassName: 'mono', hint: 'JA4 database label' },
   {
     key: 'upload',
-    label: 'Up',
-    width: 'minmax(66px, 0.7fr)',
+    label: 'Up / Down',
+    width: 'minmax(92px, 0.9fr)',
     cellClassName: 'mono',
-    hint: TRAFFIC_DIRECTION_HINTS.upload
-  },
-  {
-    key: 'download',
-    label: 'Down',
-    width: 'minmax(66px, 0.7fr)',
-    cellClassName: 'mono',
-    hint: TRAFFIC_DIRECTION_HINTS.download
+    hint: `${TRAFFIC_DIRECTION_HINTS.upload}; ${TRAFFIC_DIRECTION_HINTS.download}`
   },
   { key: 'lastSeen', label: 'Last Seen', width: 'minmax(60px, 0.8fr)', cellClassName: 'mono' },
   { key: 'close', label: 'Close', width: 'minmax(62px, 0.6fr)', cellClassName: 'row-actions', headerClassName: 'detail-header-actions' }
 ];
 const DETAIL_COLUMN_KEYS = new Set(DETAIL_COLUMNS.map((column) => column.key));
-const normalizeDetailColumnsVisible = (columns) => {
-  const next = new Set(Array.isArray(columns) || columns instanceof Set ? columns : []);
-  const hasUpload = next.has('upload');
-  const hasDownload = next.has('download');
-  if (hasUpload || hasDownload) {
-    next.add('upload');
-    next.add('download');
-  }
-  return next;
-};
+// Columns of their own in what earlier versions stored.
+const MERGED_DETAIL_COLUMNS = { rule: 'outbound', download: 'upload' };
 
 const fetchJson = async (url, options = {}) => {
   const res = await fetch(url, withAccessKey(options, url));
@@ -2071,7 +2055,8 @@ const normalizeDetailColumns = (value) => {
   const seen = new Set();
   const out = [];
   value.forEach((item) => {
-    const key = String(item || '').trim();
+    const name = String(item || '').trim();
+    const key = MERGED_DETAIL_COLUMNS[name] || name;
     if (!key || seen.has(key) || !DETAIL_COLUMN_KEYS.has(key)) return;
     seen.add(key);
     out.push(key);
@@ -2274,7 +2259,6 @@ export {
   getGroupCloseIds,
   CONNECTION_SORT_FIELDS,
   DETAIL_COLUMNS,
-  normalizeDetailColumnsVisible,
   fetchJson,
   isPlainObject,
   hasOwn,

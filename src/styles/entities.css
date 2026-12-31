@@ -193,7 +193,8 @@
 }
 
 /* The primaries and the backups of a group stand in lanes of their own colour.
-   What carries the traffic is filled with it, the rest is tinted. */
+   What carries the traffic is filled with it and has a lamp on; the rest is
+   tinted. */
 
 .policy-lanes {
   display: grid;
@@ -226,20 +227,11 @@
   display: inline-flex;
   align-items: center;
   flex: 0 0 auto;
-  gap: 6px;
-  min-width: 58px;
+  min-width: 50px;
   min-height: var(--control-height);
   color: var(--chip-ink);
   font-size: var(--text-s);
   font-weight: 600;
-}
-
-.policy-lane-label::before {
-  content: "";
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--chip-solid);
 }
 
 .chip-grid {
@@ -274,8 +266,24 @@
 }
 
 .chip.active {
+  --lamp: 124 246 164;
   background: var(--chip-solid);
   color: #fff;
+}
+
+.chip.active::before {
+  content: "";
+  flex: 0 0 auto;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgb(var(--lamp));
+  box-shadow: 0 0 0 2px rgb(var(--lamp) / 0.28), 0 0 9px 1px rgb(var(--lamp) / 0.85);
+}
+
+/* Still given traffic although it is down: a group without a fallback. */
+.chip.active:has(.status-pill.down) {
+  --lamp: 255 138 118;
 }
 
 .chip .status-pill {

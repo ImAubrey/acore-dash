@@ -372,6 +372,32 @@
   gap: 6px;
 }
 
+/* Two lines of one column: outbound over rule, upload over download */
+
+.cell-pair {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.cell-pair.is-route > :last-child {
+  color: var(--muted);
+  font-family: var(--mono);
+}
+
+.cell-pair.is-traffic {
+  white-space: nowrap;
+}
+
+.cell-pair.is-traffic > :first-child > :first-child {
+  color: var(--amber-ink);
+}
+
+.cell-pair.is-traffic > :last-child > :first-child {
+  color: var(--teal-ink);
+}
+
 .chevron {
   flex: 0 0 auto;
   color: var(--muted);
@@ -462,10 +488,7 @@
 
 .detail-row {
   display: grid;
-  grid-template-columns: var(
-    --detail-columns,
-    2.2fr 1.8fr 1.8fr 0.9fr 0.9fr 0.9fr 1fr 1.2fr 0.7fr 0.7fr 1.1fr 0.6fr
-  );
+  grid-template-columns: var(--detail-columns);
   align-items: center;
   gap: 8px;
   padding: 6px 5px;
@@ -515,8 +538,12 @@
   white-space: nowrap;
 }
 
+/* Its text is cut when it is too long, so it is a block, not a flex row. */
+
 .active-trigger-ttl-pill {
-  display: inline-block;
+  display: block;
+  width: fit-content;
+  line-height: 16px;
 }
 
 .limited-flow-rates {

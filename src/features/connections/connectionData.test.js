@@ -15,7 +15,7 @@ const { measureConnectionRates } = await load('connections/connectionRates.js');
 const { sortConnections, toggleColumn } = await load('connections/connectionOrder.js');
 const { measureTagTraffic } = await load('connections/tagTraffic.js');
 const { averageThroughput, countTopSources, summarizeTraffic } = await load('dashboard/dashboardMetrics.js');
-const { getConnectionRateKey } = await server.ssrLoadModule('/src/dashboardShared.jsx');
+const { getConnectionRateKey, normalizeUiState } = await server.ssrLoadModule('/src/dashboardShared.jsx');
 
 const flow = (id, upload = 0, download = 0, extra = {}) => ({ id, upload, download, metadata: {}, ...extra });
 const group = (id, details, extra = {}) => ({
@@ -76,11 +76,17 @@ test('sorting goes by rates while live and by volume once closed, flows included
   assert.deepEqual(ids(sortConnections(groups, { key: 'destination', dir: 'desc' })).map(([id]) => id), ['b', 'a']);
 });
 
-test('upload and download share one switch, and the last column stays', () => {
-  assert.deepEqual([...toggleColumn(new Set(['rule', 'upload', 'download']), 'upload')], ['rule']);
-  assert.deepEqual([...toggleColumn(new Set(['rule']), 'download')], ['rule', 'upload', 'download']);
-  const last = new Set(['rule']);
-  assert.equal(toggleColumn(last, 'rule'), last);
+test('a column is switched off and on, and the last one stays', () => {
+  assert.deepEqual([...toggleColumn(new Set(['outbound', 'upload']), 'upload')], ['outbound']);
+  assert.deepEqual([...toggleColumn(new Set(['outbound']), 'upload')], ['outbound', 'upload']);
+  const last = new Set(['outbound']);
+  assert.equal(toggleColumn(last, 'outbound'), last);
+});
+
+test('stored columns that are lines of one column now show that column', () => {
+  const read = (detailColumns) => normalizeUiState({ state: { connections: { detailColumns } } }).detailColumns;
+  assert.deepEqual(read(['source', 'outbound', 'rule', 'upload', 'download']), ['source', 'outbound', 'upload']);
+  assert.deepEqual(read(['rule', 'download']), ['outbound', 'upload']);
 });
 
 test('traffic is counted for the tag of each flow, not once more for its group', () => {
