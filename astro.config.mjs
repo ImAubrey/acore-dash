@@ -35,6 +35,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   server: { host: true, port: 5173 },
   vite: {
+    // Astro gives the page only PUBLIC_ variables. This one is the default API address.
+    envPrefix: ['PUBLIC_', 'VITE_API_BASE'],
     server: {
       proxy: {
         '/api': {

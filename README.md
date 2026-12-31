@@ -16,7 +16,11 @@ npm run build      # writes dist/
 npm run dev        # http://localhost:5173, /api proxied to VITE_API_PROXY_TARGET
 ```
 
-`dist/` is committed; rebuild it with every source change. Vercel builds the
+The page asks its own origin for the metrics API until an address is entered.
+Build with `VITE_API_BASE=http://host:port` to start with another one.
+
+`dist/` is committed; rebuild it with every source change. The core's
+releases ship its contents as `acore-dash.zip`. Vercel builds the
 same way (`vercel.json`).
 
 ## Layout
