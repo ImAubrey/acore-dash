@@ -57,12 +57,11 @@ export function DetailActionButtons({
   );
 }
 
-/** Two values that belong together, one above the other. */
-export function CellPair({ className, children: [first, second] }) {
+/** Names that belong together, one above the other. */
+function CellLines({ children }) {
   return (
-    <span className={`cell-pair ${className}`}>
-      <span>{first}</span>
-      <span>{second}</span>
+    <span className="cell-lines is-named">
+      {children.map((line, index) => <span key={index}>{line}</span>)}
     </span>
   );
 }
@@ -71,7 +70,7 @@ export function CellPair({ className, children: [first, second] }) {
 export function TrafficPair({ upload, download, splice, uiLanguage }) {
   return (
     <span
-      className={joinClassNames('cell-pair is-traffic', splice ? 'is-spliced' : '')}
+      className={joinClassNames('cell-lines is-traffic', splice ? 'is-spliced' : '')}
       title={splice ? getSpliceHint(uiLanguage) : undefined}
     >
       <span><span aria-label="Upload">↑</span> {upload}</span>
@@ -176,19 +175,18 @@ export function createDetailCellRenderer({
       }
       case 'user':
         return (
-          <CellPair className="is-named">
+          <CellLines>
             {highlightConnCell(detail.metadata?.user || '-')}
             {highlightConnCell(detail.metadata?.inboundTag || '-')}
-          </CellPair>
+            {highlightConnCell(detail.metadata?.inboundName || '-')}
+          </CellLines>
         );
-      case 'inboundName':
-        return highlightConnCell(detail.metadata?.inboundName || '-');
       case 'outbound':
         return (
-          <CellPair className="is-named">
+          <CellLines>
             {highlightConnCell(detail.metadata?.outboundTag || '-')}
             {highlightConnCell(detail.rulePayload || detail.rule || conn?.rulePayload || conn?.rule || '-')}
-          </CellPair>
+          </CellLines>
         );
       case 'protocol': {
         const { label } = getConnectionProtocolView(detail.metadata);

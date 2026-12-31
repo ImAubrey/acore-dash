@@ -87,8 +87,8 @@ test('stored columns that are lines of one column now show that column', () => {
   const read = (detailColumns) => normalizeUiState({ state: { connections: { detailColumns } } }).detailColumns;
   assert.deepEqual(read(['source', 'outbound', 'rule', 'upload', 'download']), ['source', 'outbound', 'upload']);
   assert.deepEqual(read(['rule', 'download']), ['outbound', 'upload']);
-  assert.deepEqual(read(['user', 'inbound', 'inboundName']), ['user', 'inboundName']);
-  assert.deepEqual(read(['inbound']), ['user']);
+  assert.deepEqual(read(['source', 'user', 'inbound', 'inboundName']), ['source', 'user']);
+  assert.deepEqual(read(['inboundName']), ['user']);
 });
 
 test('traffic is counted for the tag of each flow, not once more for its group', () => {

@@ -1909,8 +1909,7 @@ const DETAIL_COLUMNS = [
   { key: 'destination', label: 'Destination', width: 'minmax(0, 2.2fr)', cellClassName: 'mono' },
   { key: 'source', label: 'Source', width: 'minmax(0, 1.8fr)', cellClassName: 'mono' },
   { key: 'acoreSrc', label: 'Acore Src', width: 'minmax(0, 1.8fr)', cellClassName: 'mono' },
-  { key: 'user', label: 'User / Inbound', width: 'minmax(0, 1.4fr)' },
-  { key: 'inboundName', label: 'Inbound Type', width: 'minmax(0, 1.2fr)', cellClassName: 'mono' },
+  { key: 'user', label: 'User / Inbound / Type', width: 'minmax(0, 1.7fr)' },
   { key: 'outbound', label: 'Outbound / Rule', width: 'minmax(0, 1.6fr)' },
   { key: 'protocol', label: 'Protocol', width: 'minmax(0, 1.2fr)', cellClassName: 'mono', hint: 'Current protocol; unknown means the protocol is empty, not that all detectors completed.' },
   { key: 'category', label: 'Category', width: 'minmax(0, 1.5fr)', hint: 'GeoSite and destination GeoIP categories (ip:); hover for domain and IP' },
@@ -1928,7 +1927,7 @@ const DETAIL_COLUMNS = [
 ];
 const DETAIL_COLUMN_KEYS = new Set(DETAIL_COLUMNS.map((column) => column.key));
 // Columns of their own in what earlier versions stored.
-const MERGED_DETAIL_COLUMNS = { inbound: 'user', rule: 'outbound', download: 'upload' };
+const MERGED_DETAIL_COLUMNS = { inbound: 'user', inboundName: 'user', rule: 'outbound', download: 'upload' };
 
 const fetchJson = async (url, options = {}) => {
   const res = await fetch(url, withAccessKey(options, url));

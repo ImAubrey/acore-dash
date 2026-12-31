@@ -30,10 +30,8 @@ test('real connection cells, regrouping and search use the same protocol identit
     assert.ok(html.includes(getConnectionProtocolView(metadata).label));
     assert.doesNotMatch(html, /dokodemo-door|transparent-in/);
     const named = (flow) => renderToStaticMarkup(renderCell('user', connection, flow));
-    assert.match(named({ metadata: { ...metadata, user: 'me@example' } }), /<span>me@example<\/span><span>transparent-in<\/span>/);
-    assert.match(named(detail), /<span>-<\/span><span>transparent-in<\/span>/);
-    assert.equal(renderCell('inboundName', connection, detail), 'dokodemo-door');
-    assert.ok(DETAIL_COLUMNS.some((column) => column.key === 'inboundName'));
+    assert.match(named({ metadata: { ...metadata, user: 'me@example' } }), /<span>me@example<\/span><span>transparent-in<\/span><span>dokodemo-door<\/span>/);
+    assert.match(named(detail), /<span>-<\/span><span>transparent-in<\/span><span>dokodemo-door<\/span>/);
     const splice = { metadata: { ...metadata, type: 'http1+splice' } };
     assert.match(renderToStaticMarkup(renderCell('protocol', connection, splice)), /TCP · HTTP · H1/);
     const traffic = (flow) => renderToStaticMarkup(renderCell('upload', connection, flow, { upload: 1024, download: 0, resolved: true }));
