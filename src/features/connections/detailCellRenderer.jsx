@@ -5,6 +5,7 @@ import { ECH_HINT, getConnectionECH, getConnectionProtocolView } from './connect
 import {
   AutoFoldText,
   formatRateOrSplice,
+  formatClock,
   formatTime,
   getDetailDestinationLabel,
   getDetailSourceLabel,
@@ -34,7 +35,7 @@ export function DetailActionButtons({
     <span className="detail-actions">
       <button
         type="button"
-        className="conn-info"
+        className="action-icon-button"
         onClick={onInfo}
         title={infoTitle}
         aria-label={infoAriaLabel}
@@ -43,7 +44,7 @@ export function DetailActionButtons({
       </button>
       <button
         type="button"
-        className="conn-close"
+        className="action-icon-button action-icon-danger"
         onClick={onClose}
         disabled={closeDisabled}
         title={closeDisabled ? closeTitle : 'Close this connection'}
@@ -221,7 +222,11 @@ export function createDetailCellRenderer({
           detailRate?.resolved
         ));
       case 'lastSeen':
-        return highlightConnCell(formatTime(getDetailLastSeen(detail)));
+        return (
+          <span title={formatTime(getDetailLastSeen(detail))}>
+            {highlightConnCell(formatClock(getDetailLastSeen(detail)))}
+          </span>
+        );
       case 'close':
         return (
           <DetailActionButtons

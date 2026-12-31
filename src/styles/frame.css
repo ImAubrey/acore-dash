@@ -1,0 +1,454 @@
+/*
+ * Page frame and topbar. This is the only file that sizes the frame: every
+ * page gets the same stage padding, the same topbar and the same gap above
+ * the page. Pages style their own content and never reach into the frame.
+ *
+ * The topbar is one row at every size where that fits:
+ *   wide     (>= 1360px)  summary | links | actions
+ *   medium   (default)    summary | actions, links on the row below
+ *   compact  (< 1024px, or whenever the links do not fit)
+ *                         menu button | summary | actions
+ * The menu of the compact topbar floats over the page and moves nothing.
+ */
+
+.stage {
+  --frame-max-width: 1600px;
+  --frame-pad-top: 14px;
+  --frame-pad-inline: clamp(16px, 3.6vw, 44px);
+  --frame-pad-bottom: 58px;
+  --frame-gap: 10px;
+  --topbar-control-height: 40px;
+  --topbar-pad: 6px;
+  position: relative;
+  min-height: 100%;
+  padding: var(--frame-pad-top) var(--frame-pad-inline) var(--frame-pad-bottom);
+
+  /* clip, not hidden: clipping must not turn the stage into a scroll container,
+     or sticky page headers would stick to the stage instead of the viewport. */
+  overflow-x: clip;
+}
+
+@media (max-width: 1023.98px) {
+  .stage {
+    --frame-pad-top: 8px;
+    --frame-pad-inline: 10px;
+    --frame-pad-bottom: calc(20px + env(safe-area-inset-bottom));
+  }
+}
+
+.stage > .topbar,
+.stage > .page-stack {
+  width: min(100%, var(--frame-max-width));
+  margin-inline: auto;
+}
+
+/* Shell: fixed background, decoration and the one scrolling viewport. */
+
+.app-shell {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  min-height: 100vh;
+  overflow: hidden;
+}
+
+.app-shell::before,
+.app-shell::after {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  border-radius: 999px;
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.app-shell::before {
+  width: 420px;
+  height: 420px;
+  top: -120px;
+  right: 10%;
+  background: radial-gradient(circle at 30% 30%, rgba(255, 107, 74, 0.4), rgba(255, 107, 74, 0));
+}
+
+.app-shell::after {
+  width: 520px;
+  height: 520px;
+  bottom: -220px;
+  left: -80px;
+  background: radial-gradient(circle at 60% 40%, rgba(47, 154, 160, 0.35), rgba(47, 154, 160, 0));
+}
+
+.app-brand-watermark {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 22px;
+  transform: translate(-50%, -50%) rotate(-90deg);
+  transform-origin: center;
+  pointer-events: none;
+  user-select: none;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.2);
+  -webkit-text-stroke: 1px rgba(47, 154, 160, 0.17);
+  font-size: clamp(36px, 5.4vh, 54px);
+  font-weight: 800;
+  line-height: 0.9;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  mix-blend-mode: multiply;
+}
+
+@media (max-width: 720px) {
+  .app-brand-watermark {
+    display: none;
+  }
+}
+
+.app-shell-scroll-area,
+.app-shell-scroll-viewport {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+}
+
+.app-shell-scroll-viewport > .stage {
+  min-height: 100%;
+}
+
+/* Topbar */
+
+.topbar {
+  position: relative;
+
+  /* Above the page, so the open menu covers it. */
+  z-index: 20;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "summary actions"
+    "nav nav";
+  gap: var(--topbar-pad) 12px;
+  align-items: center;
+  min-width: 0;
+  margin-bottom: var(--frame-gap);
+  padding: var(--topbar-pad);
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: var(--radius-l);
+  background:
+    linear-gradient(105deg, rgba(47, 154, 160, 0.16) 0%, rgba(255, 255, 255, 0.66) 38%, rgba(255, 255, 255, 0.5) 64%, rgba(255, 107, 74, 0.12) 100%);
+  box-shadow: var(--shadow-panel);
+}
+
+/* Blurred on its own layer: a filter on the bar itself would trap the menu. */
+
+.topbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  backdrop-filter: blur(12px);
+}
+
+@media (min-width: 1360px) {
+  .topbar:not(.is-compact) {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr) minmax(220px, 280px);
+    grid-template-areas: "summary nav actions";
+  }
+}
+
+.topbar.is-compact {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas: "nav summary actions";
+  gap: 8px;
+}
+
+/* The three groups share one height, radius and surface. */
+
+.topbar-summary,
+.topbar-nav-links,
+.topbar-nav-toggle,
+.topbar-server-switch select {
+  height: var(--topbar-control-height);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface-soft);
+}
+
+.topbar-summary {
+  grid-area: summary;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+  max-width: 420px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.topbar-summary-item {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 10px;
+}
+
+.topbar-summary-item + .topbar-summary-item {
+  border-left: 1px solid var(--stroke);
+}
+
+.topbar-summary-item span {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  line-height: 1.1;
+}
+
+.topbar-summary-item strong {
+  overflow: hidden;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: var(--text-m);
+  font-weight: 600;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.topbar-actions {
+  grid-area: actions;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-server-switch {
+  width: 220px;
+  min-width: 0;
+}
+
+.topbar-server-switch select {
+  width: 100%;
+  padding: 6px 10px;
+  font-size: var(--text-m);
+}
+
+@media (max-width: 860px) {
+  .topbar-server-switch {
+    width: 180px;
+  }
+}
+
+@media (max-width: 680px) {
+  .topbar.is-compact {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "nav actions";
+  }
+
+  .topbar.is-compact .topbar-summary,
+  .topbar.is-compact .topbar-server-switch {
+    display: none;
+  }
+}
+
+/* Hot reload: round icon button, live only when edits wait to be applied. */
+
+.hot-reload-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--topbar-control-height);
+  height: var(--topbar-control-height);
+  padding: 0;
+  border: 1px solid var(--stroke);
+  border-radius: 50%;
+  background: var(--surface-soft);
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) var(--ease-soft),
+    color var(--motion-fast) var(--ease-soft);
+}
+
+.hot-reload-orb svg {
+  display: block;
+  width: 56%;
+  height: 56%;
+}
+
+.hot-reload-orb:disabled {
+  cursor: default;
+}
+
+.hot-reload-orb:disabled:not(.is-busy) svg {
+  opacity: 0.38;
+}
+
+.hot-reload-orb.is-ready,
+.hot-reload-orb.is-busy {
+  border-color: transparent;
+  background: linear-gradient(135deg, #ff8b56, var(--accent-6));
+  color: #fff;
+}
+
+.hot-reload-orb.is-ready::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  box-shadow: 0 0 0 0 rgba(255, 139, 86, 0.5);
+  animation: hot-reload-orb-pulse 2.4s var(--ease-soft) infinite;
+  pointer-events: none;
+}
+
+.hot-reload-orb.is-busy svg {
+  animation: hot-reload-orb-spin 0.9s linear infinite;
+}
+
+@keyframes hot-reload-orb-pulse {
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px rgba(255, 139, 86, 0);
+  }
+}
+
+@keyframes hot-reload-orb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hot-reload-orb.is-ready::after {
+    animation: none;
+  }
+}
+
+/* Page links: a row, or a menu button with a floating list. */
+
+.topbar-nav {
+  grid-area: nav;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.topbar-nav-links {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+}
+
+.topbar-nav-link {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 0 9px;
+  border-radius: var(--radius-xs);
+  color: var(--muted);
+  font-size: var(--text-m);
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    color var(--motion-fast) ease,
+    background-color var(--motion-fast) ease;
+}
+
+.topbar-nav-link:hover {
+  background: var(--fill-strong);
+  color: var(--ink);
+}
+
+.topbar-nav-link.active {
+  background: var(--ink);
+  color: #fff;
+}
+
+.topbar-nav-link svg,
+.topbar-nav-toggle svg {
+  flex: 0 0 auto;
+}
+
+/* The labels alone fit between the summary and the server on most desktops. */
+
+@media (min-width: 1360px) and (max-width: 1699.98px) {
+  .topbar:not(.is-compact) .topbar-nav-link svg {
+    display: none;
+  }
+}
+
+.topbar-nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 132px;
+  padding: 0 12px;
+  background: var(--surface);
+  font-size: var(--text-l);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar-nav-toggle .topbar-nav-caret {
+  margin-left: auto;
+  color: var(--muted);
+  transition: transform var(--motion-fast) var(--ease-soft);
+}
+
+.topbar-nav-toggle[aria-expanded="true"] .topbar-nav-caret {
+  transform: rotate(180deg);
+}
+
+.topbar.is-compact .topbar-nav {
+  justify-content: flex-start;
+}
+
+.topbar.is-compact .topbar-nav-toggle {
+  display: inline-flex;
+}
+
+.topbar.is-compact .topbar-nav-links {
+  position: absolute;
+  top: calc(100% + var(--topbar-pad) + 6px);
+  left: calc(-1 * var(--topbar-pad));
+  display: none;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(260px, calc(100vw - 2 * var(--frame-pad-inline)));
+  height: auto;
+  max-height: calc(100dvh - 90px);
+  padding: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: var(--radius-l);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-float);
+}
+
+.topbar.is-compact .topbar-nav-links.is-open {
+  display: grid;
+  animation: topbar-menu-in 140ms var(--ease-soft);
+}
+
+.topbar.is-compact .topbar-nav-link {
+  gap: 10px;
+  min-height: 40px;
+  padding: 0 10px;
+  border-radius: var(--radius-s);
+  font-size: var(--text-l);
+}
+
+@keyframes topbar-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar.is-compact .topbar-nav-links.is-open {
+    animation: none;
+  }
+}

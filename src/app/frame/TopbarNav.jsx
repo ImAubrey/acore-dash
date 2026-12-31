@@ -1,67 +1,73 @@
 import React from 'react';
-import { ScrollArea } from '../../features/common/ScrollArea';
 import { PageIcon, pageHref } from '../pages.jsx';
-import { useTopbarLayout } from './topbarLayout';
 
-// Page links. They collapse into a menu button when the row does not fit;
-// that needs the measured width of the links, so it is the one part of the
-// topbar laid out from script instead of CSS.
-export function TopbarNav({ page, pages }) {
-  const [menuOpen, setMenuOpen] = React.useState(false);
-  const { wrapRef, navRef, collapsed, aligned } = useTopbarLayout(page);
-  const currentLabel = pages.find((item) => item.key === page)?.label || 'Menu';
-  const wrapClassName = [
-    'topbar-nav',
-    collapsed ? 'is-collapsed' : 'is-expanded',
-    aligned ? 'is-aligned' : ''
-  ].filter(Boolean).join(' ');
+/**
+ * Page links. With `collapsed` they are a menu that floats over the page
+ * below its button, so opening it never moves the content.
+ */
+export function TopbarNav({ page, pages, collapsed, navRef }) {
+  const [open, setOpen] = React.useState(false);
+  const wrapRef = React.useRef(null);
+  const toggleRef = React.useRef(null);
+  const current = pages.find((item) => item.key === page);
+  const menuOpen = collapsed && open;
+
+  React.useEffect(() => setOpen(false), [page, collapsed]);
 
   React.useEffect(() => {
-    setMenuOpen(false);
-  }, [page, collapsed]);
+    if (!menuOpen) return undefined;
+    const onPointerDown = (event) => {
+      if (!wrapRef.current?.contains(event.target)) setOpen(false);
+    };
+    const onKeyDown = (event) => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      toggleRef.current?.focus();
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [menuOpen]);
 
   return (
-    <div className={wrapClassName} ref={wrapRef}>
+    <div
+      className="topbar-nav"
+      ref={wrapRef}
+      onBlur={(event) => {
+        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+      }}
+    >
       <button
+        ref={toggleRef}
         type="button"
         className="topbar-nav-toggle"
         aria-expanded={menuOpen}
         aria-controls="topbar-menu"
-        onClick={() => setMenuOpen((open) => !open)}
+        onClick={() => setOpen((value) => !value)}
       >
-        <span className="topbar-nav-toggle-icon" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-        </span>
-        <span>{currentLabel}</span>
+        <PageIcon pageKey={page} />
+        <span>{current?.label || 'Menu'}</span>
+        <svg className="topbar-nav-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
-      <ScrollArea
-        className={`topbar-nav-scroll${menuOpen ? ' is-open' : ''}`}
-        viewportAs="nav"
-        viewportRef={navRef}
-        viewportClassName={`topbar-nav-links${menuOpen ? ' is-open' : ''}`}
-        viewportProps={{
-          id: 'topbar-menu',
-          'aria-label': 'Topbar',
-          'aria-hidden': collapsed && !menuOpen ? true : undefined
-        }}
-        axis={collapsed ? 'vertical' : 'horizontal'}
-        ariaLabel="Page navigation"
-      >
+      <nav id="topbar-menu" ref={navRef} className={`topbar-nav-links${menuOpen ? ' is-open' : ''}`} aria-label="Pages">
         {pages.map((item) => (
           <a
             key={item.key}
             href={pageHref(item.key)}
             className={`topbar-nav-link${page === item.key ? ' active' : ''}`}
             aria-current={page === item.key ? 'page' : undefined}
-            onClick={() => setMenuOpen(false)}
+            onClick={() => setOpen(false)}
           >
-            <span className="topbar-nav-link-icon"><PageIcon pageKey={item.key} /></span>
+            <PageIcon pageKey={item.key} />
             <span>{item.label}</span>
           </a>
         ))}
-      </ScrollArea>
+      </nav>
     </div>
   );
 }

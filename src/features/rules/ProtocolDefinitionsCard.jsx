@@ -5,7 +5,6 @@ import CodeMirror from '@uiw/react-codemirror';
 import { githubLight } from '@uiw/codemirror-theme-github';
 import { formatProtocolDefinition, PROTOCOL_EXAMPLES } from './protocolDefinitions';
 import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
-import './protocolDefinitions.css';
 
 const extensions = CONFIG_JSON5_EXTENSIONS;
 const nameOf = (text, fallback) => { try { return parseConfigJson(text)?.protocol || fallback; } catch { return fallback; } };
@@ -50,7 +49,7 @@ export function ProtocolDefinitionsEditor({ editor }) {
       </div>
       <div className="protocol-card-actions">
         {dirty && <span className="protocol-draft-badge">{t('Unsaved changes', '未保存变更')}</span>}
-        <button type="button" className="ghost small" disabled={Boolean(busy)} onClick={() => dirty ? setConfirmation('reload') : perform('load')}>
+        <button type="button" className="ghost" disabled={Boolean(busy)} onClick={() => dirty ? setConfirmation('reload') : perform('load')}>
           {busy === 'load' ? t('Loading…', '加载中…') : t('Reload definitions', '重新加载定义')}</button>
       </div>
     </header>
@@ -71,7 +70,7 @@ export function ProtocolDefinitionsEditor({ editor }) {
       <div className="protocol-workspace">
         <aside className="protocol-definition-sidebar" aria-label={t('Custom protocol definitions', '自定义协议列表')}>
           <div className="protocol-list-heading"><strong>{t('Custom definitions', '自定义定义')}</strong>
-            <button type="button" className="primary small" disabled={!writable} onClick={() => addExample(0)}>{t('Add protocol', '新增协议')}</button></div>
+            <button type="button" className="primary" disabled={!writable} onClick={() => addExample(0)}>{t('Add protocol', '新增协议')}</button></div>
           <div className="protocol-definition-list">
             {texts.length === 0 && <p className="protocol-help">{t('No custom definitions. Add a protocol or start from an example.', '暂无自定义定义，可新增协议或从示例开始。')}</p>}
             {texts.map((text, index) => {
@@ -94,7 +93,7 @@ export function ProtocolDefinitionsEditor({ editor }) {
           {selectedText !== undefined ? <>
             <div className="protocol-source-toolbar"><strong>{t('Definition JSON5', '定义 JSON5')}</strong>
               <div className="protocol-card-actions">
-                <button type="button" className="ghost small" disabled={!writable || Boolean(parsed.error)} onClick={async () => {
+                <button type="button" className="ghost" disabled={!writable || Boolean(parsed.error)} onClick={async () => {
                   if (!parsed.error) {
                     try {
                       const text = await formatConfigJson(selectedText);
@@ -104,7 +103,7 @@ export function ProtocolDefinitionsEditor({ editor }) {
                     }
                   }
                 }}>{t('Format JSON5', '格式化 JSON5')}</button>
-                <button type="button" className="ghost small protocol-delete" disabled={!writable} onClick={() => setConfirmation('delete')}>{t('Delete definition', '删除定义')}</button>
+                <button type="button" className="ghost danger-text" disabled={!writable} onClick={() => setConfirmation('delete')}>{t('Delete definition', '删除定义')}</button>
               </div>
             </div>
             <p className="protocol-help">{t(CONFIG_JSON5_HINT, 'JSON5 支持 // 和 /* */ 注释、尾逗号、单引号及无引号键名。内核仅保存配置值，重新加载或用可视化表单修改字段后不保留注释。')}</p>
@@ -131,8 +130,8 @@ export function ProtocolDefinitionsEditor({ editor }) {
       {confirmation && <div className="protocol-confirmation" role="group" aria-label={t('Confirm draft action', '确认草稿操作')}>
         <p>{confirmation === 'delete' ? t('Delete this definition from the draft? Save to apply the deletion. Check rules that reference its name.', '从草稿删除此定义？保存后才会生效，请检查引用该名称的规则。')
           : t('Discard all unsaved Protocol changes?', '放弃所有未保存的 Protocol 变更？')}</p>
-        <button type="button" className="ghost small" onClick={() => setConfirmation('')}>{t('Cancel', '取消')}</button>
-        <button type="button" className="primary small" onClick={() => {
+        <button type="button" className="ghost" onClick={() => setConfirmation('')}>{t('Cancel', '取消')}</button>
+        <button type="button" className="primary" onClick={() => {
           if (confirmation === 'delete') dispatch({ type: 'delete', index: selected });
           else if (confirmation === 'reload') perform('load');
           else dispatch({ type: 'discard' });
@@ -142,9 +141,9 @@ export function ProtocolDefinitionsEditor({ editor }) {
       <footer className="protocol-save-bar">
         <p className="protocol-help">{t('Drafts stay in this tab when switching pages or nodes. Save applies the complete set immediately; no core reload is required.', '切换页面或节点时草稿会保留在当前标签页。保存会立即应用整组定义，无需重载内核。')}</p>
         <div className="protocol-card-actions">
-          <button type="button" className="ghost small" disabled={!dirty || Boolean(busy)} onClick={() => setConfirmation('discard')}>{t('Discard changes', '放弃变更')}</button>
-          <button type="button" className="ghost small" disabled={!writable || Boolean(parsed.error)} onClick={() => perform('validate')}>{busy === 'validate' ? t('Validating…', '校验中…') : t('Validate', '校验')}</button>
-          <button type="button" className="primary small" disabled={!writable || (!dirty && !snapshot.pending) || Boolean(parsed.error)} onClick={() => perform('save')}>{busy === 'save' ? t('Saving…', '保存中…') : t('Save & apply', '保存并应用')}</button>
+          <button type="button" className="ghost" disabled={!dirty || Boolean(busy)} onClick={() => setConfirmation('discard')}>{t('Discard changes', '放弃变更')}</button>
+          <button type="button" className="ghost" disabled={!writable || Boolean(parsed.error)} onClick={() => perform('validate')}>{busy === 'validate' ? t('Validating…', '校验中…') : t('Validate', '校验')}</button>
+          <button type="button" className="primary" disabled={!writable || (!dirty && !snapshot.pending) || Boolean(parsed.error)} onClick={() => perform('save')}>{busy === 'save' ? t('Saving…', '保存中…') : t('Save & apply', '保存并应用')}</button>
         </div>
       </footer>
       <details className="protocol-builtins">

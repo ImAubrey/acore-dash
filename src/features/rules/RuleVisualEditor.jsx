@@ -1,10 +1,10 @@
-import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
-import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
+import { useEffect, useState } from 'react';
+import { getEditorModePreference } from '../../dashboardShared';
+import { Dialog } from '../common/Dialog';
+import { EditorToolbar, Json5Editor } from '../common/editorParts';
+import { TrashIcon } from '../connections/actionIcons';
 import { protocolOptions } from './protocolDefinitions';
-import { useEffect, useId, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { githubLight } from '@uiw/codemirror-theme-github';
+import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
 import {
   FIREWALL_ACTIONS,
   attrsToVisualText,
@@ -32,11 +32,7 @@ import {
   visualTextToAttrs
 } from './ruleVisualEditor';
 import { normalizeBandwidthDirection, normalizeBandwidthEffect, normalizeTriggerKey, normalizeTriggerMetric } from './dynamicRules';
-import { ScrollArea } from '../common/ScrollArea';
-import { TrashIcon } from '../connections/actionIcons';
-import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 
-const JSON_EDITOR_EXTENSIONS = CONFIG_JSON5_EXTENSIONS;
 const NETWORK_OPTIONS = [
   { value: 'tcp', label: 'TCP' },
   { value: 'udp', label: 'UDP' },
@@ -100,7 +96,7 @@ const FLOW_TRIGGER_KEY_OPTION = { value: 'flow', label: 'Per flow' };
 
 function TextField({ label, value, onChange, disabled, placeholder = '' }) {
   return (
-    <label className="rule-visual-field">
+    <label className="form-field">
       <span>{label}</span>
       <input value={value} placeholder={placeholder} disabled={disabled} onChange={(event) => onChange(event.target.value)} />
     </label>
@@ -109,7 +105,7 @@ function TextField({ label, value, onChange, disabled, placeholder = '' }) {
 
 function NumberField({ label, value, onChange, disabled, min = 0 }) {
   return (
-    <label className="rule-visual-field">
+    <label className="form-field">
       <span>{label}</span>
       <input type="number" min={min} value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value === '' ? undefined : Number(event.target.value))} />
     </label>
@@ -119,7 +115,6 @@ function NumberField({ label, value, onChange, disabled, min = 0 }) {
 function ArrayListField({ label, value, onChange, disabled }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState([]);
-  const titleId = useId();
   const items = normalizeRuleListValue(value);
 
   const openEditor = () => {
@@ -141,38 +136,33 @@ function ArrayListField({ label, value, onChange, disabled }) {
     setOpen(false);
   };
 
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (event) => {
-      if (event.key === 'Escape' && !disabled) closeEditor();
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [disabled, open]);
-
-  const modal = open && typeof document !== 'undefined' ? createPortal(
-    <div
-      className="modal-backdrop rule-list-modal-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !disabled) closeEditor();
-      }}
-    >
-      <div className="modal rule-list-modal">
-        <div className="modal-header modal-fixed-header">
-          <div>
-            <h3 id={titleId}>{label}</h3>
-            <p className="group-meta">Edit one list item per row. Changes apply only after Save.</p>
-          </div>
-          <button className="ghost small" type="button" onClick={closeEditor} disabled={disabled}>Close</button>
-        </div>
-        <ScrollArea className="modal-body-scroll rule-list-modal-scroll" contentClassName="modal-body-content rule-list-modal-content" ariaLabel={`${label} list editor`}>
-          <div className="rule-list-modal-rows">
+  return (
+    <div className="form-field">
+      <span>{label}</span>
+      <button className="rule-visual-array-trigger" type="button" disabled={disabled} onClick={openEditor}>
+        <strong>{items.length ? `${items.length} items` : 'Not set'}</strong>
+        <small>{items.length ? items.slice(0, 2).join(' · ') : 'Open list editor'}</small>
+      </button>
+      {open ? (
+        <Dialog
+          nested
+          title={label}
+          description="Edit one list item per row. Changes apply only after Save."
+          dismissible
+          closeDisabled={disabled}
+          onClose={closeEditor}
+          status={`${normalizeRuleListValue(draft).length} valid items`}
+          actions={(
+            <>
+              <button className="ghost" type="button" onClick={closeEditor} disabled={disabled}>Cancel</button>
+              <button className="primary" type="button" onClick={saveEditor} disabled={disabled}>Save list</button>
+            </>
+          )}
+        >
+          <div className="rule-list-rows">
             {draft.map((item, index) => (
-              <div className="rule-list-modal-row" key={index}>
-                <span className="rule-list-modal-index">{index + 1}</span>
+              <div className="rule-list-row" key={index}>
+                <span className="rule-index">{index + 1}</span>
                 <input
                   autoFocus={index === 0}
                   value={item}
@@ -180,8 +170,8 @@ function ArrayListField({ label, value, onChange, disabled }) {
                   aria-label={`${label} item ${index + 1}`}
                   onChange={(event) => updateItem(index, event.target.value)}
                 />
-                <button className="ghost small" type="button" disabled={disabled || index === 0} onClick={() => moveItem(index, -1)} aria-label={`Move ${label} item ${index + 1} up`}>↑</button>
-                <button className="ghost small" type="button" disabled={disabled || index === draft.length - 1} onClick={() => moveItem(index, 1)} aria-label={`Move ${label} item ${index + 1} down`}>↓</button>
+                <button className="ghost rule-list-move" type="button" disabled={disabled || index === 0} onClick={() => moveItem(index, -1)} aria-label={`Move ${label} item ${index + 1} up`}>↑</button>
+                <button className="ghost rule-list-move" type="button" disabled={disabled || index === draft.length - 1} onClick={() => moveItem(index, 1)} aria-label={`Move ${label} item ${index + 1} down`}>↓</button>
                 <button
                   className="action-icon-button action-icon-danger"
                   type="button"
@@ -195,28 +185,11 @@ function ArrayListField({ label, value, onChange, disabled }) {
               </div>
             ))}
           </div>
-          <button className="ghost small rule-list-modal-add" type="button" disabled={disabled} onClick={() => setDraft((current) => [...current, ''])}>Add item</button>
-        </ScrollArea>
-        <div className="modal-fixed-footer rule-list-modal-footer">
-          <span className="group-meta">{normalizeRuleListValue(draft).length} valid items</span>
-          <div className="confirm-actions">
-            <button className="ghost small" type="button" onClick={closeEditor} disabled={disabled}>Cancel</button>
-            <button className="primary small" type="button" onClick={saveEditor} disabled={disabled}>Save list</button>
+          <div className="form-actions">
+            <button className="ghost" type="button" disabled={disabled} onClick={() => setDraft((current) => [...current, ''])}>Add item</button>
           </div>
-        </div>
-      </div>
-    </div>,
-    document.body
-  ) : null;
-
-  return (
-    <div className="rule-visual-field rule-visual-array-field">
-      <span>{label}</span>
-      <button className="rule-visual-array-trigger" type="button" disabled={disabled} onClick={openEditor}>
-        <strong>{items.length ? `${items.length} items` : 'Not set'}</strong>
-        <small>{items.length ? items.slice(0, 2).join(' · ') : 'Open list editor'}</small>
-      </button>
-      {modal}
+        </Dialog>
+      ) : null}
     </div>
   );
 }
@@ -234,9 +207,9 @@ function DurationField({ label, value, secondsField, minutesField, onChange, dis
   const amount = value[activeField] ?? '';
 
   return (
-    <label className="rule-visual-field rule-visual-duration">
+    <label className="form-field">
       <span>{label}</span>
-      <div className="rule-visual-duration-control">
+      <div className="form-inline">
         <input
           type="number"
           min={1}
@@ -270,7 +243,7 @@ function DurationField({ label, value, secondsField, minutesField, onChange, dis
 
 function SelectField({ label, value, onChange, disabled, options }) {
   return (
-    <label className="rule-visual-field">
+    <label className="form-field">
       <span>{label}</span>
       <select value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
         {options.map((option) => (
@@ -291,7 +264,7 @@ function ChoiceListField({ label, value, onChange, disabled, options }) {
       .map((item) => ({ value: item, label: `${item} (custom)` }))
   ];
   return (
-    <div className="rule-visual-field rule-visual-choice-field">
+    <div className="form-field">
       <span>{label}</span>
       <div className="rule-visual-choice-list">
         {allOptions.map((option) => (
@@ -367,7 +340,7 @@ function MatchFields({ value, onChange, disabled }) {
   };
 
   return (
-    <div className="rule-visual-fields rule-visual-match-fields">
+    <div className="form-grid">
       {activeDefinitions.map((definition) => {
         const field = definition.key;
         const remove = () => removeField(definition);
@@ -380,7 +353,7 @@ function MatchFields({ value, onChange, disabled }) {
             ) : definition.kind === 'choices' ? (
               <ChoiceListField label={definition.label} value={value[field]} disabled={disabled} onChange={(items) => updateField(definition, items)} options={definition.options} />
             ) : definition.kind === 'attrs' ? (
-              <label className="rule-visual-field rule-visual-attrs-field">
+              <label className="form-field">
                 <span>{definition.label}</span>
                 <textarea value={attrsToVisualText(value.attrs)} placeholder={':method=GET\nja4=threat:malware'} disabled={disabled} rows={3} onChange={(event) => updateField(definition, visualTextToAttrs(event.target.value))} />
                 <small>One key=value pair per line.</small>
@@ -478,15 +451,15 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
   };
 
   return (
-    <section className="rule-visual-section">
-      <label className="rule-visual-field">
+    <section className="form-group">
+      <label className="form-field">
         <span>Action</span>
         <select value={action} disabled={disabled} onChange={(event) => updateAction(event.target.value)}>
           {FIREWALL_ACTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
         </select>
       </label>
       {action === 'limit' ? (
-        <div className="rule-visual-fields">
+        <div className="form-grid">
           <SelectField label="Count by" value={valueToText(limit.key ?? limit.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('limit', 'key', item)} options={[
             { value: 'srcIp', label: 'Source IP' },
             { value: 'dstIp', label: 'Destination IP' },
@@ -511,7 +484,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
         </div>
       ) : null}
       {action === 'speed' ? (
-        <div className="rule-visual-fields">
+        <div className="form-grid">
           <SelectField label="Count by" value={valueToText(speed.key ?? speed.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('speed', 'key', item)} options={[
             { value: 'srcIp', label: 'Source IP' },
             { value: 'dstIp', label: 'Destination IP' },
@@ -525,8 +498,8 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
         </div>
       ) : null}
       {action === 'trigger' ? (
-        <div className="rule-visual-trigger">
-          <div className="rule-visual-fields">
+        <div className="form-stack">
+          <div className="form-grid">
             <SelectField label="Metric" value={isBandwidth ? 'bandwidth' : 'connection'} disabled={disabled} onChange={updateTriggerMetric} options={[
               { value: 'connection', label: 'Connections' },
               { value: 'bandwidth', label: 'Bandwidth' }
@@ -564,7 +537,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
               <DurationField label="Lifetime / block duration" value={trigger} secondsField="blockSeconds" minutesField="blockMinutes" disabled={disabled} required onChange={updateTriggerDuration} />
             )}
           </div>
-          {!isBandwidth ? <label className="rule-visual-check">
+          {!isBandwidth ? <label className="form-check">
             <input
               type="checkbox"
               checked={hasDynamicRule}
@@ -574,7 +547,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
             Activate a higher-priority dynamic routing rule
           </label> : null}
           {!isBandwidth && hasDynamicRule ? (
-            <div className="rule-visual-nested-rule">
+            <div className="form-group is-nested">
               <RuleVisualEditor
                 target="rule"
                 uiLanguage={uiLanguage}
@@ -632,8 +605,8 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
   };
 
   return (
-    <section className="rule-visual-section rule-visual-balancer">
-      <div className="rule-visual-fields">
+    <section className="form-group">
+      <div className="form-grid">
         <TextField
           label="Balancer tag"
           value={valueToText(value.tag)}
@@ -655,7 +628,7 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
           onChange={(type) => onChange(patchRuleValue(value, 'strategy', { ...strategy, type }))}
         />
       </div>
-      <fieldset className="rule-visual-selector-group">
+      <fieldset className="form-group">
         <legend>Selector</legend>
         <p className="group-meta">Outbound and balancer tags are detected automatically. Select one or more.</p>
         {candidates.length ? (
@@ -676,7 +649,7 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
             ))}
           </div>
         ) : <p className="status">No outbound or balancer tags detected.</p>}
-        <div className="rule-visual-selector-custom">
+        <div className="form-inline">
           <input
             value={customSelector}
             disabled={disabled}
@@ -690,10 +663,10 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
               }
             }}
           />
-          <button type="button" className="ghost small" disabled={disabled || !customSelector.trim()} onClick={addCustomSelector}>Add selector</button>
+          <button type="button" className="ghost" disabled={disabled || !customSelector.trim()} onClick={addCustomSelector}>Add selector</button>
         </div>
       </fieldset>
-      <fieldset className="rule-visual-selector-group rule-visual-fallback-group">
+      <fieldset className="form-group">
         <legend>Fallback tag</legend>
         <p className="group-meta">Optional and unique. Check one tag; check the active tag again to clear it.</p>
         {candidates.length ? (
@@ -714,7 +687,7 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
             ))}
           </div>
         ) : <p className="status">No outbound or balancer tags detected.</p>}
-        <div className="rule-visual-selector-custom">
+        <div className="form-inline">
           <input
             value={customFallback}
             disabled={disabled}
@@ -728,7 +701,7 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
               }
             }}
           />
-          <button type="button" className="ghost small" disabled={disabled || !customFallback.trim() || customFallback.trim() === ownTag} onClick={setCustomFallbackTag}>Set fallback</button>
+          <button type="button" className="ghost" disabled={disabled || !customFallback.trim() || customFallback.trim() === ownTag} onClick={setCustomFallbackTag}>Set fallback</button>
         </div>
       </fieldset>
     </section>
@@ -736,8 +709,8 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
 }
 
 /**
- * Visual-first editor for a single routing or firewall rule. `value` and the
- * Visual updates pass objects. With sourceText, advanced updates pass the
+ * Editor for a single routing or firewall rule or balancer. Visual updates
+ * pass objects. With sourceText, advanced updates pass the
  * original JSON5 text so comments survive formatting and switching modes.
  */
 export function RuleVisualEditor({ target, value, sourceText, onChange, onValidationChange, selectorOptions = [], disabled = false, uiLanguage }) {
@@ -758,53 +731,44 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
     else if (mode !== 'advanced') setAdvancedText(formatRuleEditorJson(rule));
   }, [sourceText, value, mode]);
 
-  const modeDescription = useMemo(() => (
-    isFirewall
-      ? 'Edit matching conditions and firewall action visually. Advanced JSON5 retains every unsupported field.'
-      : isBalancer
-        ? 'Edit balancer selection visually. Advanced JSON5 retains every unsupported field.'
-        : 'Edit routing matches and destination visually. Advanced JSON5 retains every unsupported field.'
-  ), [isFirewall, isBalancer]);
-
   return (
-    <div className="rule-visual-editor" data-target={isFirewall ? 'firewall' : isBalancer ? 'balancer' : 'routing'}>
-      <div className="rule-visual-toolbar">
-        <div>
-          <strong>{mode === 'visual' ? 'Visual editor' : 'Advanced JSON5'}</strong>
-          <small>{modeDescription}</small>
-        </div>
-        <div className="rule-visual-mode-switch" role="group" aria-label="Rule editor mode">
-          <button type="button" className={mode === 'visual' ? 'active' : ''} onClick={() => { setAdvancedError(''); onValidationChange?.(''); setEditorModePreference('rule', 'visual'); setMode('visual'); }} disabled={disabled}>Visual</button>
-          <button type="button" className={mode === 'advanced' ? 'active' : ''} onClick={() => { const error = validateRuleEditorValue(rule, target); setAdvancedText(sourceText ?? formatRuleEditorJson(rule)); setAdvancedError(error); onValidationChange?.(error); setEditorModePreference('rule', 'advanced'); setMode('advanced'); }} disabled={disabled}>Advanced JSON5</button>
-        </div>
-      </div>
+    <div className="form-stack">
+      <EditorToolbar
+        kind="rule"
+        mode={mode}
+        description="Fields without a control here are kept. Advanced JSON5 edits them."
+        disabled={disabled}
+        onChange={(next) => {
+          const error = next === 'advanced' ? validateRuleEditorValue(rule, target) : '';
+          if (next === 'advanced') setAdvancedText(sourceText ?? formatRuleEditorJson(rule));
+          setAdvancedError(error);
+          onValidationChange?.(error);
+          setMode(next);
+        }}
+      />
       {mode === 'advanced' ? (
-        <div className="rules-modal-editor rule-visual-advanced-editor">
-          <CodeMirror
-            value={advancedText}
-            minHeight="300px"
-            theme={githubLight}
-            extensions={JSON_EDITOR_EXTENSIONS}
-            editable={!disabled}
-            aria-label="Advanced rule JSON5"
-            onChange={(text) => {
-              setAdvancedText(text);
-              const parsed = parseRuleEditorJson(text);
-              const validationError = parsed.error ? '' : validateRuleEditorValue(parsed.value, target);
-              const error = parsed.error || validationError;
-              setAdvancedError(error);
-              onValidationChange?.(error);
-              if (!parsed.error) onChange?.(sourceText === undefined ? parsed.value : text);
-            }}
-          />
-          {advancedError ? <p className="rule-visual-error" role="alert">{advancedError}</p> : <p className="rule-visual-valid">JSON5 is valid. Changes are applied to the visual rule.</p>}
-        </div>
+        <Json5Editor
+          value={advancedText}
+          minHeight="300px"
+          disabled={disabled}
+          label="Advanced rule JSON5"
+          error={advancedError}
+          note="JSON5 is valid. Changes are applied to the visual rule."
+          onChange={(text) => {
+            setAdvancedText(text);
+            const parsed = parseRuleEditorJson(text);
+            const error = parsed.error || validateRuleEditorValue(parsed.value, target);
+            setAdvancedError(error);
+            onValidationChange?.(error);
+            if (!parsed.error) onChange?.(sourceText === undefined ? parsed.value : text);
+          }}
+        />
       ) : (
-        <div className="rule-visual-body">
+        <div className="form-stack">
           {isBalancer ? <BalancerOptions value={rule} onChange={update} disabled={disabled} selectorOptions={selectorOptions} /> : <>
-            <section className="rule-visual-section">
+            <section className="form-group">
               {isFirewall ? (
-                <label className="rule-visual-check">
+                <label className="form-check">
                   <input
                     type="checkbox"
                     checked={rule.enable !== false}
@@ -818,18 +782,18 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
               <MatchFields value={rule} onChange={update} disabled={disabled} />
             </section>
             {isFirewall ? <FirewallOptions value={rule} onChange={update} disabled={disabled} onValidationChange={onValidationChange} uiLanguage={uiLanguage} /> : (
-            <section className="rule-visual-section rule-visual-destination">
-              <div className="rule-visual-fields">
+            <section className="form-group">
+              <div className="form-grid">
                 <TextField label="Destination tag (preferred)" value={getDestinationTag(rule)} disabled={disabled} onChange={(text) => update(patchRuleDestination(rule, text))} />
                 <TextField label="Destination VLESS route" value={getDestinationVlessRoute(rule)} disabled={disabled} onChange={(text) => update(patchRuleDestination(rule, getDestinationTag(rule), text))} />
                 <TextField label="Outbound tag" value={valueToText(rule.outboundTag)} disabled={disabled} onChange={(text) => update(patchRuleText(rule, 'outboundTag', text))} />
                 <TextField label="Balancer tag" value={valueToText(rule.balancerTag)} disabled={disabled} onChange={(text) => update(patchRuleText(rule, 'balancerTag', text))} />
               </div>
-              <label className="rule-visual-check">
+              <label className="form-check">
                 <input type="checkbox" checked={Boolean(rule.reLookup)} disabled={disabled} onChange={(event) => update(patchRuleValue(rule, 'reLookup', event.target.checked || undefined))} />
                 {zh ? '命中规则后重新解析域名（reLookup）' : 'Re-lookup after route selection'}
               </label>
-              <div className="rule-visual-fields">
+              <div className="form-grid">
                 <SelectField
                   label={zh ? '直连 TCP 竞速（tcpConcurrent）' : 'Direct TCP racing (tcpConcurrent)'}
                   value={getRuleTCPConcurrentChoice(rule)}
@@ -844,7 +808,7 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
                   ]}
                 />
               </div>
-              <p className="dial-policy-note">
+              <p className="form-note">
                 {zh ? '竞速与重新解析相互独立。仅覆盖普通直连 TCP，代理节点、拨号代理、Mux 和 AXPath 沿用各自设置。'
                   : 'Racing is independent of re-lookup. Only plain direct TCP accepts overrides. Proxy servers, dialer proxies, Mux and AXPath keep their own settings.'}
               </p>
@@ -856,5 +820,3 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
     </div>
   );
 }
-
-export default RuleVisualEditor;

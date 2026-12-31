@@ -52,13 +52,13 @@ const formatEndpoint = (address, port) => {
 
 export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOpenLiveFlow }) {
   return (
-    <section className="blocked-rules-view" aria-label="Active firewall blocks and bandwidth limits">
+    <section aria-label="Active firewall blocks and bandwidth limits">
       {status ? <p className="group-meta" role="status">{status}</p> : null}
       {buckets.length === 0 ? (
-        status ? null : <EmptyState small message="No active firewall blocks or bandwidth limits." />
+        status ? null : <EmptyState message="No active firewall blocks or bandwidth limits." />
       ) : (
-        <div className="connections-table-wrap blocked-rules-table-wrap">
-          <div className="table connections-table blocked-rules-table">
+        <div className="connections-table-wrap">
+          <div className="connections-table blocked-rules-table">
             <div className="row header">
               <span>Rule</span>
               <span>Source</span>
@@ -114,16 +114,16 @@ export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOp
                   } : undefined}
                 >
                   <span className="mono rule-cell" data-label="Rule" title={title}>{title}</span>
-                  <span className="mono blocked-rule-endpoint" data-label="Source" title={source}>{source}</span>
-                  <span className="mono blocked-rule-endpoint" data-label="Destination" title={destinationTitle}>{destination}</span>
+                  <span className="mono" data-label="Source" title={source}>{source}</span>
+                  <span className="mono" data-label="Destination" title={destinationTitle}>{destination}</span>
                   <span className="mono" data-label="Traffic" title={`${details} · Bucket key: ${item.triggerKey}`}>
                     {limited ? <LimitedTraffic rates={rates} item={item} /> : trigger}
                   </span>
-                  <span className="blocked-rule-mode" data-label="Effect" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
+                  <span data-label="Effect" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
                   <span data-label="Remaining">
                     <span className="meta-pill active-trigger-ttl-pill">{item.ttl.label}</span>
                   </span>
-                  <span className="blocked-rule-until" data-label="Effect ends" title={endsAt}>{endsAt}</span>
+                  <span data-label="Effect ends" title={endsAt}>{endsAt}</span>
                 </div>
               );
             })}

@@ -14,11 +14,13 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
   });
   try {
     const { RuntimeCards } = await server.ssrLoadModule('/src/features/dashboard/RuntimeCards.jsx');
-    const { TopDestinationsCard } = await server.ssrLoadModule('/src/features/dashboard/TopDestinationsCard.jsx');
-    for (const topSources of [[], [{ label: '192.0.2.1', count: 12345, percent: 100 }]]) {
-      const sources = renderToStaticMarkup(createElement(TopDestinationsCard, { topSources, CHART_COLORS: ['#000'] }));
-      assert.equal((sources.match(/top-source-row-placeholder/g) || []).length, topSources.length ? 8 - topSources.length : 0);
-      if (topSources.length) assert.match(sources, /12\.3k/);
+    const { TopSourcesCard } = await server.ssrLoadModule('/src/features/dashboard/TopSourcesCard.jsx');
+    for (const connections of [[], [{ metadata: { sourceIP: '192.0.2.1' }, connectionCount: 12345 }]]) {
+      const sources = renderToStaticMarkup(createElement(TopSourcesCard, {
+        connections, streamStatus: 'live', toggleStream() {}, onSourceClick() {}
+      }));
+      assert.equal((sources.match(/top-source-row-placeholder/g) || []).length, connections.length ? 8 - connections.length : 0);
+      if (connections.length) assert.match(sources, /12\.3k/);
     }
     const render = (snapshot, uiLanguage = 'en') => renderToStaticMarkup(createElement(RuntimeCards, {
       snapshot, uiLanguage, formatBytes: (value) => `${value} B`, refresh() {}
@@ -48,7 +50,7 @@ test('runtime cards render measured, idle, fallback, unsupported and failed stat
     assert.match(render(during, 'zh'), /升级后可用.*<button[^>]*disabled=""[^>]*>一键排空/);
     const [g8, g9] = during.metrics.handover;
     const endable = { metrics: { ...during.metrics, handover: [{ ...g8, endable: true }, g9] } };
-    assert.match(render(endable, 'zh'), /<button type="button" class="danger small">一键排空/);
+    assert.match(render(endable, 'zh'), /<button type="button" class="danger">一键排空/);
     assert.doesNotMatch(render({ metrics: { ...during.metrics, handover: [g9] } }, 'zh'), /一键排空/);
     assert.match(html, /Configured on/);
     assert.match(html, /live attachment is not reported/);

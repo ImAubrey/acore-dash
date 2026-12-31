@@ -1,59 +1,133 @@
-import React from 'react';
-import {
-  EmptyState,
-  DraftUndoButton,
-  PanelHeader
-} from '../common/panelPrimitives';
-import { EditIcon, TrashIcon } from '../connections/actionIcons';
+import { getSubscriptionUrlDisplay } from '../../dashboardShared';
+import { EntityActions, EntityCard } from '../common/EntityCard';
+import { PanelHeader, SectionList } from '../common/panelPrimitives';
 
-export function SubscriptionsPanel(props) {
-  const {
-    configSubscriptionStatus,
-    isFailedStatusText,
-    saveSubscriptionBlock,
-    clearSubscriptionBlock,
-    triggerHotReloadFromSubscriptions,
-    hotReloadBusy,
-    configSubscriptionInbound,
-    setConfigSubscriptionInbound,
-    configSubscriptionPath,
-    configSubscriptionOutbounds,
-    triggerSubscribeOutbounds,
+const toText = (value) => String(value || '').trim();
+
+function SubscriptionList({
+  heading,
+  addLabel,
+  updateTitle,
+  emptyMessage,
+  target,
+  section,
+  entries,
+  describe,
+  updating,
+  t,
+  onReload,
+  onUpdate,
+  onToggle,
+  openRulesModal,
+  openDeleteConfirm
+}) {
+  return (
+    <div className="group-card">
+      <div className="group-header">
+        <div>
+          <h3>{heading}</h3>
+          <p className="group-meta">Total {entries.length}</p>
+        </div>
+        <div className="group-actions">
+          <button className="ghost" type="button" onClick={onUpdate} disabled={updating} title={updateTitle}>
+            {updating ? t('subscriptionUpdating') : t('subscriptionOneClick')}
+          </button>
+          <button className="primary" type="button" disabled={!section.ready} onClick={() => openRulesModal(target, 'insert')}>
+            {addLabel}
+          </button>
+        </div>
+      </div>
+      <SectionList section={section} onRetry={onReload} isEmpty={entries.length === 0} empty={emptyMessage}>
+        <div className="entity-list">
+          {entries.map((entry, index) => {
+            const { title, facts } = describe(entry);
+            const url = getSubscriptionUrlDisplay(toText(entry?.url));
+            const interval = toText(entry?.interval);
+            const cron = toText(entry?.cron || entry?.crontab);
+            const disabled = entry?.enabled === false;
+            return (
+              <EntityCard
+                key={`${title}-${index}`}
+                index={index + 1}
+                title={title}
+                tags={[
+                  ...facts,
+                  interval && `every ${interval}`,
+                  cron && `cron ${cron}`,
+                  disabled ? 'disabled' : 'enabled'
+                ]}
+                actions={(
+                  <EntityActions
+                    label={`${heading.toLowerCase()} entry ${title}`}
+                    onDelete={() => openDeleteConfirm(target, index)}
+                    onEdit={() => openRulesModal(target, 'edit', { index })}
+                  >
+                    <button className="ghost" type="button" onClick={() => onToggle(index)}>
+                      {disabled ? 'Enable' : 'Disable'}
+                    </button>
+                    <button className="ghost" type="button" onClick={onUpdate} disabled={updating} title={updateTitle}>
+                      {updating ? 'Updating...' : 'Update now'}
+                    </button>
+                  </EntityActions>
+                )}
+              >
+                <p className="mono">{url || '(no url)'}</p>
+              </EntityCard>
+            );
+          })}
+        </div>
+      </SectionList>
+    </div>
+  );
+}
+
+export function SubscriptionsPanel({
+  t,
+  section,
+  reloadSection,
+  editSection,
+  saveSubscriptions,
+  clearSubscriptions,
+  toggleSubscription,
+  updateSubscriptions,
+  hotReloadBusy,
+  openRulesModal,
+  openDeleteConfirm
+}) {
+  const { inbound, outbounds, databases } = section.value;
+  const shared = {
+    section,
     t,
+    updating: hotReloadBusy,
+    onReload: () => reloadSection('subscription'),
     openRulesModal,
-    getSubscriptionUrlDisplay,
-    AutoFoldText,
-    toggleSubscriptionOutboundEnabled,
-    openDeleteConfirm,
-    configSubscriptionDatabases,
-    triggerSubscribeDatabases,
-    toggleSubscriptionDatabaseEnabled
-  } = props;
-
+    openDeleteConfirm
+  };
 
   return (
-    <section className="panel subscriptions" style={{ '--delay': '0.14s' }}>
+    <section className="panel">
       <PanelHeader
         title="Subscriptions"
         actions={(
           <>
-          <button className="ghost small" onClick={saveSubscriptionBlock}>
-            Save
-          </button>
-          <button className="ghost small danger-text" onClick={clearSubscriptionBlock}>
-            Clear
-          </button>
-          <DraftUndoButton />
+            <button className="ghost danger-text" type="button" disabled={!section.ready} onClick={clearSubscriptions}>
+              Clear
+            </button>
+            <button className="primary" type="button" disabled={!section.ready} onClick={saveSubscriptions}>
+              Save
+            </button>
           </>
         )}
       />
 
       <div className="settings-inline">
         <div className="control-block">
-          <label>subscription-inbound</label>
+          <label htmlFor="subscription-inbound">subscription-inbound</label>
           <input
-            value={configSubscriptionInbound}
-            onChange={(event) => setConfigSubscriptionInbound(event.target.value)}
+            id="subscription-inbound"
+            value={inbound}
+            disabled={!section.ready}
+            onChange={(event) => editSection('subscription', { inbound: event.target.value })}
             placeholder="(optional) e.g. sub-in"
           />
           <span className="hint">
@@ -61,213 +135,42 @@ export function SubscriptionsPanel(props) {
           </span>
         </div>
         <div className="control-block">
-          <label>config file</label>
-          <p className="group-meta mono">{configSubscriptionPath || '(auto)'}</p>
+          <span className="group-meta">config file</span>
+          <p className="group-meta mono">{section.path || '(auto)'}</p>
           <span className="hint">
             The UI patches the config file where `subscription` was found (or a fallback config).
           </span>
         </div>
       </div>
 
-      <div className="rules-grid">
-        <div className="group-card">
-          <div className="group-header">
-            <div>
-              <h3>Outbound subscriptions</h3>
-              <p className="group-meta">Total {configSubscriptionOutbounds.length}</p>
-            </div>
-            <div className="rules-editor-actions">
-              <button
-                className="ghost small"
-                onClick={triggerSubscribeOutbounds}
-                disabled={hotReloadBusy}
-                title="Fetch and apply outbound subscription updates."
-              >
-                {hotReloadBusy ? t('subscriptionUpdating') : t('subscriptionOneClick')}
-              </button>
-              <button className="primary small" onClick={() => openRulesModal('subscription', 'insert')}>
-                Add outbound subscription
-              </button>
-            </div>
-          </div>
-
-          {configSubscriptionOutbounds.length === 0 ? (
-            <EmptyState small message="No outbound subscriptions configured." />
-          ) : (
-            <div className="outbound-grid">
-              {(configSubscriptionOutbounds || []).map((sub, index) => {
-                const name = String(sub?.name || '').trim();
-                const url = String(sub?.url || '').trim();
-                const displayUrl = getSubscriptionUrlDisplay(url);
-                const format = String(sub?.format || 'auto').trim() || 'auto';
-                const insert = String(sub?.insert || 'tail').trim() || 'tail';
-                const tagPrefix = String(sub?.tagPrefix || '').trim();
-                const enabled = sub?.enabled;
-                const interval = String(sub?.interval || '').trim();
-                const cron = String(sub?.cron || sub?.crontab || '').trim();
-                const key = `${name || url || 'subscription'}-${index}`;
-                return (
-                  <div className="outbound-card" key={key}>
-                    <div className="outbound-info">
-                      <div className="outbound-title">
-                        <span className="rule-index">{index + 1}</span>
-                        <h3>{name || '(unnamed)'}</h3>
-                      </div>
-                      {url ? (
-                        <p className="mono">
-                          <AutoFoldText className="mono" fullText={displayUrl} foldedText={displayUrl} />
-                        </p>
-                      ) : (
-                        <p className="group-meta mono">(no url)</p>
-                      )}
-                    </div>
-                    <div className="outbound-side">
-                      <div className="outbound-meta">
-                        <span className="meta-pill">{format}</span>
-                        <span className="meta-pill">{insert}</span>
-                        {tagPrefix ? <span className="meta-pill">{tagPrefix}</span> : null}
-                        {interval ? <span className="meta-pill">{`every ${interval}`}</span> : null}
-                        {cron ? <span className="meta-pill">{`cron ${cron}`}</span> : null}
-                        <span className="meta-pill">{enabled === false ? 'disabled' : 'enabled'}</span>
-                      </div>
-                      <div className="outbound-actions">
-                        <button
-                          className="ghost small"
-                          onClick={() => toggleSubscriptionOutboundEnabled(index)}
-                          title={enabled === false ? 'Enable this subscription' : 'Disable this subscription'}
-                        >
-                          {enabled === false ? 'Enable' : 'Disable'}
-                        </button>
-                        <button
-                          className="ghost small"
-                          onClick={triggerHotReloadFromSubscriptions}
-                          disabled={hotReloadBusy}
-                          title="Fetch and apply subscription updates (hot reload core)."
-                        >
-                          {hotReloadBusy ? 'Updating...' : 'Update now'}
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-danger"
-                          onClick={() => openDeleteConfirm('subscription', index)}
-                          title="Delete"
-                          aria-label={`Delete outbound subscription ${name || displayUrl || index + 1}`}
-                        >
-                          <TrashIcon />
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-edit"
-                          onClick={() => openRulesModal('subscription', 'edit', index, index, sub)}
-                          title="Edit"
-                          aria-label={`Edit outbound subscription ${name || displayUrl || index + 1}`}
-                        >
-                          <EditIcon />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-
-        <div className="group-card">
-          <div className="group-header">
-            <div>
-              <h3>Database subscriptions</h3>
-              <p className="group-meta">Total {configSubscriptionDatabases.length}</p>
-            </div>
-            <div className="rules-editor-actions">
-              <button
-                className="ghost small"
-                onClick={triggerSubscribeDatabases}
-                disabled={hotReloadBusy}
-                title="Fetch and apply database subscription updates."
-              >
-                {hotReloadBusy ? t('subscriptionUpdating') : t('subscriptionOneClick')}
-              </button>
-              <button
-                className="primary small"
-                onClick={() => openRulesModal('subscriptionDatabase', 'insert')}
-              >
-                Add database subscription
-              </button>
-            </div>
-          </div>
-
-          {configSubscriptionDatabases.length === 0 ? (
-            <EmptyState small message="No database subscriptions configured." />
-          ) : (
-            <div className="outbound-grid">
-              {(configSubscriptionDatabases || []).map((db, index) => {
-                const type = String(db?.type || '').trim() || '(no type)';
-                const url = String(db?.url || '').trim();
-                const displayUrl = getSubscriptionUrlDisplay(url);
-                const enabled = db?.enabled;
-                const interval = String(db?.interval || '').trim();
-                const cron = String(db?.cron || db?.crontab || '').trim();
-                const key = `${type || url || 'database'}-${index}`;
-                return (
-                  <div className="outbound-card" key={key}>
-                    <div className="outbound-info">
-                      <div className="outbound-title">
-                        <span className="rule-index">{index + 1}</span>
-                        <h3>{type}</h3>
-                      </div>
-                      {url ? (
-                        <p className="mono">
-                          <AutoFoldText className="mono" fullText={displayUrl} foldedText={displayUrl} />
-                        </p>
-                      ) : (
-                        <p className="group-meta mono">(no url)</p>
-                      )}
-                    </div>
-                    <div className="outbound-side">
-                      <div className="outbound-meta">
-                        {interval ? <span className="meta-pill">{`every ${interval}`}</span> : null}
-                        {cron ? <span className="meta-pill">{`cron ${cron}`}</span> : null}
-                        <span className="meta-pill">{enabled === false ? 'disabled' : 'enabled'}</span>
-                      </div>
-                      <div className="outbound-actions">
-                        <button
-                          className="ghost small"
-                          onClick={() => toggleSubscriptionDatabaseEnabled(index)}
-                          title={enabled === false ? 'Enable this subscription' : 'Disable this subscription'}
-                        >
-                          {enabled === false ? 'Enable' : 'Disable'}
-                        </button>
-                        <button
-                          className="ghost small"
-                          onClick={triggerHotReloadFromSubscriptions}
-                          disabled={hotReloadBusy}
-                          title="Fetch and apply subscription updates (hot reload core)."
-                        >
-                          {hotReloadBusy ? 'Updating...' : 'Update now'}
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-danger"
-                          onClick={() => openDeleteConfirm('subscriptionDatabase', index)}
-                          title="Delete"
-                          aria-label={`Delete database subscription ${type || displayUrl || index + 1}`}
-                        >
-                          <TrashIcon />
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-edit"
-                          onClick={() => openRulesModal('subscriptionDatabase', 'edit', index, index, db)}
-                          title="Edit"
-                          aria-label={`Edit database subscription ${type || displayUrl || index + 1}`}
-                        >
-                          <EditIcon />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+      <div className="section-grid">
+        <SubscriptionList
+          {...shared}
+          heading="Outbound subscriptions"
+          addLabel="Add outbound subscription"
+          updateTitle="Fetch and apply outbound subscription updates."
+          emptyMessage="No outbound subscriptions configured."
+          target="subscription"
+          entries={outbounds}
+          describe={(entry) => ({
+            title: toText(entry?.name) || '(unnamed)',
+            facts: [toText(entry?.format) || 'auto', toText(entry?.insert) || 'tail', toText(entry?.tagPrefix)]
+          })}
+          onUpdate={() => updateSubscriptions('subscriptionUpdatingOutbounds')}
+          onToggle={(index) => toggleSubscription('outbounds', index)}
+        />
+        <SubscriptionList
+          {...shared}
+          heading="Database subscriptions"
+          addLabel="Add database subscription"
+          updateTitle="Fetch and apply database subscription updates."
+          emptyMessage="No database subscriptions configured."
+          target="subscriptionDatabase"
+          entries={databases}
+          describe={(entry) => ({ title: toText(entry?.type) || '(no type)', facts: [] })}
+          onUpdate={() => updateSubscriptions('subscriptionUpdatingDatabases')}
+          onToggle={(index) => toggleSubscription('databases', index)}
+        />
       </div>
     </section>
   );

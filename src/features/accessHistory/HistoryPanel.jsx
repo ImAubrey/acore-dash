@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { EmptyState, PanelHeader, StatusText } from '../common/panelPrimitives';
+import { useEffect, useRef, useState } from 'react';
+import { usePageActive } from '../common/pageActive';
+import { PanelHeader, StatusText } from '../common/panelPrimitives';
 import { HistoryList } from './HistoryList';
 import { HistoryLoading } from './HistoryLoading';
 import { collectorBase, historyRequest } from './historyApi';
-import './history.css';
 
 const errors = {
   unauthorized: ['访问密钥无效', 'Invalid access key'],
@@ -70,6 +70,7 @@ export function HistoryPanel({
   const [saving, setSaving] = useState(false);
   const saveAbort = useRef(null),
     chosenScope = useRef(false);
+  const shownSource = useRef(null);
   const cluster = scope === 'cluster';
   const node = apiBase.replace(/\/$/, '');
   const sourceKey = JSON.stringify([scope, node, path, accessKey, token]);
@@ -81,10 +82,14 @@ export function HistoryPanel({
   useEffect(() => {
     const ctrl = new AbortController();
     setNotice('');
-    setStatus(null);
-    setConfig(null);
-    setDraft(null);
     setSaving(false);
+    // Asking the same source again keeps what is on screen until it answers.
+    if (shownSource.current !== sourceKey) {
+      shownSource.current = sourceKey;
+      setStatus(null);
+      setConfig(null);
+      setDraft(null);
+    }
     async function load() {
       try {
         const res = await historyRequest(base() + '/access-history/status', {
@@ -135,6 +140,15 @@ export function HistoryPanel({
     };
   }, [scope, path, token, generation, node, accessKey]);
 
+  // History may have been turned on while another page was open.
+  const active = usePageActive();
+  const shown = useRef(active);
+  useEffect(() => {
+    if (active && !shown.current && !status?.readable && draft === (config?.saved ?? null))
+      refresh((n) => n + 1);
+    shown.current = active;
+  }, [active]);
+
   async function save() {
     const ctrl = new AbortController();
     saveAbort.current = ctrl;
@@ -163,7 +177,7 @@ export function HistoryPanel({
         actions={
           <>
             <select
-              className="ghost small history-source"
+              className="ghost history-source"
               aria-label={t('数据来源', 'Data source')}
               value={scope}
               onChange={(e) => {
@@ -179,7 +193,7 @@ export function HistoryPanel({
             </select>
             {!status?.readable && (
               <button
-                className="ghost small"
+                className="ghost"
                 type="button"
                 onClick={() => refresh((n) => n + 1)}
               >
@@ -229,7 +243,7 @@ export function HistoryPanel({
                 autoComplete="off"
               />
             </label>
-            <button className="primary small" type="submit">
+            <button className="primary" type="submit">
               {t('连接', 'Connect')}
             </button>
           </form>
@@ -349,7 +363,7 @@ export function HistoryPanel({
               />
             </label>
             <button
-              className="primary small"
+              className="primary"
               type="submit"
               disabled={!config.editable || saving}
             >
@@ -372,7 +386,7 @@ export function HistoryPanel({
             </p>
           )}
           {config.inStartupConfig && config.restartRequired && (
-            <button className="ghost small" type="button" onClick={onRestart}>
+            <button className="ghost" type="button" onClick={onRestart}>
               {t(
                 '配置已保存，重启以应用',
                 'Restart to apply saved configuration',

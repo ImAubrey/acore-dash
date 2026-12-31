@@ -1,0 +1,211 @@
+/* Dialogs. All of them are built by common/Dialog.jsx: a fixed head, a body
+   that scrolls and a fixed foot. Only the width differs. */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(18, 24, 23, 0.45);
+  animation: modal-backdrop-in 0.18s ease;
+}
+
+/* A dialog opened from another dialog */
+
+.modal-backdrop.is-nested {
+  z-index: 1300;
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 100%);
+  max-height: min(88dvh, 900px);
+  overflow: hidden;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface-solid);
+  box-shadow: var(--shadow-float);
+  animation: modal-panel-in 0.2s ease;
+}
+
+.modal:focus {
+  outline: none;
+}
+
+.modal-small {
+  width: min(520px, 100%);
+}
+
+/* An editor keeps its height when its fields or its mode change. */
+
+.modal-large {
+  width: min(1120px, 100%);
+  height: min(88dvh, 900px);
+}
+
+.modal-header,
+.modal-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+
+.modal-header {
+  align-items: flex-start;
+  border-bottom: 1px solid var(--stroke);
+}
+
+.modal-header h3 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.modal-header p,
+.modal-body-content p {
+  margin-bottom: 0;
+}
+
+.modal-footer {
+  align-items: center;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--stroke);
+}
+
+.modal-footer > .status {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.modal-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
+.modal-body > .js-scroll-area__viewport {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+.modal-body-content {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding: 16px;
+}
+
+.modal-backdrop[data-state="closing"] {
+  animation: modal-backdrop-in 0.18s ease reverse forwards;
+}
+
+.modal-backdrop[data-state="closing"] > .modal {
+  animation: modal-panel-out 0.18s ease forwards;
+}
+
+@keyframes modal-backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes modal-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes modal-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+@media (max-width: 680px) {
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .modal-large {
+    height: calc(100dvh - 20px);
+  }
+
+  .modal-header,
+  .modal-footer,
+  .modal-body-content {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal {
+    animation: none !important;
+  }
+}
+
+/* JSON5 editor frame, inside dialogs and on pages */
+
+.code-editor {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  background: var(--surface);
+}
+
+.code-editor .cm-editor {
+  font-family: var(--mono);
+  font-size: var(--text-m);
+}
+
+.code-editor .cm-scroller {
+  line-height: 1.5;
+}
+
+.code-editor .cm-gutters {
+  border-right: 1px solid var(--stroke);
+  background: transparent;
+}
+
+.code-editor .cm-panels.cm-panels-bottom {
+  min-height: 140px;
+  border-top: 1px solid var(--stroke);
+  background: var(--bg-1);
+}
+
+.code-editor .cm-panels.cm-panels-bottom .cm-panel {
+  padding: 10px 12px;
+}
+
+.code-editor .cm-panels.cm-panels-bottom :is(.cm-textfield, button) {
+  min-height: 34px;
+  font-size: var(--text-m);
+}
+
+.code-editor .cm-panels.cm-panels-bottom .cm-textfield {
+  padding: 6px 10px;
+}

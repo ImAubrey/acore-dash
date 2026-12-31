@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { calculateScrollMetrics, calculateTrackTarget, clampScrollValue } from './scrollAreaMetrics.js';
 
-const globalStyles = readFileSync(new URL('../../styles.css', import.meta.url), 'utf8');
+const globalStyles = readFileSync(new URL('../../styles/scroll-area.css', import.meta.url), 'utf8');
 
 test('calculateScrollMetrics maps viewport scroll to a bounded thumb', () => {
   assert.deepEqual(calculateScrollMetrics({

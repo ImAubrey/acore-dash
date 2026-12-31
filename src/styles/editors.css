@@ -1,0 +1,399 @@
+/* Visual editors for rules, balancers, outbounds, subscriptions, sniffing and
+   DNS. All of them are made of the same form parts. */
+
+.form-stack {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.form-stack > .view-toggle {
+  justify-self: start;
+}
+
+.form-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  background: var(--fill);
+}
+
+.form-group > legend {
+  padding: 0 6px;
+  color: var(--ink);
+  font-size: var(--text-m);
+  font-weight: 700;
+}
+
+.form-group > button,
+.form-stack > button {
+  justify-self: start;
+}
+
+/* A rule inside a trigger */
+
+.form-group.is-nested {
+  border-left: 3px solid var(--purple-line);
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 10px 12px;
+}
+
+/* One entry of a list of objects, with its remove button at the end */
+
+.form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  align-items: end;
+  gap: 9px;
+  padding: 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+}
+
+.form-row > button {
+  justify-self: start;
+}
+
+.form-nested-list {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.form-field,
+.form-row > label {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.form-field-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.form-field-clear {
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--accent-4);
+  font-size: var(--text-s);
+  cursor: pointer;
+}
+
+.form-field-clear:hover {
+  text-decoration: underline;
+}
+
+.form-field small {
+  font-weight: 400;
+}
+
+:is(.form-field, .form-row, .form-inline) :is(input:not([type="checkbox"]), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 10px;
+  font: 12px/1.35 var(--mono);
+}
+
+.form-field textarea,
+.form-row textarea {
+  resize: vertical;
+}
+
+/* An input with its button or its unit beside it */
+
+.form-inline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px;
+}
+
+.form-inline > select {
+  width: auto;
+  min-width: 104px;
+}
+
+.form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.form-note {
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.5;
+}
+
+.form-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent-4);
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: var(--text-s);
+}
+
+.form-valid {
+  color: var(--green-ink);
+  font-size: var(--text-s);
+}
+
+.code-editor > :is(.form-error, .form-valid) {
+  margin: 0;
+  padding: 8px 10px;
+  border-top: 1px solid var(--stroke);
+}
+
+/* Head of the rule editor: what is shown and the switch */
+
+.editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.editor-toolbar > div:first-child {
+  display: grid;
+  flex: 1 1 260px;
+  gap: 2px;
+  min-width: 0;
+}
+
+.editor-toolbar strong {
+  font-size: var(--text-l);
+}
+
+.editor-toolbar small {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+/* Match fields: added one by one, each with its remove button */
+
+.rule-visual-optional-field {
+  position: relative;
+  min-width: 0;
+}
+
+.rule-visual-optional-field > .form-field {
+  padding-right: 32px;
+}
+
+.rule-visual-remove-field {
+  position: absolute;
+  right: 0;
+  bottom: 5px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--red-fill);
+  color: var(--red-ink);
+  font-size: var(--text-xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rule-visual-add-field {
+  display: flex;
+  align-items: center;
+  align-self: end;
+  gap: 7px;
+  min-width: 0;
+}
+
+.rule-visual-add-field select {
+  min-width: 0;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: var(--text-m);
+}
+
+.rule-visual-add-button {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px dashed var(--blue-line);
+  border-radius: var(--radius-s);
+  background: var(--blue-fill);
+  color: var(--blue-ink);
+  font-size: var(--text-2xl);
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Choices shown as tags with a checkbox */
+
+.rule-visual-choice-list,
+.sniffing-protocols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 148px;
+  overflow: auto;
+}
+
+.rule-visual-choice,
+.sniffing-protocols label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 3px 9px 3px 7px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.rule-visual-choice:has(input:checked),
+.sniffing-protocols label:has(input:checked),
+.rule-visual-selector-option:has(input:checked) {
+  border-color: var(--blue-line);
+  background: var(--blue-fill);
+}
+
+.rule-visual-selector-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 6px;
+}
+
+.rule-visual-selector-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.rule-visual-selector-text {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.rule-visual-selector-text strong {
+  overflow: hidden;
+  font: 600 11px/1.3 var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-visual-selector-text small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* A list value: a button that opens the list dialog */
+
+.rule-visual-array-trigger {
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  width: 100%;
+  min-width: 0;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.rule-visual-array-trigger:hover {
+  border-color: var(--blue-line);
+}
+
+.rule-visual-array-trigger strong,
+.rule-visual-array-trigger small {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-visual-array-trigger small {
+  color: var(--muted);
+  font: 10px/1.25 var(--mono);
+}
+
+.rule-list-rows {
+  display: grid;
+  gap: 6px;
+}
+
+.rule-list-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.rule-list-row input {
+  min-width: 0;
+  min-height: 34px;
+  padding: 7px 10px;
+  font: 12px/1.3 var(--mono);
+}
+
+@media (max-width: 620px) {
+  .rule-list-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .rule-list-row > .rule-list-move {
+    display: none;
+  }
+}

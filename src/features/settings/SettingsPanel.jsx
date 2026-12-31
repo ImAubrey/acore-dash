@@ -1,14 +1,8 @@
-import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { CONNECTION_REFRESH_OPTIONS, formatMetricsPanelOptionLabel, isFailedStatusText } from '../../dashboardShared';
 import { CONFIG_JSON5_HINT } from '../common/configJson.js';
-import React from 'react';
-import CodeMirror from '@uiw/react-codemirror';
-import { githubLight } from '@uiw/codemirror-theme-github';
-import {
-  EyeIcon,
-  PanelHeader,
-  StatusText
-} from '../common/panelPrimitives';
-import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
+import { Json5Editor } from '../common/editorParts';
+import { EyeIcon, PanelHeader, SectionList, StatusText } from '../common/panelPrimitives';
+import { CloseIcon } from '../connections/actionIcons';
 
 function SavedMetricsPanels({
   metricsPanelHistory,
@@ -23,7 +17,7 @@ function SavedMetricsPanels({
     <div className="metrics-history">
       <div className="metrics-history-head">
         <span className="metrics-history-title">Saved metrics panels</span>
-        <span className="hint">Click address to switch. Click X to remove.</span>
+        <span className="hint">Click an address to switch, or the cross to remove it.</span>
       </div>
       {hasSavedPanels ? (
         <div className="metrics-history-list">
@@ -35,15 +29,6 @@ function SavedMetricsPanels({
                 <div className="metrics-history-top">
                   <button
                     type="button"
-                    className="metrics-history-remove"
-                    title="Remove saved panel"
-                    aria-label="Remove saved panel"
-                    onClick={() => removeSavedMetricsPanel(item.id)}
-                  >
-                    X
-                  </button>
-                  <button
-                    type="button"
                     className="metrics-history-entry"
                     title={optionLabel ? `Switch to ${optionLabel}` : `Switch to ${item.base}`}
                     aria-current={isActive ? 'true' : undefined}
@@ -51,15 +36,24 @@ function SavedMetricsPanels({
                   >
                     <span className="mono metrics-history-base">{item.base}</span>
                   </button>
+                  <button
+                    type="button"
+                    className="action-icon-button action-icon-danger"
+                    title="Remove saved panel"
+                    aria-label="Remove saved panel"
+                    onClick={() => removeSavedMetricsPanel(item.id)}
+                  >
+                    <CloseIcon />
+                  </button>
                 </div>
                 <div className="metrics-history-keyline">
-                  <span className="metrics-history-key-label">key</span>
+                  <span>key</span>
                   <span className="mono metrics-history-key-value">
                     {item.key ? (metricsKeyVisible ? item.key : '••••••••') : '(empty)'}
                   </span>
                 </div>
-                <div className="metrics-history-refreshline">
-                  <span className="metrics-history-key-label">refresh</span>
+                <div className="metrics-history-keyline">
+                  <span>refresh</span>
                   <span className="mono metrics-history-key-value">{item.connRefreshInterval || 1}s</span>
                 </div>
               </div>
@@ -67,70 +61,79 @@ function SavedMetricsPanels({
           })}
         </div>
       ) : (
-        <div className="metrics-history-empty hint">No saved metrics panels yet.</div>
+        <div className="hint">No saved metrics panels yet.</div>
       )}
     </div>
   );
 }
 
-export function SettingsPanel(props) {
-  const {
-    metricsHttp,
-    setMetricsHttp,
-    metricsKeyVisible,
-    setMetricsKeyVisible,
-    metricsAccessKey,
-    setMetricsAccessKey,
-    metricsPanelHistory,
-    currentMetricsPanelId,
-    applyMetricsSettings,
-    applySavedMetricsPanel,
-    removeSavedMetricsPanel,
-    connRefreshInterval,
-    applyConnRefreshInterval,
-    CONNECTION_REFRESH_OPTIONS,
-    triggerDnsCacheFlushFromSettings,
-    dnsCacheFlushBusy,
-    triggerRestart,
-    restartCooldown,
-    getRestartLabel,
-    isFailedStatusText,
-    settingsStatus,
-    settingsPath,
-    uiStatePath,
-    startupInfo,
-    unconfirmedReload,
-    recheckReload,
-    checkingReload,
-    mainConfigReady,
-    loadMainConfig,
-    apiBase,
-    resetMainConfigEditor,
-    configMainDirty,
-    formatMainConfigEditor,
-    configMainSaving,
-    saveMainConfig,
-    configMainStatus,
-    configMainPath,
-    configMainText,
-    setConfigMainText,
-    setConfigMainDirty,
-    setConfigMainStatus
-  } = props;
-
-  const handleMainConfigTextChange = (value) => {
-    setConfigMainText(value);
-    setConfigMainDirty(true);
-    if (configMainStatus && !isFailedStatusText(configMainStatus)) {
-      setConfigMainStatus('');
-    }
-  };
-
+function MainConfigEditor({ editor }) {
+  const { ready, text, dirty, saving, path } = editor;
+  const status = editor.status || editor.error;
+  const reload = () => editor.load({ force: true });
   return (
-    <section className="panel settings" style={{ '--delay': '0.18s' }}>
-      <PanelHeader
-        title="Settings"
-      />
+    <div className="group-card">
+      <div className="group-header">
+        <div>
+          <h3>Main config editor</h3>
+          <p className="group-meta">Edit Observatory, log, metrics or stats. Omitted sections stay unchanged.</p>
+          {path ? <p className="group-meta mono">Config: {path}</p> : null}
+        </div>
+        <div className="group-actions">
+          {dirty ? <span className="meta-pill">Unsaved changes</span> : null}
+          <button className="ghost" type="button" onClick={reload} disabled={saving}>Reload config</button>
+          <button className="ghost" type="button" onClick={editor.reset} disabled={!dirty || saving}>Reset</button>
+          <button className="ghost" type="button" onClick={editor.format} disabled={!ready || saving}>Format</button>
+          <button className="primary" type="button" onClick={editor.save} disabled={!ready || saving}>
+            {saving ? 'Saving...' : 'Save main'}
+          </button>
+        </div>
+      </div>
+      <SectionList section={editor} onRetry={reload}>
+        <StatusText text={status} danger={isFailedStatusText(status)} />
+        <p className="group-meta">{CONFIG_JSON5_HINT}</p>
+        <Json5Editor
+          value={text}
+          onChange={(value) => editor.changeText(value)}
+          disabled={saving}
+          label="Edit main config JSON5"
+        />
+      </SectionList>
+    </div>
+  );
+}
+
+export function SettingsPanel({
+  uiLanguage,
+  openHistory,
+  metricsHttp,
+  setMetricsHttp,
+  metricsKeyVisible,
+  setMetricsKeyVisible,
+  metricsAccessKey,
+  setMetricsAccessKey,
+  metricsPanelHistory,
+  currentMetricsPanelId,
+  applyMetricsSettings,
+  applySavedMetricsPanel,
+  removeSavedMetricsPanel,
+  connRefreshInterval,
+  applyConnRefreshInterval,
+  flushDnsCache,
+  dnsCacheFlushBusy,
+  triggerRestart,
+  restartCooldown,
+  controlBusy,
+  settingsPath,
+  uiStatePath,
+  startupInfo,
+  unconfirmedReload,
+  recheckReload,
+  mainEditor
+}) {
+  return (
+    <section className="panel settings">
+      <PanelHeader title="Settings" />
       <SavedMetricsPanels
         metricsPanelHistory={metricsPanelHistory}
         currentMetricsPanelId={currentMetricsPanelId}
@@ -139,7 +142,7 @@ export function SettingsPanel(props) {
         removeSavedMetricsPanel={removeSavedMetricsPanel}
       />
       <div className="settings-inline">
-        <div className="control-block settings-metrics-http">
+        <div className="control-block">
           <label>Metrics HTTP</label>
           <input
             value={metricsHttp}
@@ -148,7 +151,7 @@ export function SettingsPanel(props) {
           />
           <span className="hint">Leave empty to use the default base.</span>
         </div>
-        <div className="control-block settings-metrics-key">
+        <div className="control-block">
           <label>Metrics Access Key</label>
           <div className="input-with-action">
             <input
@@ -160,7 +163,7 @@ export function SettingsPanel(props) {
             />
             <button
               type="button"
-              className="ghost small icon-button"
+              className="ghost icon-button"
               onClick={() => setMetricsKeyVisible((prev) => !prev)}
               title={metricsKeyVisible ? 'Hide key' : 'Show key'}
               aria-label={metricsKeyVisible ? 'Hide key' : 'Show key'}
@@ -170,7 +173,7 @@ export function SettingsPanel(props) {
           </div>
           <span className="hint">Optional. Sent as X-Access-Key header (streams use access_key).</span>
         </div>
-        <div className="control-block settings-metrics-refresh">
+        <div className="control-block">
           <label>Connections auto refresh</label>
           <select
             value={connRefreshInterval}
@@ -192,16 +195,16 @@ export function SettingsPanel(props) {
           <button
             className="ghost"
             type="button"
-            onClick={triggerDnsCacheFlushFromSettings}
+            onClick={flushDnsCache}
             disabled={dnsCacheFlushBusy}
           >
             {dnsCacheFlushBusy ? 'Flushing DNS...' : 'Flush DNS cache'}
           </button>
-          <button className="ghost" type="button" onClick={props.onHistorySettings}>
-            {props.uiLanguage === 'zh' ? '本机访问历史设置' : 'Local access history settings'}
+          <button className="ghost" type="button" onClick={() => openHistory({ settings: true })}>
+            {uiLanguage === 'zh' ? '本机访问历史设置' : 'Local access history settings'}
           </button>
-          <button className="danger" onClick={triggerRestart} disabled={checkingReload || restartCooldown > 0}>
-            {getRestartLabel('Restart core')}
+          <button className="danger" type="button" onClick={triggerRestart} disabled={controlBusy || restartCooldown > 0}>
+            {restartCooldown > 0 ? `Restart core (${restartCooldown}s)` : 'Restart core'}
           </button>
         </div>
         <div className="settings-meta">
@@ -209,7 +212,7 @@ export function SettingsPanel(props) {
             <span className="status" role="status">
               {unconfirmedReload.mode === 'restart' ? 'Restart' : 'Hot reload'} result unknown.{' '}
               {unconfirmedReload.id ? (
-                <button className="ghost small" onClick={recheckReload} disabled={checkingReload}>
+                <button className="ghost" type="button" onClick={recheckReload} disabled={controlBusy}>
                   Recheck task {unconfirmedReload.id}
                 </button>
               ) : 'No task ID was returned. Check the running configuration.'}
@@ -223,54 +226,7 @@ export function SettingsPanel(props) {
           ) : null}
         </div>
       </div>
-      <div className="group-card settings-main-editor">
-        <div className="group-header">
-          <div>
-            <h3>Main config editor</h3>
-            <p className="group-meta">Edit Observatory, log, metrics or stats. Omitted sections stay unchanged.</p>
-          </div>
-          <div className="rules-editor-actions">
-            <button
-              className="ghost small"
-              disabled={configMainSaving}
-              onClick={() => {
-                loadMainConfig(apiBase).catch(() => {});
-              }}
-            >
-              Reload config
-            </button>
-            <button className="ghost small" onClick={resetMainConfigEditor} disabled={!mainConfigReady || configMainSaving || !configMainDirty}>
-              Reset
-            </button>
-            <button className="ghost small" onClick={formatMainConfigEditor} disabled={!mainConfigReady || configMainSaving}>
-              Format
-            </button>
-            <button className="primary small" onClick={saveMainConfig} disabled={!mainConfigReady || configMainSaving}>
-              {configMainSaving ? 'Saving...' : 'Save main'}
-            </button>
-          </div>
-        </div>
-        <div className="config-editor-meta">
-          <StatusText
-            text={configMainStatus}
-            danger={isFailedStatusText(configMainStatus)}
-          />
-          {configMainPath ? <span className="status">Config: {configMainPath}</span> : null}
-          {configMainDirty ? <span className="status">Unsaved changes</span> : null}
-        </div>
-        <p className="group-meta">{CONFIG_JSON5_HINT}</p>
-        <div className="rules-modal-editor config-json-editor">
-          {mainConfigReady && <CodeMirror
-            editable={!configMainSaving}
-            value={configMainText}
-            minHeight="320px"
-            theme={githubLight}
-            extensions={CONFIG_JSON5_EXTENSIONS}
-            onChange={handleMainConfigTextChange}
-            aria-label="Edit main config JSON5"
-          />}
-        </div>
-      </div>
+      <MainConfigEditor editor={mainEditor} />
     </section>
   );
 }

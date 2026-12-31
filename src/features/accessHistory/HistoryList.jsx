@@ -1,9 +1,10 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   ClearableTextInput,
   EmptyState,
   StatusText,
 } from '../common/panelPrimitives';
+import { usePageInterval } from '../common/pageActive';
 import { ScrollArea } from '../common/ScrollArea';
 import { ZEBRA_ROW_BACKGROUNDS } from '../../dashboardShared';
 import { HistorySearchChip } from './HistorySearchChip';
@@ -191,16 +192,16 @@ export function HistoryList({
     !grouped &&
     options.order === 'desc' &&
     options.range !== 'custom';
-  useEffect(() => {
-    if (!auto || !live) return;
-    const timer = setInterval(() => {
+  usePageInterval(
+    () => {
       if (!document.hidden && !loading.current) {
         quietReload.current = true;
         setState((s) => session(s.options));
       }
-    }, 10000);
-    return () => clearInterval(timer);
-  }, [auto, live]);
+    },
+    10000,
+    auto && live,
+  );
   const pendingSearch = draft.search.trim();
   const pendingSource = draft.sourceIp.trim();
   const pendingDomain = draft.domain.trim();
@@ -451,7 +452,7 @@ export function HistoryList({
       <div className="history-list-bar">
         {grouping ? (
           <HistoryPopover
-            className="ghost small history-view-trigger"
+            className="ghost history-view-trigger"
             label={
               <>
                 {modes.find(([view]) => view === options.view)?.[1]}{' '}
@@ -482,7 +483,7 @@ export function HistoryList({
         ) : (
           browse && (
             <div
-              className="view-toggle history-modes"
+              className="view-toggle"
               role="group"
               aria-label={t('视图', 'View')}
             >
@@ -515,7 +516,7 @@ export function HistoryList({
             </button>
           )}
           <button
-            className="ghost small"
+            className="ghost"
             type="button"
             onClick={() =>
               apply(options, { preserveDraft: multiSelect, retainRows: true })
@@ -526,7 +527,7 @@ export function HistoryList({
         </div>
       </div>
       <form
-        className="history-form history-filters"
+        className="history-form"
         onSubmit={(e) => {
           e.preventDefault();
           if (grouping) commitSearch(draft.search);
@@ -559,7 +560,7 @@ export function HistoryList({
                 {t('来源 IP', 'Source IP')}
               </label>
               <ClearableTextInput
-                className="connections-search"
+                className="search-field"
                 id={fieldId + '-ip'}
                 value={draft.sourceIp}
                 placeholder="192.0.2.8"
@@ -571,7 +572,7 @@ export function HistoryList({
             <div className="history-filter-input">
               <label htmlFor={fieldId + '-domain'}>{t('域名', 'Domain')}</label>
               <ClearableTextInput
-                className="connections-search"
+                className="search-field"
                 id={fieldId + '-domain'}
                 value={draft.domain}
                 placeholder="example.com"
@@ -597,7 +598,7 @@ export function HistoryList({
           />
           {multiSelect && (
             <HistoryPopover
-              className="ghost small"
+              className="ghost"
               label={t('添加筛选', 'Add filter')}
             >
               {() => (
@@ -623,7 +624,7 @@ export function HistoryList({
             options.range !== '24') && (
             <button
               type="button"
-              className="ghost small"
+              className="ghost"
               onClick={() =>
                 apply(
                   {
@@ -666,7 +667,7 @@ export function HistoryList({
               ariaLabel={t('访问记录列表', 'Access history rows')}
             >
               <table
-                className={`table history-table ${grouped ? 'is-grouped' : ''}`}
+                className={`history-table ${grouped ? 'is-grouped' : ''}`}
                 role="table"
               >
                 <colgroup>
@@ -905,7 +906,6 @@ export function HistoryList({
             !error && (
               <div role="status">
                 <EmptyState
-                  small
                   message={t(
                     '这个时间段和筛选条件下没有已结束的连接。',
                     'No completed connections match this time range and filters.',
@@ -927,7 +927,7 @@ export function HistoryList({
           />
           <button
             type="button"
-            className="ghost small"
+            className="ghost"
             disabled={!page || busy}
             onClick={() => turn(page - 1)}
           >
@@ -935,7 +935,7 @@ export function HistoryList({
           </button>
           <button
             type="button"
-            className="ghost small"
+            className="ghost"
             disabled={!data.nextCursor || busy}
             onClick={() => turn(page + 1, data.nextCursor)}
           >

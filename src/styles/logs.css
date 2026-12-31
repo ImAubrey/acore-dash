@@ -1,0 +1,98 @@
+/* Log page: a dark viewport with coloured levels. */
+
+.logs {
+  display: flex;
+  flex-direction: column;
+}
+
+.log-view {
+  height: calc(100dvh - 190px);
+  min-height: 280px;
+  overflow: hidden;
+  border-radius: var(--radius-m);
+  background: #111616;
+  color: #e7f3f2;
+  font-family: var(--mono);
+}
+
+.log-line {
+  font-size: var(--text-m);
+  line-height: 1.6;
+  opacity: 0.9;
+  padding: 5px 0 5px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 3px solid transparent;
+  overflow-wrap: anywhere;
+}
+
+.log-line:last-child {
+  border-bottom: none;
+}
+
+.log-line.error {
+  border-left-color: var(--log-error);
+  background: rgba(244, 71, 71, 0.08);
+}
+
+.log-line.warn {
+  border-left-color: var(--log-warn);
+  background: rgba(255, 180, 84, 0.08);
+}
+
+.log-line.info {
+  border-left-color: var(--log-info);
+  background: rgba(55, 148, 255, 0.08);
+}
+
+.log-line.debug {
+  border-left-color: var(--log-debug);
+  background: rgba(177, 128, 215, 0.08);
+}
+
+.log-line.trace {
+  border-left-color: var(--log-trace);
+  background: rgba(79, 193, 255, 0.08);
+}
+
+.log-token {
+  font-weight: 600;
+}
+
+.log-ip {
+  color: var(--log-ip);
+}
+
+.log-keyword.error {
+  color: var(--log-error);
+}
+
+.log-keyword.warn {
+  color: var(--log-warn);
+}
+
+.log-keyword.info {
+  color: var(--log-info);
+}
+
+.log-keyword.debug {
+  color: var(--log-debug);
+}
+
+.log-keyword.trace {
+  color: var(--log-trace);
+}
+
+.log-empty {
+  color: #89a3a1;
+  font-size: var(--text-m);
+}
+
+.logs:fullscreen .log-view {
+  flex: 1 1 auto;
+  height: auto;
+}
+
+.log-view > .js-scroll-area__viewport {
+  height: 100%;
+  padding: 12px;
+}

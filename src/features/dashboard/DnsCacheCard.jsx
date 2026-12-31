@@ -1,122 +1,91 @@
+import { clamp, formatBytes, formatTime } from '../../dashboardShared';
 import { ClearableTextInput } from '../common/panelPrimitives';
+import { CardHeader } from './CardHeader';
+import { useDnsQueryTool } from './useDnsQueryTool';
 
-export function DnsCacheCard({
-  uiLanguage,
-  dnsCacheStats,
-  dnsUpdatedLabel,
-  triggerDnsCacheFlushFromDashboard,
-  dnsCacheFlushBusy,
-  dnsCacheStatus,
-  dnsUsageRatio,
-  dnsUsagePercent,
-  dnsValidPercent,
-  dnsValidRatio,
-  dnsExpiredPercent,
-  dnsExpiredRatio,
-  dnsQueryTypes,
-  dnsQueryType,
-  setDnsQueryType,
-  dnsQueryDomain,
-  setDnsQueryDomain,
-  dnsQueryBusy,
-  dnsQueryStatus,
-  dnsQueryResult,
-  runDnsQuery,
-  formatBytes
-}) {
-  const describeCacheState = (cache) => {
-    const state = String(cache?.state || 'unknown').trim().toLowerCase();
-    const ttl = Number(cache?.ttlSeconds || 0);
-    if (state === 'hit') {
-      return { tone: 'hit', text: `Hit${ttl > 0 ? ` (${ttl}s TTL)` : ''}` };
-    }
-    if (state === 'expired') {
-      return { tone: 'expired', text: `Expired${ttl ? ` (${ttl}s)` : ''}` };
-    }
-    if (state === 'miss') {
-      return { tone: 'miss', text: 'Not cached (new request)' };
-    }
-    return { tone: 'unknown', text: 'Unknown' };
-  };
+const CACHE_STATES = {
+  hit: (ttl) => `Hit${ttl > 0 ? ` (${ttl}s TTL)` : ''}`,
+  expired: (ttl) => `Expired${ttl ? ` (${ttl}s)` : ''}`,
+  miss: () => 'Not cached (new request)',
+  unknown: () => 'Unknown'
+};
 
+const describeCacheState = (cache) => {
+  const state = String(cache?.state || '').trim().toLowerCase();
+  const tone = Object.hasOwn(CACHE_STATES, state) ? state : 'unknown';
+  return { tone, text: CACHE_STATES[tone](Number(cache?.ttlSeconds || 0)) };
+};
+
+function CacheMetric({ label, value, meta, ratio, background, children }) {
+  return (
+    <div className="metric-card">
+      <span className="metric-label">{label}</span>
+      <strong className="metric-value">{value}</strong>
+      <span className="metric-meta">{meta}</span>
+      <div className="meter-bar">
+        <span style={{ transform: `scaleX(${clamp(ratio || 0, 0, 1)})`, background }} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+const toPercent = (ratio) => Math.round(clamp(ratio || 0, 0, 1) * 100);
+
+export function DnsCacheCard({ apiBase, uiLanguage, cache, flushBusy, onFlush }) {
+  const {
+    dnsQueryTypes,
+    dnsQueryType,
+    setDnsQueryType,
+    dnsQueryDomain,
+    setDnsQueryDomain,
+    dnsQueryBusy,
+    dnsQueryStatus,
+    dnsQueryResult,
+    runDnsQuery
+  } = useDnsQueryTool({ apiBase });
   const cacheBefore = describeCacheState(dnsQueryResult?.cacheBefore);
   const cacheAfter = describeCacheState(dnsQueryResult?.cacheAfter);
   const queryRecords = Array.isArray(dnsQueryResult?.records) ? dnsQueryResult.records : [];
   const winners = Array.isArray(dnsQueryResult?.tcpRaceWinners) ? dnsQueryResult.tcpRaceWinners : [];
   const winnerLabel = uiLanguage === 'zh' ? 'TCP 竞速胜出' : 'TCP race winner';
 
-  const onSubmitDnsQuery = async (event) => {
-    event.preventDefault();
-    await runDnsQuery();
-  };
-
   return (
-    <section className="panel span-12 chart-panel dns-cache-panel" style={{ '--delay': '0.12s' }}>
-      <div className="panel-header">
-        <div>
-          <h2>DNS cache health</h2>
-          <p>Cache usage and valid/expired entry split.</p>
-        </div>
-        <div className="chart-meta">
-          <span className="meta-pill">Entries {dnsCacheStats.entryCount}</span>
-          <span className="meta-pill">Updated {dnsUpdatedLabel}</span>
-          <button
-            className="ghost small dns-flush-btn"
-            onClick={triggerDnsCacheFlushFromDashboard}
-            disabled={dnsCacheFlushBusy}
+    <section className="panel span-12 chart-panel dns-cache-panel">
+      <CardHeader title="DNS cache health" description="Cache usage and valid/expired entry split.">
+        <span className="meta-pill">Entries {cache.entryCount}</span>
+        <span className="meta-pill">Updated {cache.updatedAt ? formatTime(cache.updatedAt) : '-'}</span>
+        <button className="ghost dns-flush-btn" type="button" onClick={onFlush} disabled={flushBusy}>
+          {flushBusy ? 'Flushing...' : 'Flush DNS cache'}
+        </button>
+      </CardHeader>
+      {cache.available || !cache.updatedAt ? (
+        <div className="metric-grid">
+          <CacheMetric
+            label="Cache usage"
+            value={formatBytes(cache.usageBytes)}
+            meta={cache.limitBytes > 0 ? `${formatBytes(cache.limitBytes)} limit` : 'No cache size limit'}
+            ratio={cache.usageRatio}
           >
-            {dnsCacheFlushBusy ? 'Flushing...' : 'Flush DNS cache'}
-          </button>
-        </div>
-      </div>
-      {dnsCacheStatus ? (
-        <div className="chart-empty">{dnsCacheStatus}</div>
-      ) : !dnsCacheStats.available ? (
-        <div className="chart-empty">
-          {dnsCacheStats.error ? `DNS cache unavailable: ${dnsCacheStats.error}` : 'DNS cache unavailable.'}
+            <span className="metric-meta">{toPercent(cache.usageRatio)}% used</span>
+          </CacheMetric>
+          <CacheMetric
+            label="Valid cache"
+            value={cache.validCount}
+            meta={`${toPercent(cache.validRatio)}% of all entries`}
+            ratio={cache.validRatio}
+            background="linear-gradient(90deg, #2f9aa0, #7cc57a)"
+          />
+          <CacheMetric
+            label="Expired cache"
+            value={cache.expiredCount}
+            meta={`${toPercent(cache.expiredRatio)}% of all entries`}
+            ratio={cache.expiredRatio}
+            background="linear-gradient(90deg, #f2b354, #cf8450)"
+          />
         </div>
       ) : (
-        <div className="metric-grid">
-          <div className="metric-card">
-            <span className="metric-label">Cache usage</span>
-            <strong className="metric-value">{formatBytes(dnsCacheStats.usageBytes)}</strong>
-            <span className="metric-meta">
-              {dnsCacheStats.limitBytes > 0
-                ? `${formatBytes(dnsCacheStats.limitBytes)} limit`
-                : 'No cache size limit'}
-            </span>
-            <div className="meter">
-              <span style={{ transform: `scaleX(${dnsUsageRatio})` }} />
-            </div>
-            <span className="metric-meta">{dnsUsagePercent}% used</span>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">Valid cache</span>
-            <strong className="metric-value">{dnsCacheStats.validCount}</strong>
-            <span className="metric-meta">{dnsValidPercent}% of all entries</span>
-            <div className="meter">
-              <span
-                style={{
-                  transform: `scaleX(${dnsValidRatio})`,
-                  background: 'linear-gradient(90deg, #2f9aa0, #7cc57a)'
-                }}
-              />
-            </div>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">Expired cache</span>
-            <strong className="metric-value">{dnsCacheStats.expiredCount}</strong>
-            <span className="metric-meta">{dnsExpiredPercent}% of all entries</span>
-            <div className="meter">
-              <span
-                style={{
-                  transform: `scaleX(${dnsExpiredRatio})`,
-                  background: 'linear-gradient(90deg, #f2b354, #cf8450)'
-                }}
-              />
-            </div>
-          </div>
-        </div>
+        <div className="chart-empty">DNS cache unavailable{cache.error ? `: ${cache.error}` : '.'}</div>
       )}
 
       <div className="dns-query-card">
@@ -124,7 +93,13 @@ export function DnsCacheCard({
           <h3>DNS lookup</h3>
           <p>Query via Acore DNS runtime and inspect cache state for the domain.</p>
         </div>
-        <form className="dns-query-controls" onSubmit={onSubmitDnsQuery}>
+        <form
+          className="dns-query-controls"
+          onSubmit={(event) => {
+            event.preventDefault();
+            runDnsQuery();
+          }}
+        >
           <ClearableTextInput
             value={dnsQueryDomain}
             setValue={setDnsQueryDomain}
@@ -143,7 +118,7 @@ export function DnsCacheCard({
               </option>
             ))}
           </select>
-          <button className="ghost small" type="submit" disabled={dnsQueryBusy}>
+          <button className="ghost" type="submit" disabled={dnsQueryBusy}>
             {dnsQueryBusy ? 'Querying...' : 'Query'}
           </button>
         </form>

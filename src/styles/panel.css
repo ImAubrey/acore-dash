@@ -1,0 +1,231 @@
+/* Page building blocks: the page column, the panel, its header, the section
+   cards inside it and the empty state. Pages compose these; they do not
+   restyle them. */
+
+.page-stack {
+  position: relative;
+  z-index: 1;
+}
+
+.content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--frame-gap);
+  min-width: 0;
+}
+
+.panel {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-l);
+  background: var(--card);
+  box-shadow: var(--shadow-panel);
+  backdrop-filter: blur(8px);
+}
+
+@media (max-width: 1023.98px) {
+  .panel {
+    padding: 12px;
+  }
+}
+
+/* Headings: panel title, then section, then item */
+
+.panel h2 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.panel h3,
+.group-card h3 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.panel h4 {
+  margin: 0;
+  font-size: var(--text-l);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  min-height: var(--control-height);
+  margin-bottom: 12px;
+}
+
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.panel-header-actions-scroll {
+  flex: 0 1 auto;
+  width: auto;
+  max-width: 100%;
+}
+
+.panel-header-actions-scroll .header-actions {
+  width: max-content;
+  min-width: 100%;
+}
+
+@media (max-width: 1023.98px) {
+  .panel-header-actions-scroll .header-actions {
+    flex-wrap: wrap;
+    width: auto;
+  }
+}
+
+/* Section card */
+
+.group-card {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  background: var(--card);
+}
+
+@media (max-width: 720px) {
+  .group-card {
+    padding: 10px;
+  }
+}
+
+.group-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.group-header > div {
+  min-width: 0;
+}
+
+.group-header > div:first-child {
+  flex: 1 1 200px;
+}
+
+.group-actions {
+  display: flex;
+  margin-left: auto;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.group-meta {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.group-error {
+  margin-top: 4px;
+  color: var(--danger);
+  font-size: var(--text-m);
+}
+
+/* Two sections side by side when both stay readable, else stacked */
+
+.section-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+
+@media (min-width: 1180px) {
+  .section-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Labelled field */
+
+.control-block {
+  display: grid;
+  gap: 6px;
+}
+
+.control-block label {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+/* Dashed means nothing is here yet */
+
+.empty-state {
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border: 1px dashed var(--stroke-strong);
+  border-radius: var(--radius-m);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+/* Space for a list that has not answered yet; no text, nothing to flash */
+
+.pending-state {
+  min-height: 42px;
+}
+
+.candidate-tags {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 6px;
+}
+
+.rule-json {
+  max-height: 260px;
+  margin: 0;
+  padding: 10px;
+  overflow: auto;
+  border-radius: var(--radius-s);
+  background: var(--fill-strong);
+  font-size: var(--text-s);
+  white-space: pre-wrap;
+}
+
+.rule-json-scroll {
+  height: min(260px, 38dvh);
+  margin-top: 8px;
+  border-radius: var(--radius-s);
+}
+
+.rule-json-scroll .rule-json {
+  width: max-content;
+  min-width: 100%;
+  max-height: none;
+  overflow: visible;
+}

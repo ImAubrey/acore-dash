@@ -1,0 +1,437 @@
+/* Buttons, inputs, tags and switches. One size per control: a control never
+   gets its own padding or font size from the page it sits on. */
+
+/* Text buttons */
+
+.primary,
+.ghost,
+.danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 5px 10px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface-soft);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1.1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.ghost:hover {
+  background: var(--surface);
+}
+
+.primary {
+  border-color: transparent;
+  background: var(--accent-4);
+  color: #fff;
+}
+
+.primary:hover {
+  background: #3266bf;
+}
+
+.danger {
+  border-color: transparent;
+  background: var(--danger);
+  color: #fff;
+}
+
+.danger:hover {
+  background: #b23e32;
+}
+
+.danger-text {
+  color: var(--danger);
+}
+
+.ghost.danger,
+.ghost.danger-text {
+  border-color: var(--red-line);
+  background: transparent;
+  color: var(--danger);
+}
+
+.ghost.danger:hover,
+.ghost.danger-text:hover {
+  background: var(--red-fill);
+}
+
+.undo-draft-button {
+  border-color: var(--blue-line);
+  background: var(--blue-fill);
+  color: var(--blue-ink);
+}
+
+:is(.primary, .ghost, .danger, .action-icon-button, .pill, .chip, .view-pill):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Icon buttons */
+
+.action-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: var(--control-height);
+  height: var(--control-height);
+  padding: 0;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-s);
+  background: var(--fill);
+  color: var(--muted);
+  line-height: 0;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.action-icon-button:hover {
+  background: var(--fill-strong);
+  color: var(--ink);
+}
+
+.action-icon-edit {
+  border-color: var(--blue-line);
+  background: var(--blue-fill);
+  color: var(--blue-ink);
+}
+
+.action-icon-edit:hover {
+  background: rgba(59, 115, 212, 0.2);
+  color: var(--blue-ink);
+}
+
+.action-icon-danger {
+  border-color: var(--red-line);
+  background: var(--red-fill);
+  color: var(--danger);
+}
+
+.action-icon-danger:hover {
+  background: rgba(199, 72, 59, 0.18);
+  color: var(--danger);
+}
+
+.conn-action-icon {
+  width: 15px;
+  height: 15px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.icon-button {
+  width: var(--control-height);
+  padding: 0;
+}
+
+/* Focus */
+
+:is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--teal-line);
+  outline-offset: 1px;
+}
+
+/* Text fields */
+
+input,
+select,
+textarea {
+  padding: 9px 12px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-l);
+}
+
+.input-with-action {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.input-with-action input {
+  width: 100%;
+}
+
+.clearable-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.clearable-input input {
+  width: 100%;
+  padding-right: 34px;
+}
+
+.clearable-input-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fill-strong);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  line-height: 1;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.clearable-input-button:hover {
+  color: var(--ink);
+}
+
+.search-field {
+  flex: 1 1 280px;
+  min-width: 220px;
+  max-width: 380px;
+}
+
+.search-field input {
+  width: 100%;
+  min-height: var(--control-height);
+  padding: 5px 34px 5px 12px;
+  border-radius: 999px;
+  font-size: var(--text-s);
+}
+
+@media (max-width: 720px) {
+  .search-field {
+    flex-basis: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+}
+
+.search-hit {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: rgba(255, 214, 102, 0.58);
+  color: inherit;
+  box-decoration-break: clone;
+}
+
+/* Tags: small facts and states. The tone classes below are the only colours. */
+
+.pill,
+.meta-pill,
+.status-pill,
+.domain-source-pill,
+.splice-badge,
+.dns-cache-state,
+.candidate-tag,
+.routing-protocol-chip,
+.rule-count,
+.rule-preview-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 20px;
+  padding: 2px 8px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 999px;
+  background: var(--fill);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: var(--caps);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.candidate-tag,
+.routing-protocol-chip,
+.rule-count,
+.rule-preview-badge {
+  color: var(--ink);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.candidate-tag,
+.routing-protocol-chip {
+  font-family: var(--mono);
+}
+
+/* A pill that is pressed or chosen from has the height of every other control. */
+
+button.pill,
+select.pill {
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border-radius: var(--radius-s);
+  font-size: var(--text-s);
+  letter-spacing: 0;
+  text-transform: none;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.status-pill.up,
+.pill.live,
+.domain-source-pill.dns,
+.splice-badge,
+.dns-cache-state.hit,
+.firewall-action-pill.speed,
+.pill.protocol-sort-toggle.asc,
+.rule-preview-badge.is-match,
+.is-rate-limited .active-trigger-ttl-pill {
+  border-color: var(--teal-line);
+  background: var(--teal-fill);
+  color: var(--teal-ink);
+}
+
+.status-pill.down,
+.pill.error,
+.pill.conn-close-all,
+.firewall-action-pill.block,
+.dynamic-ttl-pill.is-expired,
+.active-trigger-ttl-pill,
+.rule-preview-badge.has-error {
+  border-color: var(--red-line);
+  background: var(--red-fill);
+  color: var(--red-ink);
+}
+
+.pill.reconnecting,
+.domain-source-pill.sniff,
+.dns-cache-state.expired,
+.firewall-action-pill.limit,
+.rule-index-change {
+  border-color: var(--amber-line);
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.domain-source-pill.sni,
+.firewall-action-pill.mark,
+.pill.protocol-sort-toggle {
+  border-color: var(--blue-line);
+  background: var(--blue-fill);
+  color: var(--blue-ink);
+}
+
+.firewall-action-pill.allow,
+.dynamic-ttl-pill {
+  border-color: var(--green-line);
+  background: var(--green-fill);
+  color: var(--green-ink);
+}
+
+.managed-pill,
+.firewall-action-pill.trigger,
+.firewall-detail-pill {
+  border-color: var(--purple-line);
+  background: var(--purple-fill);
+  color: var(--purple-ink);
+}
+
+/* Free text inside a tag keeps its own case and is cut when it is too long. */
+
+.firewall-detail-pill,
+.dynamic-ttl-pill,
+.active-trigger-ttl-pill {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+/* Segmented choice: a few exclusive views side by side */
+
+.view-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--fill);
+}
+
+.view-pill,
+.view-toggle > button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: var(--control-height);
+  padding: 0 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.view-toggle > button {
+  min-height: calc(var(--control-height) - 4px);
+  border: 0;
+  border-radius: var(--radius-xs);
+}
+
+.view-toggle > button:hover {
+  background: var(--card);
+  color: var(--ink);
+}
+
+.view-pill.active,
+.view-toggle > button.active,
+.view-toggle > button[aria-pressed="true"] {
+  border-color: transparent;
+  background: var(--ink);
+  color: #fff;
+}
+
+/* Status text */
+
+.status {
+  color: var(--muted);
+  font-size: var(--text-m);
+}
+
+.status-danger {
+  color: var(--danger);
+}

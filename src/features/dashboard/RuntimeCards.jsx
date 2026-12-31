@@ -83,15 +83,15 @@ function DrainNow({ rows, endDrain, refresh, notify, format, t }) {
     return (
       <div className="runtime-drain-action">
         <span>{supported ? '' : t('Update the core to end the drain from here.', '当前内核不支持立即排空，升级后可用。')}</span>
-        <button type="button" className="danger small" disabled={!supported} onClick={() => setStep('confirm')}>{t('Drain now', '一键排空')}</button>
+        <button type="button" className="danger" disabled={!supported} onClick={() => setStep('confirm')}>{t('Drain now', '一键排空')}</button>
       </div>
     );
   }
   return (
     <div className="runtime-drain-action" role="group" aria-label={t('Confirm drain', '确认排空')}>
       <span>{t(`Close the ${format(remaining)} connections left on ${names}? Clients have to reconnect.`, `立即断开 ${names} 剩余的 ${format(remaining)} 条连接？客户端需要重新连接。`)}</span>
-      <button type="button" className="ghost small" disabled={step === 'busy'} onClick={() => setStep('idle')}>{t('Cancel', '取消')}</button>
-      <button type="button" className="danger small" disabled={step === 'busy'} onClick={run}>{step === 'busy' ? t('Draining…', '排空中…') : t('Confirm', '确认排空')}</button>
+      <button type="button" className="ghost" disabled={step === 'busy'} onClick={() => setStep('idle')}>{t('Cancel', '取消')}</button>
+      <button type="button" className="danger" disabled={step === 'busy'} onClick={run}>{step === 'busy' ? t('Draining…', '排空中…') : t('Confirm', '确认排空')}</button>
     </div>
   );
 }
@@ -200,7 +200,7 @@ export function RuntimeCards({ snapshot, refresh, endDrain, notify, formatBytes,
           </svg>
         </button>
       </div>
-      <div className="runtime-engine-list">
+      <div>
         <EbpfStatus live={snapshot?.metrics?.ebpfTproxy} config={snapshot?.ebpf} t={t} />
         <EngineStatus name={t('Fast forwarding engine', '快速转发引擎')} state={state} label={states[state]}>
           {!relay ? t('Forwarding mode unavailable.', '当前内核未报告转发引擎模式。')

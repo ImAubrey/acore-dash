@@ -1,0 +1,20 @@
+/* The console's stylesheet. The order is the cascade: tokens and defaults,
+   shared controls and layout, the frame, one file per page, then what floats
+   above the pages. */
+
+@import "./base.css";
+@import "./scroll-area.css";
+@import "./controls.css";
+@import "./panel.css";
+@import "./entities.css";
+@import "./frame.css";
+@import "./dashboard.css";
+@import "./connections.css";
+@import "./rules.css";
+@import "./inbounds.css";
+@import "./history.css";
+@import "./logs.css";
+@import "./settings.css";
+@import "./editors.css";
+@import "./dialogs.css";
+@import "./toast.css";

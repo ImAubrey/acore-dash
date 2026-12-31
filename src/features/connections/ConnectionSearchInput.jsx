@@ -141,7 +141,7 @@ export function ConnectionSearchInput({
 
   return (
     <div
-      className={`connections-search connection-token-search${compact ? ' is-compact' : ''}${hiddenCount > 0 ? ' is-overflowing' : ''}`}
+      className={`search-field connection-token-search${compact ? ' is-compact' : ''}${hiddenCount > 0 ? ' is-overflowing' : ''}`}
       onClick={() => inputRef.current?.focus()}
     >
       {compact ? <div className="connection-search-track" ref={trackRef}>{fields}</div> : fields}

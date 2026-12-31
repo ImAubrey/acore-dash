@@ -34,7 +34,7 @@ test('keeps blocked-rule counts live throughout the Connections page', async () 
 test('renders blocked rules as one Connections-style table row per bucket', async () => {
   const source = await readFile(blockedRulesViewPath, 'utf8');
 
-  assert.match(source, /className="table connections-table blocked-rules-table"/);
+  assert.match(source, /className="connections-table blocked-rules-table"/);
   assert.match(source, /className=\{`row blocked-rule-row/);
   assert.match(
     source,

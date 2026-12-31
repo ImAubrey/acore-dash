@@ -1,113 +1,116 @@
-import { pollReloadTask, reloadResultMessage, reloadTaskId, settleReload } from './reloadTask.js';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  clearIntervalRef,
   clearTimeoutRef,
   fetchJson,
   getFirewallDraft,
   getRoutingDraft,
-  scheduleModalClose,
   startCooldown
 } from '../../dashboardShared';
+import { useDialogState } from '../common/useDialogState';
+import { resolveHotReloadTargets } from './hotReloadPending';
+import { pollReloadTask, reloadResultMessage, reloadTaskId, settleReload } from './reloadTask.js';
 
+const EVERYTHING = ['all'];
+// The core needs a moment before new nodes and delays are there to read.
+const FOLLOW_UP_DELAYS_MS = [1500, 4000, 8000];
+const LATENCY_TEST_DELAY_S = 5;
+
+const DRAFTS = [
+  ['routing', getRoutingDraft],
+  ['firewall', getFirewallDraft]
+];
+
+const postJson = (url, body) => fetchJson(url, {
+  method: 'POST',
+  ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {})
+});
+
+const loadRestartInfo = async (base, id, signal) => {
+  if (!id) return null;
+  const resp = await fetchJson(`${base}/core/restart/status?id=${encodeURIComponent(id)}`, { cache: 'no-store', signal });
+  return resp?.restart || null;
+};
+
+/** Hot reload, restart and latency test of the core. */
 export function useControlActions({
   apiBase,
   apiBaseRef,
-  pendingRevision,
-  recordReload,
-  unconfirmedReload,
+  hotReload,
+  drafts,
+  uploadDraft,
+  startupInfo,
   notify,
-  hotReloadBusy,
-  setHotReloadBusy,
-  hotReloadTargets,
-  clearHotReloadPending,
-  setSettingsStatus,
-  setConfigOutboundsStatus,
-  setRulesStatus,
-  setConfigFirewallStatus,
-  setConfigSubscriptionStatus,
-  setConfigInboundsStatus,
-  uploadRoutingDraft,
-  uploadFirewallDraft,
-  refresh,
-  loadRestartInfo,
   fetchNodes,
-  delayTestCooldown,
-  delayTestBusy,
-  setDelayTestCooldown,
-  delayTestCooldownRef,
-  delayTestTriggerRef,
-  setDelayTestBusy,
-  setStatus,
-  restartCooldown,
-  setRestartCooldown,
-  restartCooldownRef,
-  restartReloadRef,
-  restartConfirmClosing,
-  restartConfirmBusy,
-  setRestartConfirmBusy,
-  setRestartConfirmOpen,
-  setRestartConfirmVisible,
-  setRestartConfirmClosing,
-  restartConfirmCloseTimerRef,
-  startupInfo
+  refreshAll
 }) {
-  const isCurrent = () => !apiBaseRef || apiBaseRef.current === apiBase;
-  const announceHotReloadStatus = (message, tone = 'progress') => {
-    if (isCurrent()) notify?.({ channel: 'core-reload', message, tone });
-  };
+  const { pendingTargets, pendingRevision, clearHotReloadPending } = hotReload;
+  const [hotReloadBusy, setHotReloadBusy] = useState(false);
+  const [restarting, setRestarting] = useState(false);
+  const [restartCooldown, setRestartCooldown] = useState(0);
+  const [delayTestCooldown, setDelayTestCooldown] = useState(0);
+  const [delayTestBusy, setDelayTestBusy] = useState(false);
+  // Reloads whose result never arrived, by server.
+  const [unconfirmedReloads, setUnconfirmedReloads] = useState(() => new Map());
+  const restartDialog = useDialogState();
+  const restartCooldownTimer = useRef(null);
+  const delayTestCooldownTimer = useRef(null);
+  const delayTestTimer = useRef(null);
+  const unconfirmedReload = unconfirmedReloads.get(apiBase);
+  const busy = hotReloadBusy || restarting;
 
-  const announceRestartStatus = (message, tone = 'progress') => {
-    if (isCurrent()) notify?.({ channel: 'core-restart', message, tone });
-  };
+  useEffect(() => () => {
+    clearIntervalRef(restartCooldownTimer);
+    clearIntervalRef(delayTestCooldownTimer);
+    clearTimeoutRef(delayTestTimer);
+  }, []);
 
-  const FULL_HOT_RELOAD_TARGETS = ['all'];
+  const hotReloadTargets = resolveHotReloadTargets({
+    pendingTargets,
+    hasRoutingDraft: drafts.routing,
+    hasFirewallDraft: drafts.firewall
+  });
+
+  const recordReload = (base, job) => setUnconfirmedReloads((previous) => {
+    const next = new Map(previous);
+    if (job) next.set(base, job);
+    else next.delete(base);
+    return next;
+  });
+
+  const isCurrent = (base) => apiBaseRef.current === base;
+  const announceFor = (base, channel) => (message, tone = 'progress') => {
+    if (isCurrent(base)) notify({ channel, message, tone });
+  };
+  const followUp = (base, action) => {
+    FOLLOW_UP_DELAYS_MS.forEach((delay) => window.setTimeout(() => {
+      if (isCurrent(base)) action();
+    }, delay));
+  };
 
   const uploadDrafts = async (targets, announce) => {
-    const drafts = [
-      ['routing', 'routing', getRoutingDraft, uploadRoutingDraft],
-      ['firewall', 'firewall', getFirewallDraft, uploadFirewallDraft]
-    ];
-    for (const [target, label, read, upload] of drafts) {
-      if (!isCurrent()) return;
-      if ((targets.includes('all') || targets.includes(target)) && read(apiBase)) {
-        announce(`Uploading pending ${label} edits...`);
-        await upload(apiBase);
+    for (const [name, read] of DRAFTS) {
+      if (!isCurrent(apiBase)) return;
+      if ((targets.includes('all') || targets.includes(name)) && read(apiBase)) {
+        announce(`Uploading pending ${name} edits...`);
+        await uploadDraft(name, apiBase);
       }
     }
   };
 
-  const schedulePostRestartRefresh = (base = apiBase) => {
-    const delays = [1500, 4000, 8000];
-    delays.forEach((delay) => {
-      window.setTimeout(() => {
-        if (isCurrent()) refresh(base, { announce: false });
-      }, delay);
-    });
-  };
-
-  const schedulePostDelayTestRefresh = (base = apiBase) => {
-    const delays = [1500, 4000, 8000];
-    delays.forEach((delay) => {
-      window.setTimeout(() => {
-        fetchNodes(base).catch(() => {});
-      }, delay);
-    });
-  };
-
   const checkReload = async (job) => {
     const restart = job.mode === 'restart';
-    const announce = restart ? announceRestartStatus : announceHotReloadStatus;
-    if (job.id) announce(`Checking ${restart ? 'restart' : 'hot reload'} (id ${job.id})...`, 'progress');
+    const announce = announceFor(job.base, restart ? 'core-restart' : 'core-reload');
+    if (job.id) announce(`Checking ${restart ? 'restart' : 'hot reload'} (id ${job.id})...`);
     const result = await pollReloadTask(job, loadRestartInfo);
     settleReload(job, result, { recordReload, pendingRevision, clearHotReloadPending });
     const success = result.state === 'success';
     announce(reloadResultMessage(job, result), success ? 'success' : 'error');
-    if (!success || !isCurrent()) return;
-    schedulePostRestartRefresh(job.base);
-    if (restart) startRestartCooldown(1);
+    if (success) followUp(job.base, refreshAll);
   };
 
   const recheckReload = async () => {
-    if (!unconfirmedReload?.id || unconfirmedReload.base !== apiBase || hotReloadBusy || restartConfirmBusy) return;
+    if (!unconfirmedReload?.id || busy) return;
     setHotReloadBusy(true);
     try {
       await checkReload(unconfirmedReload);
@@ -116,128 +119,106 @@ export function useControlActions({
     }
   };
 
-  const performHotReload = async (targets = FULL_HOT_RELOAD_TARGETS) => {
-    if (hotReloadBusy || restartConfirmBusy) return;
+  const performHotReload = async (targets, message = 'Triggering hot reload...') => {
+    if (busy) return;
+    const announce = announceFor(apiBase, 'core-reload');
     setHotReloadBusy(true);
-    announceHotReloadStatus('Triggering hot reload...');
+    announce(message);
     try {
-      await uploadDrafts(targets, announceHotReloadStatus);
-      if (!isCurrent()) return;
-      const revision = pendingRevision?.(apiBase);
-      const resp = await fetchJson(`${apiBase}/core/hotreload`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targets })
-      });
+      await uploadDrafts(targets, announce);
+      if (!isCurrent(apiBase)) return;
+      const revision = pendingRevision(apiBase);
+      const resp = await postJson(`${apiBase}/core/hotreload`, { targets });
       if (resp?.ok === false) throw new Error(resp.error || 'Request rejected.');
       await checkReload({
-        id: reloadTaskId(resp?.id), base: apiBase, mode: 'hotReload', targets, revision,
+        id: reloadTaskId(resp?.id),
+        base: apiBase,
+        mode: 'hotReload',
+        targets,
+        revision,
         needsRestart: Boolean(resp?.needsRestart || resp?.hotReload?.needsRestart),
         warning: resp?.hotReload?.warnings?.[0]
       });
     } catch (err) {
-      announceHotReloadStatus(`Hot reload failed: ${err.message}`, 'error');
+      announce(`Hot reload failed: ${err.message}`, 'error');
     } finally {
       setHotReloadBusy(false);
     }
   };
 
   // Topbar button: only acts when something was edited, and reloads just what changed.
-  const triggerHotReload = () => {
-    if (!Array.isArray(hotReloadTargets) || hotReloadTargets.length === 0) return;
-    return performHotReload(hotReloadTargets);
-  };
-  // Subscription "update now" actions always refetch through a full hot reload.
-  const triggerHotReloadFromSubscriptions = () => performHotReload();
+  const triggerHotReload = () => (hotReloadTargets ? performHotReload(hotReloadTargets) : undefined);
+  // Fetching subscriptions again always takes a full hot reload.
+  const updateSubscriptions = (message) => performHotReload(EVERYTHING, message);
 
-  const triggerDelayTest = () => {
+  const startDelayTest = () => {
     if (delayTestCooldown > 0 || delayTestBusy) return;
-    notify?.({ channel: 'latency-test', message: 'Latency test starts in 5 seconds...', tone: 'progress' });
-    startCooldown(5, setDelayTestCooldown, delayTestCooldownRef);
-    clearTimeoutRef(delayTestTriggerRef);
-    const targetBase = apiBase;
-    delayTestTriggerRef.current = window.setTimeout(async () => {
+    const base = apiBase;
+    const announce = (message, tone) => notify({ channel: 'latency-test', message, tone });
+    announce(`Latency test starts in ${LATENCY_TEST_DELAY_S} seconds...`, 'progress');
+    startCooldown(LATENCY_TEST_DELAY_S, setDelayTestCooldown, delayTestCooldownTimer);
+    clearTimeoutRef(delayTestTimer);
+    delayTestTimer.current = window.setTimeout(async () => {
       setDelayTestBusy(true);
       try {
-        await fetchJson(`${targetBase}/observatory/probe/trigger`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({})
-        });
-        notify?.({ channel: 'latency-test', message: 'Latency test triggered.', tone: 'success' });
-        schedulePostDelayTestRefresh(targetBase);
+        await postJson(`${base}/observatory/probe/trigger`, {});
+        announce('Latency test triggered.', 'success');
+        followUp(base, () => fetchNodes(base).catch(() => {}));
       } catch (err) {
-        notify?.({ channel: 'latency-test', message: `Latency test failed: ${err.message}`, tone: 'error' });
+        announce(`Latency test failed: ${err.message}`, 'error');
       } finally {
         setDelayTestBusy(false);
-        clearTimeoutRef(delayTestTriggerRef);
       }
-    }, 5000);
-  };
-
-  const startRestartCooldown = (seconds = 3) => {
-    startCooldown(seconds, setRestartCooldown, restartCooldownRef);
-    clearTimeoutRef(restartReloadRef);
-    restartReloadRef.current = window.setTimeout(() => {
-      if (isCurrent()) window.location.reload();
-    }, seconds * 1000);
-  };
-
-  const closeRestartConfirm = () => {
-    if (restartConfirmClosing) return false;
-    scheduleModalClose(
-      restartConfirmCloseTimerRef,
-      setRestartConfirmOpen,
-      setRestartConfirmVisible,
-      setRestartConfirmClosing
-    );
-    return true;
-  };
-
-  const confirmRestart = async () => {
-    if (hotReloadBusy || restartConfirmBusy) return;
-    setRestartConfirmBusy(true);
-    if (!closeRestartConfirm()) {
-      setRestartConfirmBusy(false);
-      return;
-    }
-    startCooldown(3, setRestartCooldown, restartCooldownRef);
-    try {
-      await uploadDrafts(FULL_HOT_RELOAD_TARGETS, announceRestartStatus);
-      if (!isCurrent()) return;
-      announceRestartStatus('Restarting core...');
-      const revision = pendingRevision?.(apiBase);
-      const response = await fetchJson(`${apiBase}/core/restart`, { method: 'POST' });
-      if (response?.ok === false) throw new Error(response.error || 'Request rejected.');
-      await checkReload({
-        id: reloadTaskId(response?.id), base: apiBase, mode: 'restart', targets: ['all'], revision
-      });
-    } catch (err) {
-      announceRestartStatus(`Restart failed: ${err.message}`, 'error');
-    } finally {
-      setRestartConfirmBusy(false);
-    }
+    }, LATENCY_TEST_DELAY_S * 1000);
   };
 
   const triggerRestart = () => {
-    if (hotReloadBusy || restartCooldown > 0 || restartConfirmBusy) return;
+    if (busy || restartCooldown > 0) return;
     if (!startupInfo.available) {
-      notify?.({ channel: 'core-restart', message: 'Startup info is required for in-process restart.', tone: 'error' });
+      notify({ channel: 'core-restart', message: 'Startup info is required for in-process restart.', tone: 'error' });
       return;
     }
-    clearTimeoutRef(restartConfirmCloseTimerRef);
-    setRestartConfirmVisible(true);
-    setRestartConfirmClosing(false);
-    setRestartConfirmOpen(true);
+    restartDialog.show();
   };
 
+  const confirmRestart = async () => {
+    if (busy || restartDialog.closing) return;
+    const announce = announceFor(apiBase, 'core-restart');
+    setRestarting(true);
+    restartDialog.hide();
+    startCooldown(3, setRestartCooldown, restartCooldownTimer);
+    try {
+      await uploadDrafts(EVERYTHING, announce);
+      if (!isCurrent(apiBase)) return;
+      announce('Restarting core...');
+      const revision = pendingRevision(apiBase);
+      const resp = await postJson(`${apiBase}/core/restart`);
+      if (resp?.ok === false) throw new Error(resp.error || 'Request rejected.');
+      await checkReload({ id: reloadTaskId(resp?.id), base: apiBase, mode: 'restart', targets: EVERYTHING, revision });
+    } catch (err) {
+      announce(`Restart failed: ${err.message}`, 'error');
+    } finally {
+      setRestarting(false);
+    }
+  };
+
+  const delayTest = useMemo(
+    () => ({ cooldown: delayTestCooldown, busy: delayTestBusy }),
+    [delayTestCooldown, delayTestBusy]
+  );
+
   return {
-    recheckReload,
+    hotReloadReady: Boolean(hotReloadTargets),
+    hotReloadBusy,
     triggerHotReload,
-    triggerHotReloadFromSubscriptions,
-    triggerDelayTest,
-    closeRestartConfirm,
-    confirmRestart,
-    triggerRestart
+    updateSubscriptions,
+    delayTest,
+    startDelayTest,
+    restartCooldown,
+    controlBusy: busy,
+    triggerRestart,
+    unconfirmedReload,
+    recheckReload,
+    restartConfirm: { ...restartDialog, busy, confirm: confirmRestart, close: restartDialog.hide }
   };
 }

@@ -1,0 +1,187 @@
+/* DNS editor on the inbounds page and its dialogs. Rows come from
+   entities.css, the tabs from .view-toggle, fields from editors.css. */
+
+.dns-visual-editor {
+  align-content: start;
+}
+
+.dns-visual-editor .view-toggle {
+  justify-self: start;
+  flex-wrap: wrap;
+}
+
+.dns-editor-section-body {
+  display: grid;
+  gap: 11px;
+  min-width: 0;
+}
+
+.dns-editor-section-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.dns-editor-section-title > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.dns-editor-section-title p {
+  margin-top: 3px;
+  font-size: var(--text-s);
+  line-height: 1.45;
+}
+
+.dns-server-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 4px 0 0;
+  font-size: var(--text-s);
+}
+
+.dns-server-details > div {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.dns-server-details dt {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.dns-server-details dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+}
+
+.dns-server-details code {
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--fill);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* Fields: as many columns as fit, a list always takes the whole width */
+
+.dns-editor-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.dns-field-wide,
+.dns-field-list,
+.dns-modal-toggle-grid {
+  grid-column: 1 / -1;
+}
+
+.dns-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 8px;
+}
+
+.dns-toggle-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 9px 10px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface-soft);
+  cursor: pointer;
+}
+
+.dns-toggle-field input {
+  margin: 2px 0 0;
+}
+
+.dns-toggle-field span {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.dns-toggle-field strong {
+  font-size: var(--text-s);
+}
+
+.dns-toggle-field small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* Targets of a static host */
+
+.dns-host-modal-form,
+.dns-host-targets-editor {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.dns-host-targets-label {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.dns-host-target-blocks {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dns-host-target-block {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.dns-host-target-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.dns-host-target-index {
+  color: var(--muted);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
+.dns-editor-error {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--red-line);
+  border-radius: var(--radius-s);
+  background: var(--red-fill);
+  color: var(--danger);
+  font-size: var(--text-m);
+}
+
+.dns-editor-error strong,
+.dns-editor-error span {
+  grid-column: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dns-editor-error button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+}

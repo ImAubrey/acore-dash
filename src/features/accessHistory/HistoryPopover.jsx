@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePageActive } from '../common/pageActive';
 
 export function HistoryPopover({
   label,
@@ -16,6 +17,7 @@ export function HistoryPopover({
   const delay = useRef(null);
   const [open, setOpen] = useState(false);
   const [box, setBox] = useState(null);
+  const active = usePageActive();
   function cancel() {
     window.clearTimeout(delay.current);
   }
@@ -32,6 +34,12 @@ export function HistoryPopover({
     }, 220);
   }
   useEffect(() => () => window.clearTimeout(delay.current), []);
+  // It is drawn outside its page, so it has to go when the page is left.
+  useEffect(() => {
+    if (active) return;
+    cancel();
+    setOpen(false);
+  }, [active]);
   useEffect(() => {
     if (!open) return undefined;
     const position = () => {

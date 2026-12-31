@@ -2,8 +2,8 @@ import { ScrollArea } from '../../features/common/ScrollArea';
 
 /**
  * The page frame: background, watermark, the scrolling stage, the topbar and
- * the active page. Every page gets exactly this frame; spacing comes from the
- * tokens at the top of frame.css.
+ * the pages. Every page gets exactly this frame; spacing comes from the
+ * tokens at the top of styles/frame.css.
  */
 export function AppFrame({ topbar, children, overlay }) {
   return (

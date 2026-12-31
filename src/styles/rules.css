@@ -1,0 +1,683 @@
+/* Routing rules, firewall rules, dynamic rules, protocol definitions and the
+   rule lookup window. Rows come from entities.css, tags from controls.css. */
+
+.rules-head {
+  margin-bottom: 10px;
+}
+
+.rules-head .panel-header {
+  margin-bottom: 0;
+}
+
+.rules-firewall-column {
+  display: grid;
+  min-width: 0;
+  gap: 16px;
+}
+
+@media (min-width: 1180px) {
+  .rules .rules-firewall-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 1fr);
+  }
+}
+
+/* Head, search and tools of one rule list */
+
+.rule-list-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-count {
+  font-variant-numeric: tabular-nums;
+}
+
+.rule-list-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rule-list-tools .search-field {
+  flex: 1 1 210px;
+  min-width: 0;
+  max-width: none;
+}
+
+/* A rule row */
+
+.rule-item {
+  display: grid;
+  gap: 6px;
+}
+
+.rule-item[data-rule-index] {
+  scroll-margin-block: 100px;
+}
+
+.rule-item-sortable {
+  position: relative;
+}
+
+.rule-item-dragging {
+  opacity: 0.58;
+}
+
+.rule-item-drop-before::before,
+.rule-item-drop-after::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  right: 10px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+  box-shadow: 0 0 0 3px rgba(255, 107, 74, 0.12);
+}
+
+.rule-item-drop-before::before {
+  top: -4px;
+}
+
+.rule-item-drop-after::after {
+  bottom: -4px;
+}
+
+.rule-drag-handle {
+  cursor: grab;
+  user-select: none;
+}
+
+.rule-drag-handle:active {
+  cursor: grabbing;
+}
+
+.rule-index-warning {
+  border: 1px solid var(--amber-line);
+  background: var(--amber-fill);
+  color: var(--amber-ink);
+}
+
+.rule-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: var(--control-height);
+}
+
+.rule-main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.rule-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.rule-title h4 {
+  flex: 0 1 auto;
+  min-width: 48px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-title .meta-pill,
+.rule-title .routing-protocol-chip {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 24em;
+  justify-content: flex-start;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.rule-title .firewall-action-pill {
+  flex-shrink: 0;
+}
+
+.rule-destination-inline {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rule-meta {
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.25;
+}
+
+/* On/off switch of a firewall rule */
+
+.firewall-rule-enable-toggle {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  cursor: pointer;
+}
+
+.firewall-rule-enable-toggle input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.firewall-rule-enable-slider {
+  display: inline-flex;
+  align-items: center;
+  width: 30px;
+  height: 18px;
+  padding: 2px;
+  border: 1px solid var(--stroke-strong);
+  border-radius: 999px;
+  background: var(--fill-strong);
+  transition: background-color var(--motion-fast) ease;
+}
+
+.firewall-rule-enable-slider-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 3px rgba(28, 43, 42, 0.26);
+  transition: transform var(--motion-fast) ease;
+}
+
+.firewall-rule-enable-toggle input:checked + .firewall-rule-enable-slider {
+  border-color: transparent;
+  background: var(--accent-4);
+}
+
+.firewall-rule-enable-toggle input:checked + .firewall-rule-enable-slider .firewall-rule-enable-slider-thumb {
+  transform: translateX(12px);
+}
+
+.firewall-rule-enable-toggle input:focus-visible + .firewall-rule-enable-slider {
+  outline: 2px solid var(--teal-line);
+  outline-offset: 1px;
+}
+
+/* Rules created at runtime by firewall triggers */
+
+.dynamic-rule-item.is-expired {
+  opacity: 0.68;
+}
+
+.dynamic-rule-item-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dynamic-rule-item-head h4 {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-rule-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px 10px;
+  margin: 0;
+}
+
+.dynamic-rule-facts div {
+  min-width: 0;
+}
+
+.dynamic-rule-facts dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.dynamic-rule-facts dd {
+  margin: 1px 0 0;
+  overflow: hidden;
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-rule-details {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.dynamic-rule-details summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.rules-footer {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: var(--text-s);
+  text-align: right;
+}
+
+/* Protocol definitions */
+
+.protocol-unsaved-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent-2);
+}
+
+.protocol-card-header,
+.protocol-source-toolbar,
+.protocol-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.protocol-definitions-card {
+  min-width: 0;
+}
+
+.protocol-card-header {
+  align-items: flex-start;
+}
+
+.protocol-card-header > div:first-child {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.protocol-card-header p {
+  margin: 8px 0 0;
+}
+
+.protocol-card-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.protocol-help,
+.protocol-format-help {
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.65;
+}
+
+.protocol-help {
+  margin: 12px 0;
+}
+
+.protocol-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  font-size: var(--text-m);
+  padding: 12px 0;
+  border-block: 1px solid var(--stroke);
+}
+
+.protocol-version {
+  max-width: 280px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+
+.protocol-workspace {
+  display: grid;
+  grid-template-columns: minmax(200px, 260px) minmax(0, 1fr);
+  gap: 16px;
+  margin: 12px 0;
+  align-items: start;
+}
+
+.protocol-definition-sidebar,
+.protocol-source-editor {
+  min-width: 0;
+}
+
+.protocol-list-heading {
+  font-size: var(--text-l);
+}
+
+.protocol-definition-list {
+  display: grid;
+  gap: 8px;
+  max-height: 400px;
+  overflow: auto;
+  margin: 12px 0;
+}
+
+.protocol-definition-item {
+  display: grid;
+  gap: 5px;
+  text-align: left;
+  color: var(--ink);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  background: var(--card);
+  padding: 10px 12px;
+}
+
+.protocol-definition-item strong {
+  overflow-wrap: anywhere;
+  font-size: var(--text-m);
+}
+
+.protocol-definition-item small {
+  color: var(--muted);
+  font-size: var(--text-s);
+}
+
+.protocol-definition-item.is-selected {
+  border-color: var(--accent-2);
+  box-shadow: inset 3px 0 var(--accent-2);
+}
+
+.protocol-example-picker {
+  display: grid;
+  gap: 7px;
+  font-size: var(--text-m);
+  color: var(--muted);
+  margin: 14px 0;
+}
+
+.protocol-source-toolbar {
+  margin-bottom: 10px;
+  font-size: var(--text-l);
+}
+
+.protocol-source-editor .cm-editor {
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  overflow: hidden;
+  font-size: var(--text-m);
+}
+
+.protocol-source-editor .cm-scroller {
+  font-family: var(--mono);
+}
+
+.protocol-format-help,
+.protocol-builtins {
+  border-top: 1px solid var(--stroke);
+  padding: 14px 0;
+}
+
+.protocol-format-help summary,
+.protocol-builtins summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-size: var(--text-l);
+}
+
+.protocol-format-help code {
+  overflow-wrap: anywhere;
+}
+
+.protocol-format-help ul {
+  padding-left: 20px;
+}
+
+.protocol-format-help li {
+  margin: 8px 0;
+}
+
+.protocol-error {
+  color: var(--danger);
+  font-size: var(--text-m);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.protocol-notice {
+  color: var(--accent-2);
+  font-size: var(--text-m);
+  line-height: 1.6;
+}
+
+.protocol-draft-badge {
+  color: var(--accent-2);
+  font-size: var(--text-m);
+}
+
+.protocol-save-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.protocol-save-bar > p {
+  flex: 1 1 300px;
+  margin: 0;
+}
+
+.protocol-confirmation {
+  padding: 12px;
+  border: 1px solid var(--accent-3);
+  border-radius: var(--radius-s);
+  margin: 12px 0;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  font-size: var(--text-m);
+}
+
+.protocol-confirmation p {
+  flex: 1 1 280px;
+  margin: 0;
+}
+
+.protocol-builtin-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.protocol-builtin-names code {
+  font-size: var(--text-s);
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-xs);
+  padding: 3px 6px;
+  overflow-wrap: anywhere;
+}
+
+.protocol-builtins .protocol-example-picker {
+  max-width: 340px;
+}
+
+.protocol-builtin-source {
+  padding: 12px;
+  max-height: 420px;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  font-size: var(--text-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 700px) {
+  .protocol-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .protocol-definition-list {
+    max-height: 210px;
+  }
+
+  .protocol-save-bar > .protocol-card-actions {
+    width: 100%;
+  }
+
+  .protocol-save-bar > .protocol-card-actions button {
+    flex: 1 1 auto;
+  }
+
+  .protocol-source-toolbar > .protocol-card-actions {
+    width: 100%;
+  }
+
+}
+
+/* IP / domain lookup */
+
+.rule-preview-help {
+  color: var(--muted);
+  font-size: var(--text-m);
+  line-height: 1.5;
+  margin: 0 0 12px;
+}
+
+.rule-preview-results {
+  display: grid;
+  gap: 12px;
+}
+
+.rule-preview-summary {
+  font-size: var(--text-l);
+  overflow-wrap: anywhere;
+}
+
+.rule-preview-summary p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.rule-preview-database {
+  padding: 12px;
+  background: var(--card);
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-m);
+  min-width: 0;
+}
+
+.rule-preview-database-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: var(--text-l);
+  margin-bottom: 5px;
+}
+
+.rule-preview-database-head strong {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.rule-preview-condition-match {
+  color: var(--teal-ink);
+}
+
+.rule-preview-error {
+  color: var(--danger);
+  font-size: var(--text-m);
+  overflow-wrap: anywhere;
+}
+
+.rule-preview-categories {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.rule-preview-categories .candidate-tag {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.rule-preview-references {
+  border-top: 1px solid var(--stroke);
+  margin-top: 12px;
+  padding-top: 10px;
+  font-size: var(--text-m);
+}
+
+.rule-preview-references summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.rule-preview-reference {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.rule-preview-reference:hover,
+.rule-preview-reference:focus-visible {
+  border-color: var(--accent-2);
+  background: var(--teal-fill);
+}
+
+.rule-preview-reference-label {
+  min-width: 0;
+}
+
+.rule-preview-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  font-size: var(--text-m);
+  cursor: pointer;
+}
+
+.rule-preview-filter input {
+  width: auto;
+  margin: 0;
+}
+
+.rule-preview-reference code {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+.rule-preview-reference > span:last-child {
+  text-align: right;
+  flex-shrink: 0;
+  max-width: 45%;
+}
+
+.rule-preview-reference .rule-preview-help {
+  margin: 0;
+}

@@ -19,10 +19,10 @@ export function SniffingFields({ inbound, onChange, disabled, uiLanguage }) {
     patch({ destOverride: next });
   };
   return (
-    <fieldset className="outbound-visual-group sniffing-fields" disabled={disabled}>
+    <fieldset className="form-group" disabled={disabled}>
       <legend>{zh ? '嗅探域名的用途' : 'Sniffed domains'}</legend>
-      <div className="outbound-visual-grid">
-        <label className="outbound-visual-field">
+      <div className="form-grid">
+        <label className="form-field">
           {zh ? '目标处理' : 'Destination handling'}
           <select value={!enabled ? 'off' : sniff.routeOnly ? 'route' : 'override'}
             onChange={event => patch(event.target.value === 'off'
@@ -34,7 +34,7 @@ export function SniffingFields({ inbound, onChange, disabled, uiLanguage }) {
           </select>
         </label>
         {enabled && (
-          <div className="outbound-visual-field">
+          <div className="form-field">
             <span id="sniffing-protocols">{zh ? '适用协议' : 'Protocols'}</span>
             <div className="sniffing-protocols" role="group" aria-labelledby="sniffing-protocols">
               {protocols.map(name => (
@@ -48,7 +48,7 @@ export function SniffingFields({ inbound, onChange, disabled, uiLanguage }) {
           </div>
         )}
       </div>
-      {enabled && <p className="dial-policy-note" role="status">
+      {enabled && <p className="form-note" role="status">
         {entries.length === 0
           ? (zh ? '请选择要使用嗅探域名的协议。' : 'Select a protocol to use its sniffed domain.')
           : sniff.routeOnly

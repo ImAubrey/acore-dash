@@ -1,12 +1,13 @@
 import { formatConnectionCount } from '../../features/common/formatConnectionCount';
 import { HotReloadIconButton } from '../../features/common/panelPrimitives';
-import { formatMetricsPanelOptionLabel } from '../../dashboardShared';
+import { formatMetricsPanelOptionLabel, formatRate } from '../../dashboardShared';
 import { TopbarNav } from './TopbarNav';
+import { useTopbarLayout } from './topbarLayout';
 
 // The single topbar shared by every page. Its size and responsive behaviour
-// live in frame.css only; pages never restyle it.
+// live in styles/frame.css only; pages never restyle it.
 
-function TrafficSummary({ formatRate, totalSessions, uploadRate, downloadRate }) {
+function TrafficSummary({ totalSessions, uploadRate, downloadRate }) {
   return (
     <div className="topbar-summary" title="Live connection summary">
       <div className="topbar-summary-item">
@@ -68,7 +69,6 @@ export function Topbar({
   metricsPanelHistory,
   currentMetricsPanelId,
   applySavedMetricsPanel,
-  formatRate,
   totalSessions,
   liveUploadRate,
   liveDownloadRate,
@@ -76,16 +76,17 @@ export function Topbar({
   hotReloadReady,
   triggerHotReload
 }) {
+  const { barRef, navRef, collapsed } = useTopbarLayout();
+
   return (
-    <header className="topbar">
+    <header className={`topbar${collapsed ? ' is-compact' : ''}`} ref={barRef}>
       <h1 className="visually-hidden">{title}</h1>
       <TrafficSummary
-        formatRate={formatRate}
         totalSessions={totalSessions}
         uploadRate={liveUploadRate}
         downloadRate={liveDownloadRate}
       />
-      <TopbarNav page={page} pages={pages} />
+      <TopbarNav page={page} pages={pages} collapsed={collapsed} navRef={navRef} />
       <div className="topbar-actions">
         <HotReloadIconButton
           ready={hotReloadReady}

@@ -1,14 +1,14 @@
-import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
+import { useEffect, useMemo, useState } from 'react';
+import { getEditorModePreference, isFailedStatusText, setEditorModePreference } from '../../dashboardShared';
 import { CONFIG_JSON5_HINT } from '../common/configJson.js';
-import React, { useEffect, useMemo, useState } from 'react';
-import { createPortal } from 'react-dom';
-import CodeMirror from '@uiw/react-codemirror';
-import { githubLight } from '@uiw/codemirror-theme-github';
-import { EmptyState, StatusText } from '../common/panelPrimitives';
-import { ScrollArea } from '../common/ScrollArea';
+import { Dialog } from '../common/Dialog';
+import { Json5Editor, ViewToggle } from '../common/editorParts';
+import { EntityActions, EntityCard } from '../common/EntityCard';
+import { EmptyState, SectionList, StatusText } from '../common/panelPrimitives';
 import { useSortableRuleList } from '../common/useSortableRuleList';
-import { EditIcon, InfoIcon, TrashIcon } from '../connections/actionIcons';
+import { TrashIcon } from '../connections/actionIcons';
 import {
+  addDnsHost,
   dnsListToText,
   dnsServerSummary,
   dnsTextToList,
@@ -26,7 +26,6 @@ import {
   upsertDnsServer,
   validateDnsEditorConfig
 } from './dnsEditor';
-import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 
 const QUERY_STRATEGIES = [
   ['', 'Default (UseIP)'],
@@ -42,7 +41,7 @@ const OPTIONAL_BOOLEAN_OPTIONS = [
   ['false', 'Disabled']
 ];
 
-function BufferedField({ value, onCommit, multiline = false, className = '', ...props }) {
+function BufferedField({ value, onCommit, ...props }) {
   const normalized = value === undefined || value === null ? '' : String(value);
   const [draft, setDraft] = useState(normalized);
 
@@ -54,22 +53,9 @@ function BufferedField({ value, onCommit, multiline = false, className = '', ...
     if (draft !== normalized) onCommit(draft);
   };
 
-  if (multiline) {
-    return (
-      <textarea
-        {...props}
-        className={`dns-editor-textarea ${className}`.trim()}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-        onBlur={commit}
-      />
-    );
-  }
-
   return (
     <input
       {...props}
-      className={className}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
@@ -145,7 +131,7 @@ function DnsHostTargetsEditor({ value, disabled = false, onChange }) {
             }
           }}
         />
-        <button className="ghost small" type="button" disabled={disabled || !draft.trim()} onClick={addTarget}>
+        <button className="ghost" type="button" disabled={disabled || !draft.trim()} onClick={addTarget}>
           Add target
         </button>
       </div>
@@ -168,7 +154,7 @@ function ToggleField({ label, checked, onChange, hint = '' }) {
 function OptionalBooleanField({ label, value, onChange }) {
   const selected = value === true ? 'true' : value === false ? 'false' : '';
   return (
-    <label className="dns-field">
+    <label className="form-field">
       <span>{label}</span>
       <select
         value={selected}
@@ -189,7 +175,7 @@ function QueryStrategyField({ value, onChange }) {
   const normalized = String(value || '');
   const matched = QUERY_STRATEGIES.find(([option]) => option.toLowerCase() === normalized.toLowerCase());
   return (
-    <label className="dns-field">
+    <label className="form-field">
       <span>Query strategy</span>
       <select value={matched?.[0] || ''} onChange={(event) => onChange(event.target.value)}>
         {QUERY_STRATEGIES.map(([option, title]) => (
@@ -198,22 +184,6 @@ function QueryStrategyField({ value, onChange }) {
       </select>
       {!matched && normalized ? <small>Current custom value: {normalized}</small> : null}
     </label>
-  );
-}
-
-function DnsEntryActions({ label, disabled, onInfo, onDelete, onEdit }) {
-  return (
-    <div className="outbound-actions">
-      <button className="action-icon-button action-icon-info" type="button" title="Info" aria-label={`Info for ${label}`} onClick={onInfo}>
-        <InfoIcon />
-      </button>
-      <button className="action-icon-button action-icon-danger" type="button" title="Delete" aria-label={`Delete ${label}`} disabled={disabled} onClick={onDelete}>
-        <TrashIcon />
-      </button>
-      <button className="action-icon-button action-icon-edit" type="button" title="Edit" aria-label={`Edit ${label}`} disabled={disabled} onClick={onEdit}>
-        <EditIcon />
-      </button>
-    </div>
   );
 }
 
@@ -242,30 +212,18 @@ function DnsServerDetails({ summary }) {
 }
 
 export function DnsEditorCard({
+  editor,
   uiLanguage,
-  apiBase,
-  dnsConfigReady,
   hotReloadBusy,
-  openInfoModal,
-  loadDnsConfig,
-  resetDnsEditor,
-  configDnsDirty,
-  formatDnsEditor,
-  configDnsSaving,
-  saveDnsConfig,
-  configDnsStatus,
-  configDnsPath,
-  configDnsText,
-  setConfigDnsText,
-  setConfigDnsDirty,
-  setConfigDnsStatus,
-  isFailedStatusText
+  openInfoModal
 }) {
+  const { ready, text, dirty, saving, path, changeText, setStatus } = editor;
+  const status = editor.status || editor.error;
   const zh = uiLanguage === 'zh';
   const [section, setSection] = useState(() => getEditorModePreference('dns', 'servers', ['servers', 'hosts', 'global', 'advanced']));
   const [modal, setModal] = useState(null);
   const [modalStatus, setModalStatus] = useState('');
-  const parsed = useMemo(() => parseDnsEditorText(configDnsText), [configDnsText]);
+  const parsed = useMemo(() => parseDnsEditorText(text), [text]);
   const config = parsed.config;
   const validationError = parsed.error || validateDnsEditorConfig(config);
   const servers = Array.isArray(config?.servers) ? config.servers : [];
@@ -274,27 +232,27 @@ export function DnsEditorCard({
     ? config.hosts
     : {};
 
+  const reload = () => editor.load({ force: true });
+
   const selectSection = (nextSection) => {
     setEditorModePreference('dns', nextSection);
     setSection(nextSection);
   };
 
   useEffect(() => {
-    if (dnsConfigReady && parsed.error && section !== 'advanced') {
+    if (ready && parsed.error && section !== 'advanced') {
       setEditorModePreference('dns', 'advanced');
       setSection('advanced');
     }
-  }, [dnsConfigReady, parsed.error, section]);
+  }, [ready, parsed.error, section]);
 
   const commitConfig = (nextConfig, message = '') => {
-    setConfigDnsText(formatDnsEditorConfig(nextConfig));
-    setConfigDnsDirty(true);
-    setConfigDnsStatus(message);
+    changeText(formatDnsEditorConfig(nextConfig), message);
   };
 
   const mutateConfig = (updater, message = '') => {
     if (!config) {
-      setConfigDnsStatus(parsed.error || 'Fix the advanced JSON before using visual controls.');
+      setStatus(parsed.error || 'Fix the advanced JSON before using visual controls.');
       return;
     }
     const next = updater(config);
@@ -305,15 +263,7 @@ export function DnsEditorCard({
     mutateConfig((current) => reorderDnsServers(current, fromIndex, targetIndex, position));
   };
 
-  const {
-    draggedIndex: draggedServerIndex,
-    clearDragState: clearServerDragState,
-    handleDragStart: handleServerDragStart,
-    handleDragOver: handleServerDragOver,
-    handleDragLeave: handleServerDragLeave,
-    handleDrop: handleServerDrop,
-    getDropPositionForIndex: getServerDropPosition
-  } = useSortableRuleList({ onReorder: reorderServerRules });
+  const sortable = useSortableRuleList({ onReorder: reorderServerRules });
 
   const setRootField = (key, value, options) => {
     mutateConfig((current) => setDnsObjectField(current, key, value, options));
@@ -326,7 +276,7 @@ export function DnsEditorCard({
       return;
     }
     if (!/^\d+$/.test(value)) {
-      setConfigDnsStatus(`${key} must be a non-negative integer.`);
+      setStatus(`${key} must be a non-negative integer.`);
       return;
     }
     setRootField(key, Number(value));
@@ -337,20 +287,9 @@ export function DnsEditorCard({
     setModalStatus('');
   };
 
-  useEffect(() => {
-    if (!modal) return undefined;
-    const handleKeyDown = (event) => {
-      if (event.key !== 'Escape' || configDnsSaving) return;
-      setModal(null);
-      setModalStatus('');
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [configDnsSaving, modal]);
-
   const openServerModal = (index = null) => {
     if (!config) {
-      setConfigDnsStatus(parsed.error || 'Fix the advanced JSON before opening the visual editor.');
+      setStatus(parsed.error || 'Fix the advanced JSON before opening the visual editor.');
       return;
     }
     const isNew = index === null;
@@ -364,7 +303,7 @@ export function DnsEditorCard({
 
   const openHostModal = (name = null) => {
     if (!config) {
-      setConfigDnsStatus(parsed.error || 'Fix the advanced JSON before opening the visual editor.');
+      setStatus(parsed.error || 'Fix the advanced JSON before opening the visual editor.');
       return;
     }
     const isNew = name === null;
@@ -439,7 +378,7 @@ export function DnsEditorCard({
         </div>
       </div>
       <div className="dns-editor-form-grid">
-        <label className="dns-field">
+        <label className="form-field">
           <span>DNS tag</span>
           <BufferedField
             value={config?.tag}
@@ -447,7 +386,7 @@ export function DnsEditorCard({
             onCommit={(value) => setRootField('tag', value, { deleteEmpty: true })}
           />
         </label>
-        <label className="dns-field">
+        <label className="form-field">
           <span>Client IP / ECS</span>
           <BufferedField
             value={config?.clientIp}
@@ -459,7 +398,7 @@ export function DnsEditorCard({
           value={config?.queryStrategy}
           onChange={(value) => setRootField('queryStrategy', value, { deleteEmpty: true })}
         />
-        <label className="dns-field">
+        <label className="form-field">
           <span>Cache size</span>
           <BufferedField
             type="number"
@@ -469,7 +408,7 @@ export function DnsEditorCard({
             onCommit={(value) => setRootNumber('cacheSize', value)}
           />
         </label>
-        <label className="dns-field">
+        <label className="form-field">
           <span>{zh ? '过期记录复用时长（秒，0 表示不限）' : 'Stale window (seconds, 0 for unlimited)'}</span>
           <BufferedField
             type="number"
@@ -511,9 +450,9 @@ export function DnsEditorCard({
   const renderServers = () => (
     <div className="dns-editor-section-body">
       {servers.length === 0 ? (
-        <EmptyState small message="The core uses the system resolver when no upstreams are configured." />
+        <EmptyState message="The core uses the system resolver when no upstreams are configured." />
       ) : (
-        <div className="outbound-grid inbound-list-grid">
+        <div className="entity-list">
           {servers.map((rawServer, index) => {
             const server = normalizeDnsServer(rawServer);
             const summary = summaries[index];
@@ -521,54 +460,27 @@ export function DnsEditorCard({
             const selection = summary.domains.length
               ? (canFallback ? 'Match + fallback' : 'Match only')
               : (canFallback ? 'Fallback only' : 'No domain rule or fallback');
-            const dropPosition = getServerDropPosition(index);
-            const cardClassName = [
-              'outbound-card',
-              'dns-upstream-card',
-              'rule-item-sortable',
-              draggedServerIndex === index ? 'rule-item-dragging' : '',
-              dropPosition === 'before' ? 'rule-item-drop-before' : '',
-              dropPosition === 'after' ? 'rule-item-drop-after' : ''
-            ].filter(Boolean).join(' ');
             return (
-              <div
-                className={cardClassName}
+              <EntityCard
+                {...sortable.getRowProps(index)}
                 key={`dns-server-${index}`}
-                onDragOver={(event) => handleServerDragOver(event, index)}
-                onDragLeave={() => handleServerDragLeave(index)}
-                onDrop={(event) => handleServerDrop(event, index)}
-              >
-                <div className="outbound-info">
-                  <div className="outbound-title">
-                    <span
-                      className="rule-index rule-drag-handle"
-                      draggable={!configDnsSaving}
-                      title="Drag to reorder"
-                      aria-label={`Drag DNS server rule ${index + 1}`}
-                      onDragStart={(event) => handleServerDragStart(event, index)}
-                      onDragEnd={clearServerDragState}
-                    >
-                      {index + 1}
-                    </span>
-                    <h3>{summary.title}</h3>
-                  </div>
-                  <p className="group-meta mono dns-entry-value">{summary.endpoint}</p>
-                  <DnsServerDetails summary={summary} />
-                </div>
-                <div className="outbound-side">
-                  <div className="outbound-meta">
-                    <span className="meta-pill">{selection}</span>
-                    {server.finalQuery === true ? <span className="meta-pill">Final query</span> : null}
-                  </div>
-                  <DnsEntryActions
+                index={index + 1}
+                handle={sortable.getHandleProps(index, 'DNS server rule', { disabled: saving })}
+                title={summary.title}
+                tags={[selection, server.finalQuery === true && 'Final query']}
+                actions={(
+                  <EntityActions
                     label={`DNS server rule ${index + 1}`}
-                    disabled={configDnsSaving}
+                    disabled={saving}
                     onInfo={() => openInfoModal(`DNS server · ${summary.title}`, rawServer)}
                     onDelete={() => mutateConfig((current) => removeDnsServer(current, index))}
                     onEdit={() => openServerModal(index)}
                   />
-                </div>
-              </div>
+                )}
+              >
+                <p className="mono">{summary.endpoint}</p>
+                <DnsServerDetails summary={summary} />
+              </EntityCard>
             );
           })}
         </div>
@@ -585,31 +497,29 @@ export function DnsEditorCard({
             <h4>Static host rules</h4>
             <p>Map exact, domain, full, regexp, keyword, geosite or ext patterns to IPs or another domain.</p>
           </div>
-          <button className="primary small" type="button" onClick={() => openHostModal()} disabled={configDnsSaving || !config}>Add host</button>
+          <button className="primary" type="button" onClick={() => openHostModal()} disabled={saving || !config}>Add host</button>
         </div>
         {entries.length === 0 ? (
-          <EmptyState small message="No DNS host mappings configured." />
+          <EmptyState message="No DNS host mappings configured." />
         ) : (
-          <div className="outbound-grid inbound-list-grid">
+          <div className="entity-list">
             {entries.map(([name, value], index) => (
-              <div className="outbound-card" key={name}>
-                <div className="outbound-info">
-                  <div className="outbound-title">
-                    <span className="rule-index">{index + 1}</span>
-                    <h3>{name}</h3>
-                  </div>
-                  <p className="group-meta mono dns-entry-value">{normalizeDnsHostTargets(value).join(', ')}</p>
-                </div>
-                <div className="outbound-side">
-                  <DnsEntryActions
+              <EntityCard
+                key={name}
+                index={index + 1}
+                title={name}
+                actions={(
+                  <EntityActions
                     label={`DNS host rule ${name}`}
-                    disabled={configDnsSaving}
+                    disabled={saving}
                     onInfo={() => openInfoModal(`DNS host · ${name}`, { [name]: value })}
                     onDelete={() => mutateConfig((current) => removeDnsHost(current, name))}
                     onEdit={() => openHostModal(name)}
                   />
-                </div>
-              </div>
+                )}
+              >
+                <p className="mono">{normalizeDnsHostTargets(value).join(', ')}</p>
+              </EntityCard>
             ))}
           </div>
         )}
@@ -618,7 +528,7 @@ export function DnsEditorCard({
   };
 
   const renderEditorModal = () => {
-    if (!modal || typeof document === 'undefined') return null;
+    if (!modal) return null;
     const isServer = modal.type === 'server';
     const draft = isServer ? modal.draft : null;
     const setServerList = (key, legacyKey, rawValue) => {
@@ -633,69 +543,55 @@ export function DnsEditorCard({
     const modalTitle = isServer
       ? (modal.index === null ? 'Add DNS server' : `Edit DNS server #${modal.index + 1}`)
       : (modal.previousName === null ? 'Add host mapping' : `Edit host mapping: ${modal.previousName}`);
-    return createPortal(
-      <div
-        className="modal-backdrop dns-editor-modal-backdrop"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dns-editor-modal-title"
-        onMouseDown={(event) => {
-          if (event.target === event.currentTarget && !configDnsSaving) closeModal();
-        }}
+    return (
+      <Dialog
+        title={modalTitle}
+        description="Changes stay in this draft until you save."
+        dismissible
+        closeDisabled={saving}
+        onClose={closeModal}
+        status={modalStatus}
+        actions={(
+          <>
+            <button className="ghost" type="button" onClick={closeModal} disabled={saving}>Cancel</button>
+            <button className="primary" type="button" onClick={isServer ? saveServerModal : saveHostModal} disabled={saving}>Save</button>
+          </>
+        )}
       >
-        <div className="modal dns-editor-modal">
-          <div className="modal-header modal-fixed-header">
-            <div>
-              <h3 id="dns-editor-modal-title">{modalTitle}</h3>
-              <p className="group-meta">Changes stay in this draft until you save.</p>
-            </div>
-            <button className="ghost small" type="button" onClick={closeModal} disabled={configDnsSaving}>Close</button>
-          </div>
-          <ScrollArea className="modal-body-scroll dns-editor-modal-scroll" contentClassName="modal-body-content dns-editor-modal-content" ariaLabel={modalTitle}>
-            {isServer ? (
-              <div className="dns-editor-form-grid">
-                <label className="dns-field dns-field-wide">
-                  <span>Address</span>
-                  <input autoFocus value={draft.address ?? ''} placeholder="1.1.1.1 or https://dns.example/dns-query" onChange={(event) => updateModalServer('address', event.target.value, { deleteEmpty: true })} />
-                </label>
-                <label className="dns-field"><span>Port</span><input type="number" min="0" max="65535" value={draft.port ?? ''} placeholder="53" onChange={(event) => updateModalServerNumber('port', event.target.value)} /></label>
-                <label className="dns-field"><span>Rule tag</span><input value={draft.tag ?? ''} placeholder="cloudflare" onChange={(event) => updateModalServer('tag', event.target.value, { deleteEmpty: true })} /></label>
-                <label className="dns-field"><span>Client IP / ECS</span><input value={draft.clientIp ?? ''} placeholder={config?.clientIp || '10.0.0.1'} onChange={(event) => updateModalServer('clientIp', event.target.value, { deleteEmpty: true })} /><small>Applies to ECS-capable queries whenever this server is selected.</small></label>
-                <QueryStrategyField value={draft.queryStrategy} onChange={(value) => updateModalServer('queryStrategy', value, { deleteEmpty: true })} />
-                <label className="dns-field"><span>Timeout (ms)</span><input type="number" min="0" value={draft.timeoutMs ?? ''} placeholder="2000" onChange={(event) => updateModalServerNumber('timeoutMs', event.target.value)} /></label>
-                <label className="dns-field"><span>Serve expired TTL</span><input type="number" min="0" value={draft.serveExpiredTTL ?? ''} placeholder={String(config?.serveExpiredTTL ?? 0)} onChange={(event) => updateModalServerNumber('serveExpiredTTL', event.target.value)} /></label>
-                <OptionalBooleanField label="Disable cache" value={draft.disableCache} onChange={(value) => updateModalServer('disableCache', value)} />
-                <OptionalBooleanField label="Serve stale" value={draft.serveStale} onChange={(value) => updateModalServer('serveStale', value)} />
-                <OptionalBooleanField label="Optimistic cache" value={draft.optimisticCache} onChange={(value) => updateModalServer('optimisticCache', value)} />
-                <label className="dns-field dns-field-list"><span>Domain rules</span><textarea className="dns-editor-textarea" rows="4" value={dnsListToText([...dnsTextToList(draft.domains), ...dnsTextToList(draft.domain)])} placeholder={'domain:example.com\nfull:www.example.com\ngeosite:cn'} onChange={(event) => setServerList('domains', 'domain', event.target.value)} /></label>
-                <label className="dns-field dns-field-list"><span>Expected IP rules</span><textarea className="dns-editor-textarea" rows="4" value={dnsListToText(dnsServerSummary(draft).expectedIPs)} placeholder={'geoip:cn\n10.0.0.0/8\n*'} onChange={(event) => setServerList('expectedIPs', 'expectIPs', event.target.value)} /></label>
-                <label className="dns-field dns-field-list"><span>Unexpected IP rules</span><textarea className="dns-editor-textarea" rows="4" value={dnsListToText(draft.unexpectedIPs)} placeholder={'geoip:private\n*'} onChange={(event) => setServerList('unexpectedIPs', null, event.target.value)} /></label>
-                <label className="dns-field dns-field-list"><span>Outbound tags</span><textarea className="dns-editor-textarea" rows="4" value={dnsListToText(dnsServerSummary(draft).outboundTags)} placeholder={'direct\nproxy'} onChange={(event) => setServerList('outboundTags', 'outboundTag', event.target.value)} /></label>
-                <div className="dns-toggle-grid compact dns-modal-toggle-grid">
-                  <ToggleField label="Skip fallback" hint="Keep this server out of the fallback list. Matching domain rules can still select it." checked={draft.skipFallback} onChange={(value) => updateModalServer('skipFallback', value)} />
-                  <ToggleField label="Final query" hint="Stop adding candidates after this server." checked={draft.finalQuery} onChange={(value) => updateModalServer('finalQuery', value)} />
-                </div>
-              </div>
-            ) : (
-              <div className="dns-host-modal-form">
-                <label className="dns-field">
-                  <span>Domain rule</span>
-                  <input autoFocus value={modal.name} placeholder="domain:example.com" onChange={(event) => setModal((current) => current?.type === 'host' ? { ...current, name: event.target.value } : current)} />
-                </label>
-                <DnsHostTargetsEditor value={modal.targets} disabled={configDnsSaving} onChange={(targets) => setModal((current) => current?.type === 'host' ? { ...current, targets } : current)} />
-              </div>
-            )}
-          </ScrollArea>
-          <div className="modal-fixed-footer dns-editor-modal-footer">
-            <span className="status" role="status">{modalStatus}</span>
-            <div className="confirm-actions">
-              <button className="ghost small" type="button" onClick={closeModal} disabled={configDnsSaving}>Cancel</button>
-              <button className="primary small" type="button" onClick={isServer ? saveServerModal : saveHostModal} disabled={configDnsSaving}>Save</button>
+        {isServer ? (
+          <div className="dns-editor-form-grid">
+            <label className="form-field dns-field-wide">
+              <span>Address</span>
+              <input autoFocus value={draft.address ?? ''} placeholder="1.1.1.1 or https://dns.example/dns-query" onChange={(event) => updateModalServer('address', event.target.value, { deleteEmpty: true })} />
+            </label>
+            <label className="form-field"><span>Port</span><input type="number" min="0" max="65535" value={draft.port ?? ''} placeholder="53" onChange={(event) => updateModalServerNumber('port', event.target.value)} /></label>
+            <label className="form-field"><span>Rule tag</span><input value={draft.tag ?? ''} placeholder="cloudflare" onChange={(event) => updateModalServer('tag', event.target.value, { deleteEmpty: true })} /></label>
+            <label className="form-field"><span>Client IP / ECS</span><input value={draft.clientIp ?? ''} placeholder={config?.clientIp || '10.0.0.1'} onChange={(event) => updateModalServer('clientIp', event.target.value, { deleteEmpty: true })} /><small>Applies to ECS-capable queries whenever this server is selected.</small></label>
+            <QueryStrategyField value={draft.queryStrategy} onChange={(value) => updateModalServer('queryStrategy', value, { deleteEmpty: true })} />
+            <label className="form-field"><span>Timeout (ms)</span><input type="number" min="0" value={draft.timeoutMs ?? ''} placeholder="2000" onChange={(event) => updateModalServerNumber('timeoutMs', event.target.value)} /></label>
+            <label className="form-field"><span>Serve expired TTL</span><input type="number" min="0" value={draft.serveExpiredTTL ?? ''} placeholder={String(config?.serveExpiredTTL ?? 0)} onChange={(event) => updateModalServerNumber('serveExpiredTTL', event.target.value)} /></label>
+            <OptionalBooleanField label="Disable cache" value={draft.disableCache} onChange={(value) => updateModalServer('disableCache', value)} />
+            <OptionalBooleanField label="Serve stale" value={draft.serveStale} onChange={(value) => updateModalServer('serveStale', value)} />
+            <OptionalBooleanField label="Optimistic cache" value={draft.optimisticCache} onChange={(value) => updateModalServer('optimisticCache', value)} />
+            <label className="form-field dns-field-list"><span>Domain rules</span><textarea rows="4" value={dnsListToText([...dnsTextToList(draft.domains), ...dnsTextToList(draft.domain)])} placeholder={'domain:example.com\nfull:www.example.com\ngeosite:cn'} onChange={(event) => setServerList('domains', 'domain', event.target.value)} /></label>
+            <label className="form-field dns-field-list"><span>Expected IP rules</span><textarea rows="4" value={dnsListToText(dnsServerSummary(draft).expectedIPs)} placeholder={'geoip:cn\n10.0.0.0/8\n*'} onChange={(event) => setServerList('expectedIPs', 'expectIPs', event.target.value)} /></label>
+            <label className="form-field dns-field-list"><span>Unexpected IP rules</span><textarea rows="4" value={dnsListToText(draft.unexpectedIPs)} placeholder={'geoip:private\n*'} onChange={(event) => setServerList('unexpectedIPs', null, event.target.value)} /></label>
+            <label className="form-field dns-field-list"><span>Outbound tags</span><textarea rows="4" value={dnsListToText(dnsServerSummary(draft).outboundTags)} placeholder={'direct\nproxy'} onChange={(event) => setServerList('outboundTags', 'outboundTag', event.target.value)} /></label>
+            <div className="dns-toggle-grid dns-modal-toggle-grid">
+              <ToggleField label="Skip fallback" hint="Keep this server out of the fallback list. Matching domain rules can still select it." checked={draft.skipFallback} onChange={(value) => updateModalServer('skipFallback', value)} />
+              <ToggleField label="Final query" hint="Stop adding candidates after this server." checked={draft.finalQuery} onChange={(value) => updateModalServer('finalQuery', value)} />
             </div>
           </div>
-        </div>
-      </div>,
-      document.body
+        ) : (
+          <div className="dns-host-modal-form">
+            <label className="form-field">
+              <span>Domain rule</span>
+              <input autoFocus value={modal.name} placeholder="domain:example.com" onChange={(event) => setModal((current) => current?.type === 'host' ? { ...current, name: event.target.value } : current)} />
+            </label>
+            <DnsHostTargetsEditor value={modal.targets} disabled={saving} onChange={(targets) => setModal((current) => current?.type === 'host' ? { ...current, targets } : current)} />
+          </div>
+        )}
+      </Dialog>
     );
   };
 
@@ -707,93 +603,73 @@ export function DnsEditorCard({
           <p>Unknown and newly introduced DNS fields remain available here.</p>
           <p>{CONFIG_JSON5_HINT}</p>
         </div>
-        <button className="ghost small" type="button" onClick={formatDnsEditor} disabled={configDnsSaving}>Format JSON5</button>
+        <button className="ghost" type="button" onClick={editor.format} disabled={saving}>Format JSON5</button>
       </div>
-      <div className="rules-modal-editor config-json-editor dns-advanced-editor">
-        <CodeMirror
-          value={configDnsText}
-          minHeight="320px"
-          theme={githubLight}
-          extensions={CONFIG_JSON5_EXTENSIONS}
-          onChange={(value) => {
-            setConfigDnsText(value);
-            setConfigDnsDirty(true);
-            if (configDnsStatus && !isFailedStatusText(configDnsStatus)) setConfigDnsStatus('');
-          }}
-          aria-label="Edit DNS config JSON5"
-        />
-      </div>
+      <Json5Editor
+        value={text}
+        onChange={(value) => changeText(value)}
+        disabled={saving}
+        label="Edit DNS config JSON5"
+      />
     </div>
   );
 
-  const sections = [
-    ['servers', 'Server rules', servers.length],
-    ['hosts', 'Hosts', Object.keys(hosts).length],
-    ['global', 'Global settings', null],
-    ['advanced', 'Advanced JSON5', null]
-  ];
-
   return (
-    <>
-    <section className="group-card dns-visual-editor" aria-labelledby="dns-list-heading">
+    <div className="group-card dns-visual-editor">
       <div className="group-header">
         <div>
-          <h3 id="dns-list-heading">DNS list</h3>
-          {dnsConfigReady ? <p className="group-meta">Total {servers.length}</p> : null}
+          <h3>DNS list</h3>
+          {path ? <p className="group-meta mono">Config: {path}</p> : null}
         </div>
-        <div className="rules-editor-actions">
-          <button className="ghost small" type="button" onClick={() => loadDnsConfig(apiBase).catch(() => {})} disabled={configDnsSaving || hotReloadBusy}>Reload config</button>
-          <button className="ghost small" type="button" onClick={resetDnsEditor} disabled={!dnsConfigReady || !configDnsDirty || configDnsSaving}>Reset</button>
-          <button className="primary small" type="button" onClick={saveDnsConfig} disabled={!dnsConfigReady || !configDnsDirty || configDnsSaving || hotReloadBusy || Boolean(validationError)}>
-            {configDnsSaving ? 'Saving...' : 'Save DNS'}
+        <div className="group-actions">
+          {dirty ? <span className="meta-pill">Unsaved changes</span> : null}
+          <button className="ghost" type="button" onClick={reload} disabled={saving || hotReloadBusy}>Reload config</button>
+          <button className="ghost" type="button" onClick={editor.reset} disabled={!ready || !dirty || saving}>Reset</button>
+          <button className="primary" type="button" onClick={editor.save} disabled={!ready || !dirty || saving || hotReloadBusy || Boolean(validationError)}>
+            {saving ? 'Saving...' : 'Save DNS'}
           </button>
-          {dnsConfigReady && section === 'servers' ? (
-            <button className="primary small" type="button" onClick={() => openServerModal()} disabled={configDnsSaving || !config}>Add server</button>
+        </div>
+      </div>
+      <SectionList
+        section={editor}
+        onRetry={reload}
+      >
+        <StatusText text={status} danger={isFailedStatusText(status)} />
+        <div className="dns-editor-section-title">
+          <ViewToggle
+            label="DNS editor sections"
+            value={section}
+            onChange={selectSection}
+            options={[
+              { value: 'servers', label: `Server rules (${servers.length})` },
+              { value: 'hosts', label: `Hosts (${Object.keys(hosts).length})` },
+              { value: 'global', label: 'Global settings' },
+              { value: 'advanced', label: 'Advanced JSON5' }
+            ]}
+          />
+          {section === 'servers' ? (
+            <button className="primary" type="button" onClick={() => openServerModal()} disabled={saving || !config}>Add server</button>
           ) : null}
         </div>
-      </div>
-      <div className="config-editor-meta">
-        <StatusText text={configDnsStatus} danger={isFailedStatusText(configDnsStatus)} />
-        {dnsConfigReady && configDnsPath ? <span className="status">Config: {configDnsPath}</span> : null}
-        {dnsConfigReady && configDnsDirty ? <span className="status dns-unsaved-pill">Unsaved changes</span> : null}
-      </div>
-      {!dnsConfigReady ? <EmptyState small message="Load the DNS configuration for this core to view and edit its rules." /> : (
-      <>
-      <div className="dns-editor-tabs" role="tablist" aria-label="DNS editor sections">
-        {sections.map(([key, label, count]) => (
-          <button
-            className={`dns-editor-tab${section === key ? ' active' : ''}`}
-            type="button"
-            role="tab"
-            aria-selected={section === key}
-            onClick={() => selectSection(key)}
-            key={key}
-          >
-            {label}{count === null ? '' : ` (${count})`}
-          </button>
-        ))}
-      </div>
-      {!parsed.error && validationError ? (
-        <div className="dns-editor-error">
-          <strong>DNS configuration needs attention</strong>
-          <span>{validationError}</span>
-          <button className="ghost small" type="button" onClick={() => selectSection('servers')}>Review rules</button>
-        </div>
-      ) : null}
-      {parsed.error && section !== 'advanced' ? (
-        <div className="dns-editor-error">
-          <strong>Visual editor paused</strong>
-          <span>{parsed.error}</span>
-          <button className="ghost small" type="button" onClick={() => selectSection('advanced')}>Open Advanced JSON5</button>
-        </div>
-      ) : section === 'global' ? renderGlobalSettings()
-        : section === 'hosts' ? renderHosts()
-          : section === 'advanced' ? renderAdvanced()
-            : renderServers()}
-      </>
-      )}
-    </section>
-    {dnsConfigReady ? renderEditorModal() : null}
-    </>
+        {!parsed.error && validationError ? (
+          <div className="dns-editor-error">
+            <strong>DNS configuration needs attention</strong>
+            <span>{validationError}</span>
+            <button className="ghost" type="button" onClick={() => selectSection('servers')}>Review rules</button>
+          </div>
+        ) : null}
+        {parsed.error && section !== 'advanced' ? (
+          <div className="dns-editor-error">
+            <strong>Visual editor paused</strong>
+            <span>{parsed.error}</span>
+            <button className="ghost" type="button" onClick={() => selectSection('advanced')}>Open Advanced JSON5</button>
+          </div>
+        ) : section === 'global' ? renderGlobalSettings()
+          : section === 'hosts' ? renderHosts()
+            : section === 'advanced' ? renderAdvanced()
+              : renderServers()}
+        {renderEditorModal()}
+      </SectionList>
+    </div>
   );
 }

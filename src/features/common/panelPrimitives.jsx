@@ -1,27 +1,6 @@
-import { createContext, useContext, useRef } from 'react';
+import { useRef, useState } from 'react';
+import { joinClassNames } from './classNames.js';
 import { ScrollArea } from './ScrollArea';
-
-const LocalEditActionsContext = createContext({
-  hasLocalRoutingDraft: false,
-  discardRoutingDraftBusy: false,
-  discardRoutingDraft: null
-});
-
-export function LocalEditActionsProvider({ value, children }) {
-  return (
-    <LocalEditActionsContext.Provider value={value || {}}>
-      {children}
-    </LocalEditActionsContext.Provider>
-  );
-}
-
-export function useLocalEditActions() {
-  return useContext(LocalEditActionsContext);
-}
-
-export function joinClassNames(...names) {
-  return names.filter(Boolean).join(' ');
-}
 
 export function PanelHeader({
   title,
@@ -128,7 +107,7 @@ export function HeaderSearchInput({
   onChange,
   placeholder,
   ariaLabel,
-  className = 'connections-search'
+  className = 'search-field'
 }) {
   return (
     <ClearableTextInput
@@ -143,48 +122,44 @@ export function HeaderSearchInput({
   );
 }
 
-export function EmptyState({
-  title = '',
-  message = '',
-  small = false,
-  className = ''
-}) {
-  const emptyClassName = joinClassNames('empty-state', small ? 'small' : '', className);
+export function EmptyState({ message }) {
   return (
-    <div className={emptyClassName}>
-      {title ? <h3>{title}</h3> : null}
-      {message ? <p>{message}</p> : null}
+    <div className="empty-state">
+      <p>{message}</p>
     </div>
   );
 }
 
-// Undo for browser-stored draft edits; defaults to the routing draft from context.
-export function DraftUndoButton({
-  draftVisible,
-  draftBusy,
-  onUndoDraft,
-  undoDraftLabel = 'Undo',
-  undoDraftBusyLabel = 'Undoing...',
-  undoDraftTitle = 'Discard unsaved browser draft edits'
-}) {
-  const {
-    hasLocalRoutingDraft = false,
-    discardRoutingDraftBusy = false,
-    discardRoutingDraft = null
-  } = useLocalEditActions();
-  const showUndo = typeof draftVisible === 'boolean' ? draftVisible : hasLocalRoutingDraft;
-  const undoBusy = typeof draftBusy === 'boolean' ? draftBusy : discardRoutingDraftBusy;
-  const undoHandler = typeof onUndoDraft === 'function' ? onUndoDraft : discardRoutingDraft;
+/**
+ * Body of a card that lists a section of the config. Until the section was
+ * read once it stays blank; afterwards what is known stays on screen, also
+ * while it is read again.
+ */
+export function SectionList({ section, onRetry, empty, isEmpty, children }) {
+  if (!section.ready) {
+    return section.error ? (
+      <div className="empty-state" role="alert">
+        <p className="status-danger">{section.error}</p>
+        <button className="ghost" type="button" onClick={onRetry}>Try again</button>
+      </div>
+    ) : <div className="pending-state" aria-busy="true" />;
+  }
+  return isEmpty ? <EmptyState message={empty} /> : children;
+}
 
+/** Drops the edits of a section that only this browser has so far. */
+export function DraftUndoButton({ section, onDiscard, title = 'Discard unsaved browser draft edits' }) {
+  const [busy, setBusy] = useState(false);
+  if (!section.hasDraft && !busy) return null;
+  const discard = async () => {
+    setBusy(true);
+    await onDiscard();
+    setBusy(false);
+  };
   return (
-    <UndoLocalChangesButton
-      visible={showUndo}
-      busy={undoBusy}
-      onClick={undoHandler}
-      label={undoDraftLabel}
-      busyLabel={undoDraftBusyLabel}
-      title={undoDraftTitle}
-    />
+    <button type="button" className="ghost undo-draft-button" onClick={discard} disabled={busy} title={title}>
+      {busy ? 'Undoing...' : 'Undo'}
+    </button>
   );
 }
 
@@ -221,29 +196,6 @@ export function HotReloadIconButton({ ready = false, busy = false, onClick }) {
         <path d="M6.4 20.6V17H10" />
         <path d="M12.9 8.6 10.4 12.4h3.2l-2.5 3.8" strokeWidth="1.7" />
       </svg>
-    </button>
-  );
-}
-
-export function UndoLocalChangesButton({
-  visible = false,
-  busy = false,
-  onClick,
-  label = 'Undo',
-  busyLabel = 'Undoing...',
-  title = 'Discard unsaved browser draft edits'
-}) {
-  if (!visible) return null;
-
-  return (
-    <button
-      type="button"
-      className="ghost small undo-draft-button"
-      onClick={onClick}
-      disabled={busy}
-      title={title}
-    >
-      {busy ? busyLabel : label}
     </button>
   );
 }

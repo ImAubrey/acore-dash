@@ -1,176 +1,97 @@
-import { formatConnectionCount } from '../common/formatConnectionCount';
-import React from 'react';
-import {
-  EmptyState,
-  DraftUndoButton,
-  PanelHeader
-} from '../common/panelPrimitives';
-import {
-  ConnectionsIcon,
-  DownloadIcon,
-  EditIcon,
-  InfoIcon,
-  TrashIcon,
-  UploadIcon
-} from '../connections/actionIcons';
+import { EntityActions, EntityCard, TrafficBadge } from '../common/EntityCard';
+import { PanelHeader, SectionList } from '../common/panelPrimitives';
+import { useTagTraffic } from '../connections/tagTraffic';
 import { DnsEditorCard } from './DnsEditorCard';
-import { CONNECTION_ACTIVITY_SCALE, getRateActivity } from '../../dashboardShared';
 
-export function InboundsPanel(props) {
-  const {
-    configInboundsStatus,
-    isFailedStatusText,
-    loadInboundsConfig,
-    apiBase,
-    openRulesModal,
-    configInboundsPath,
-    configInbounds,
-    inboundStatsByTag,
-    formatRate,
-    openInfoModal,
-    openDeleteConfirm,
-    dnsEditorProps
-  } = props;
+const describeEndpoint = (inbound) => {
+  const listen = String(inbound?.listen || '').trim();
+  const port = String(inbound?.port ?? '').trim();
+  if (!listen && !port) return '';
+  return `${listen || '0.0.0.0'}${port ? `:${port}` : ''}`;
+};
 
+const describeSniffing = (sniffing, zh) => {
+  if (sniffing?.enabled !== true) return zh ? '嗅探关闭' : 'sniffing off';
+  if (sniffing.routeOnly) return zh ? '嗅探 · 仅路由' : 'sniffing · route only';
+  return zh ? '嗅探 · 允许改写' : 'sniffing · override allowed';
+};
+
+export function InboundsPanel({
+  uiLanguage,
+  section,
+  reloadSection,
+  connections,
+  dnsEditor,
+  hotReloadBusy,
+  openRulesModal,
+  openDeleteConfirm,
+  openInfoModal
+}) {
+  const zh = uiLanguage === 'zh';
+  const { inbounds } = section.value;
+  const trafficByTag = useTagTraffic(connections, 'inboundTag');
 
   return (
-    <section className="panel inbounds" style={{ '--delay': '0.16s' }}>
+    <section className="panel">
       <PanelHeader
         title="Inbounds"
         actions={(
-          <>
-          <button
-            className="ghost small"
-            onClick={() => {
-              loadInboundsConfig(apiBase).catch(() => {});
-            }}
-          >
-            Reload config
-          </button>
-          <DraftUndoButton />
-          <button
-            className="primary small"
-            onClick={() => openRulesModal('inbound', 'insert')}
-          >
-            Add inbound
-          </button>
-          </>
+          <button className="ghost" type="button" onClick={() => reloadSection('inbounds')}>Reload config</button>
         )}
       />
-      <div className="inbounds-page-body">
+      <div className="section-grid">
         <div className="group-card">
           <div className="group-header">
             <div>
               <h3>Inbound list</h3>
-              <p className="group-meta">Total {configInbounds.length}</p>
+              {section.path ? <p className="group-meta mono">Config: {section.path}</p> : null}
+            </div>
+            <div className="group-actions">
+              <button className="primary" type="button" disabled={!section.ready} onClick={() => openRulesModal('inbound', 'insert')}>
+                Add inbound
+              </button>
             </div>
           </div>
-          {configInbounds.length === 0 ? (
-            <EmptyState small message="No inbounds configured." />
-          ) : (
-            <div className="outbound-grid inbound-list-grid">
-              {configInbounds.map((inbound, index) => {
+          <SectionList
+            section={section}
+            onRetry={() => reloadSection('inbounds')}
+            isEmpty={inbounds.length === 0}
+            empty="No inbounds configured."
+          >
+            <div className="entity-list">
+              {inbounds.map((inbound, index) => {
                 const tag = String(inbound?.tag || '').trim();
-                const protocol = String(inbound?.protocol || '').trim() || 'unknown';
-                const listen = String(inbound?.listen || '').trim();
-                const portRaw = inbound?.port;
-                const port = (portRaw === 0 || portRaw) ? String(portRaw).trim() : '';
-                const endpoint = listen || port ? `${listen || '0.0.0.0'}${port ? `:${port}` : ''}` : '';
-                const sniffingEnabled = inbound?.sniffing?.enabled === true;
-                const clients = Array.isArray(inbound?.settings?.clients) ? inbound.settings.clients.length : 0;
-                const key = `${tag || protocol || 'inbound'}-${index}`;
-                const trafficStats = tag && inboundStatsByTag ? inboundStatsByTag.get(tag) : null;
-                const connectionCount = trafficStats?.connections || 0;
-                const uploadRate = trafficStats?.uploadRate || 0;
-                const downloadRate = trafficStats?.downloadRate || 0;
-                const formatInboundRate = typeof formatRate === 'function'
-                  ? formatRate
-                  : (value) => `${Math.max(0, Number(value) || 0)} B/s`;
-                const uploadLabel = formatInboundRate(uploadRate);
-                const downloadLabel = formatInboundRate(downloadRate);
-                const trafficActivity = getRateActivity(
-                  { upload: uploadRate, download: downloadRate },
-                  CONNECTION_ACTIVITY_SCALE,
-                  connectionCount
-                );
+                const endpoint = describeEndpoint(inbound);
+                const clients = inbound?.settings?.clients?.length || 0;
                 return (
-                  <div className="outbound-card" key={key}>
-                    <div className="outbound-info">
-                      <div className="outbound-title">
-                        <span className="rule-index">{index + 1}</span>
-                        <h3>{tag || '(no tag)'}</h3>
-                      </div>
-                      <p>{protocol}</p>
-                      {endpoint ? <p className="group-meta mono">{endpoint}</p> : null}
-                    </div>
-                    <div className="outbound-side">
-                      <div className="outbound-meta">
-                        {endpoint ? (
-                          <span className="meta-pill" title={endpoint}>{endpoint}</span>
-                        ) : (
-                          <span className="meta-pill">no listen/port</span>
-                        )}
-                        <span className="meta-pill">
-                          {!sniffingEnabled ? 'sniffing off' : inbound.sniffing.routeOnly
-                            ? (props.uiLanguage === 'zh' ? '嗅探 · 仅路由' : 'sniffing · route only')
-                            : (props.uiLanguage === 'zh' ? '嗅探 · 允许改写' : 'sniffing · override allowed')}
-                        </span>
-                        {clients > 0 ? <span className="meta-pill">{`${clients} clients`}</span> : null}
-                      </div>
-                      <div className="outbound-actions">
-                        <span
-                          className="meta-pill outbound-traffic-bundle"
-                          style={{ '--activity': String(trafficActivity) }}
-                          title={`${connectionCount} connections | Upload ${uploadLabel} | Download ${downloadLabel}`}
-                        >
-                          <span className="outbound-traffic-item outbound-traffic-count">
-                            <ConnectionsIcon />
-                            <span className="outbound-traffic-value">{formatConnectionCount(connectionCount)}</span>
-                          </span>
-                          <span className="outbound-traffic-separator" aria-hidden="true" />
-                          <span className="outbound-traffic-item outbound-traffic-upload">
-                            <UploadIcon />
-                            <span className="outbound-traffic-value">{uploadLabel}</span>
-                          </span>
-                          <span className="outbound-traffic-separator" aria-hidden="true" />
-                          <span className="outbound-traffic-item outbound-traffic-download">
-                            <DownloadIcon />
-                            <span className="outbound-traffic-value">{downloadLabel}</span>
-                          </span>
-                        </span>
-                        <button
-                          className="action-icon-button action-icon-info"
-                          onClick={() => openInfoModal(`Inbound: ${tag || '(no tag)'}`, inbound || null)}
-                          title="Info"
-                          aria-label={`Info for inbound ${tag || index + 1}`}
-                        >
-                          <InfoIcon />
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-danger"
-                          onClick={() => openDeleteConfirm('inbound', index)}
-                          title="Delete"
-                          aria-label={`Delete inbound ${tag || index + 1}`}
-                        >
-                          <TrashIcon />
-                        </button>
-                        <button
-                          className="action-icon-button action-icon-edit"
-                          onClick={() => openRulesModal('inbound', 'edit', index, index, inbound)}
-                          title="Edit"
-                          aria-label={`Edit inbound ${tag || index + 1}`}
-                        >
-                          <EditIcon />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
+                  <EntityCard
+                    key={`${tag || inbound?.protocol || 'inbound'}-${index}`}
+                    index={index + 1}
+                    title={tag || '(no tag)'}
+                    tags={[describeSniffing(inbound?.sniffing, zh), clients > 0 && `${clients} clients`]}
+                    actions={(
+                      <EntityActions
+                        label={`inbound ${tag || index + 1}`}
+                        onInfo={() => openInfoModal(`Inbound: ${tag || '(no tag)'}`, inbound || null)}
+                        onDelete={() => openDeleteConfirm('inbound', index)}
+                        onEdit={() => openRulesModal('inbound', 'edit', { index })}
+                      >
+                        <TrafficBadge stats={trafficByTag.get(tag)} />
+                      </EntityActions>
+                    )}
+                  >
+                    <p>
+                      {String(inbound?.protocol || '').trim() || 'unknown'}
+                      {' · '}
+                      <span className="mono">{endpoint || 'no listen/port'}</span>
+                    </p>
+                  </EntityCard>
                 );
               })}
             </div>
-          )}
+          </SectionList>
         </div>
-        <DnsEditorCard {...dnsEditorProps} uiLanguage={props.uiLanguage} openInfoModal={openInfoModal} />
+        <DnsEditorCard editor={dnsEditor} uiLanguage={uiLanguage} hotReloadBusy={hotReloadBusy} openInfoModal={openInfoModal} />
       </div>
     </section>
   );

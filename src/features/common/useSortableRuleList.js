@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import { joinClassNames } from './classNames.js';
 
 const getOrderKey = (item) => {
   try {
@@ -124,17 +125,27 @@ export function useSortableRuleList({ onReorder } = {}) {
     onReorder?.(fromIndex, index, position);
   }, [clearDragState, draggedIndex, getDropPosition, onReorder]);
 
-  const getDropPositionForIndex = useCallback((index) => (
-    dropTarget?.index === index ? dropTarget.position : ''
-  ), [dropTarget]);
+  /** Props of a row that can be dropped on. */
+  const getRowProps = (index) => ({
+    className: joinClassNames(
+      'rule-item-sortable',
+      draggedIndex === index ? 'rule-item-dragging' : '',
+      dropTarget?.index === index ? `rule-item-drop-${dropTarget.position}` : ''
+    ),
+    onDragOver: (event) => handleDragOver(event, index),
+    onDragLeave: () => handleDragLeave(index),
+    onDrop: (event) => handleDrop(event, index)
+  });
 
-  return {
-    draggedIndex,
-    clearDragState,
-    handleDragStart,
-    handleDragOver,
-    handleDragLeave,
-    handleDrop,
-    getDropPositionForIndex
-  };
+  /** Props of the number of a row, by which it is dragged. */
+  const getHandleProps = (index, label, { moved = false, disabled = false } = {}) => ({
+    className: joinClassNames('rule-index', 'rule-drag-handle', moved ? 'rule-index-warning' : ''),
+    draggable: !disabled,
+    title: 'Drag to reorder',
+    'aria-label': `Drag ${label} ${index + 1}`,
+    onDragStart: (event) => handleDragStart(event, index),
+    onDragEnd: clearDragState
+  });
+
+  return { getRowProps, getHandleProps };
 }

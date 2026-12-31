@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { HistoryPopover } from './HistoryPopover';
 import {
   dayKey,
@@ -142,7 +142,7 @@ function RangeCalendar({ draft, onChange, minMs, close, t, locale }) {
           {t('结束时间', 'End time')}
           <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value || '23:59')} />
         </label>
-        <button type="button" className="primary small" disabled={!start || invalid} onClick={apply}>
+        <button type="button" className="primary" disabled={!start || invalid} onClick={apply}>
           {t('应用', 'Apply')}
         </button>
       </div>
@@ -164,9 +164,9 @@ export function HistoryRangePicker({ draft, onChange, minMs = 0, zh, t }) {
   }
   return (
     <div className="history-range">
-      <span className="history-range-caption">{t('时间范围', 'Time range')}</span>
+      <span>{t('时间范围', 'Time range')}</span>
       <HistoryPopover
-        className="ghost small history-range-trigger"
+        className="ghost history-range-trigger"
         title={t('时间范围', 'Time range')}
         label={
           <>

@@ -21,85 +21,49 @@ export function resolveTopbarLayout({
   };
 }
 
-function getTopbarContentWidth(nav) {
-  if (!nav || typeof window === 'undefined') return 0;
-  const style = window.getComputedStyle(nav);
-  const gap = Number.parseFloat(style.columnGap || style.gap || '0') || 0;
-  const paddingLeft = Number.parseFloat(style.paddingLeft || '0') || 0;
-  const paddingRight = Number.parseFloat(style.paddingRight || '0') || 0;
-  const links = Array.from(nav.children);
-  const linksWidth = links.reduce((sum, element) => {
-    return sum + element.getBoundingClientRect().width;
-  }, 0);
-
-  return Math.ceil(linksWidth + Math.max(links.length - 1, 0) * gap + paddingLeft + paddingRight);
-}
-
-export function useTopbarLayout(resetKey) {
-  const wrapRef = React.useRef(null);
+/**
+ * Decides whether the page links stand in the topbar or behind a menu button.
+ * The links are always measured in the expanded layout: measured in the
+ * compact one, a topbar that collapsed once would never expand again.
+ * Measuring and restoring happen before the browser paints.
+ */
+export function useTopbarLayout() {
+  const barRef = React.useRef(null);
   const navRef = React.useRef(null);
-  const layoutRef = React.useRef(resolveTopbarLayout());
-  const lastNavContentWidthRef = React.useRef(0);
-  const [layout, setLayout] = React.useState(layoutRef.current);
-
-  const updateLayout = React.useCallback(() => {
-    if (typeof window === 'undefined') return;
-
-    const wrap = wrapRef.current;
-    const nav = navRef.current;
-    const containerWidth = wrap?.clientWidth || 0;
-    const measuredNavWidth = layoutRef.current.collapsed ? 0 : getTopbarContentWidth(nav);
-
-    if (measuredNavWidth > 0) {
-      lastNavContentWidthRef.current = measuredNavWidth;
-    }
-
-    const nextLayout = resolveTopbarLayout({
-      viewportWidth: window.innerWidth || document.documentElement?.clientWidth || 0,
-      containerWidth,
-      navContentWidth: measuredNavWidth || lastNavContentWidthRef.current
-    });
-
-    if (
-      layoutRef.current.collapsed !== nextLayout.collapsed
-      || layoutRef.current.aligned !== nextLayout.aligned
-    ) {
-      layoutRef.current = nextLayout;
-      setLayout(nextLayout);
-    }
-  }, []);
+  const [collapsed, setCollapsed] = React.useState(() => (
+    typeof window !== 'undefined' && window.innerWidth < COLLAPSE_VIEWPORT_WIDTH
+  ));
 
   React.useLayoutEffect(() => {
-    updateLayout();
-  });
-
-  React.useEffect(() => {
-    updateLayout();
-    const frame = window.requestAnimationFrame(updateLayout);
-    const resizeObserver = typeof ResizeObserver === 'undefined'
-      ? null
-      : new ResizeObserver(updateLayout);
-
-    if (resizeObserver) {
-      if (wrapRef.current) resizeObserver.observe(wrapRef.current);
-      if (navRef.current) resizeObserver.observe(navRef.current);
-    }
-
-    window.addEventListener('resize', updateLayout);
-    window.visualViewport?.addEventListener('resize', updateLayout);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      resizeObserver?.disconnect();
-      window.removeEventListener('resize', updateLayout);
-      window.visualViewport?.removeEventListener('resize', updateLayout);
+    const measure = () => {
+      const bar = barRef.current;
+      const nav = navRef.current;
+      if (!bar || !nav) return;
+      const viewportWidth = window.innerWidth;
+      let next = resolveTopbarLayout({ viewportWidth });
+      if (!next.collapsed) {
+        const compact = bar.classList.contains('is-compact');
+        bar.classList.remove('is-compact');
+        next = resolveTopbarLayout({
+          viewportWidth,
+          containerWidth: nav.parentElement.clientWidth,
+          navContentWidth: Math.ceil(nav.scrollWidth)
+        });
+        if (compact) bar.classList.add('is-compact');
+      }
+      setCollapsed(next.collapsed);
     };
-  }, [resetKey, updateLayout]);
 
-  return {
-    wrapRef,
-    navRef,
-    collapsed: layout.collapsed,
-    aligned: layout.aligned
-  };
+    measure();
+    window.addEventListener('resize', measure);
+    // The links get their final width when the web font arrives.
+    document.fonts?.ready.then(measure);
+    document.fonts?.addEventListener?.('loadingdone', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      document.fonts?.removeEventListener?.('loadingdone', measure);
+    };
+  }, []);
+
+  return { barRef, navRef, collapsed };
 }

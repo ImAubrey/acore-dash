@@ -1,0 +1,122 @@
+/* Settings page: saved servers, connection settings, the main config editor. */
+
+.metrics-history,
+.settings-inline,
+.settings-actions {
+  margin-bottom: 14px;
+}
+
+.settings-inline {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+
+.settings-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.settings-buttons {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.settings-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+/* Saved servers */
+
+.metrics-history {
+  display: grid;
+  gap: 8px;
+}
+
+.metrics-history-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.metrics-history-title {
+  color: var(--muted);
+  font-size: var(--text-s);
+  font-weight: 600;
+}
+
+.metrics-history-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+}
+
+.metrics-history-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface-soft);
+}
+
+.metrics-history-item.active {
+  border-color: var(--blue-line);
+  background: var(--blue-fill);
+}
+
+.metrics-history-top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.metrics-history-entry {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: 5px 8px;
+  border: 1px solid var(--stroke);
+  border-radius: var(--radius-s);
+  background: var(--surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.metrics-history-entry:hover {
+  border-color: var(--blue-line);
+}
+
+.metrics-history-base {
+  font-size: var(--text-s);
+  line-height: 1.2;
+  word-break: break-all;
+}
+
+.metrics-history-keyline {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 6px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.metrics-history-key-value {
+  font-size: inherit;
+  word-break: break-all;
+}
+
+.metrics-history-item.active .metrics-history-base,
+.metrics-history-item.active .metrics-history-key-value {
+  color: var(--blue-ink);
+}

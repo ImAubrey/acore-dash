@@ -1,0 +1,146 @@
+/* Design tokens and document defaults. Every other stylesheet takes its
+   colours, radii, type sizes and shadows from here. */
+
+:root {
+  /* Page */
+  --bg-1: #f6efe3;
+  --bg-2: #d7ece8;
+  --bg-3: #f2d9c7;
+  --ink: #1c2b2a;
+  --muted: #516361;
+
+  /* Surfaces, from the page upwards */
+  --surface-soft: rgba(255, 255, 255, 0.62);
+  --card: rgba(255, 255, 255, 0.8);
+  --surface: rgba(255, 255, 255, 0.92);
+  --surface-solid: #fdfcfa;
+  --fill: rgba(28, 43, 42, 0.05);
+  --fill-strong: rgba(28, 43, 42, 0.09);
+  --stroke: rgba(28, 43, 42, 0.12);
+  --stroke-strong: rgba(28, 43, 42, 0.2);
+
+  /* Series colours, used by charts */
+  --accent: #ff6b4a;
+  --accent-2: #2f9aa0;
+  --accent-3: #f2b354;
+  --accent-4: #3b73d4;
+  --accent-5: #7cc57a;
+  --accent-6: #cf8450;
+  --danger: #c7483b;
+
+  /* Tones: one fill, line and text colour for every meaning */
+  --teal-fill: rgba(47, 154, 160, 0.14);
+  --teal-line: rgba(47, 154, 160, 0.42);
+  --teal-ink: #1f6f74;
+  --blue-fill: rgba(59, 115, 212, 0.11);
+  --blue-line: rgba(59, 115, 212, 0.32);
+  --blue-ink: #2e5dab;
+  --red-fill: rgba(199, 72, 59, 0.1);
+  --red-line: rgba(199, 72, 59, 0.36);
+  --red-ink: #9f352c;
+  --amber-fill: rgba(242, 179, 84, 0.2);
+  --amber-line: rgba(207, 143, 50, 0.5);
+  --amber-ink: #875812;
+  --green-fill: rgba(124, 197, 122, 0.2);
+  --green-line: rgba(90, 164, 88, 0.45);
+  --green-ink: #2a6e32;
+  --purple-fill: rgba(133, 95, 190, 0.12);
+  --purple-line: rgba(133, 95, 190, 0.36);
+  --purple-ink: #65448f;
+
+  /* Log lines sit on a dark surface */
+  --log-error: #f44747;
+  --log-warn: #ffb454;
+  --log-info: #3794ff;
+  --log-debug: #b180d7;
+  --log-trace: #4fc1ff;
+  --log-ip: #9cdcfe;
+
+  /* Shape */
+  --radius-xs: 6px;
+  --radius-s: 8px;
+  --radius-m: 10px;
+  --radius-l: 14px;
+
+  /* Type */
+  --sans: "Space Grotesk", sans-serif;
+  --mono: "IBM Plex Mono", monospace;
+  --text-xs: 10px;
+  --text-s: 11px;
+  --text-m: 12px;
+  --text-l: 13px;
+  --text-xl: 15px;
+  --text-2xl: 18px;
+  --caps: 0.06em;
+
+  /* Controls */
+  --control-height: 28px;
+
+  /* Depth */
+  --shadow-panel: 0 14px 30px rgba(28, 43, 42, 0.07);
+  --shadow-float: 0 18px 48px rgba(17, 28, 28, 0.2);
+  --focus-ring: 0 0 0 3px rgba(47, 154, 160, 0.28);
+
+  /* Motion */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-soft: cubic-bezier(0.33, 1, 0.68, 1);
+  --motion-fast: 160ms;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100%;
+  overflow: hidden;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: linear-gradient(140deg, var(--bg-1), var(--bg-2) 45%, var(--bg-3));
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.mono {
+  font-family: var(--mono);
+  font-size: var(--text-m);
+}
+
+.hint {
+  font-size: var(--text-m);
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

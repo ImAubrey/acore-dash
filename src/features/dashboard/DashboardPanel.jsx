@@ -1,213 +1,128 @@
-import { RuntimeCards } from './RuntimeCards';
+import { useMemo } from 'react';
+import { formatBytes, formatRate } from '../../dashboardShared';
 import { formatConnectionCount } from '../common/formatConnectionCount';
-import { TrafficTempoCard } from './TrafficTempoCard';
-import { SessionHealthCard } from './SessionHealthCard';
+import { usePageActive, usePageInterval } from '../common/pageActive';
+import { PanelHeader } from '../common/panelPrimitives';
 import { DnsCacheCard } from './DnsCacheCard';
-import { TopDestinationsCard } from './TopDestinationsCard';
 import { OutboundMixCard } from './OutboundMixCard';
 import { ProtocolSplitCard } from './ProtocolSplitCard';
-import { PanelHeader } from '../common/panelPrimitives';
+import { RuntimeCards } from './RuntimeCards';
+import { SessionHealthCard } from './SessionHealthCard';
+import { StreamPill } from './StreamPill';
+import { TopSourcesCard } from './TopSourcesCard';
+import { TrafficTempoCard } from './TrafficTempoCard';
+import { summarizeTraffic } from './dashboardMetrics';
+import { useRuntimeStatus } from './useRuntimeStatus';
+
+const DNS_CACHE_REFRESH_MS = 5000;
+
+function MetricCard({ label, shortLabel, value, valueTitle, meta, metaTitle, ratio, spark, tone }) {
+  return (
+    <div className="metric-card">
+      <span className="metric-label">
+        <span className="metric-full">{label}</span>
+        <span className="metric-short">{shortLabel}</span>
+      </span>
+      <strong className="metric-value" title={valueTitle}>{value}</strong>
+      <span className="metric-meta" title={metaTitle}>{meta}</span>
+      <div className="meter-bar">
+        <span style={{ transform: `scaleX(${ratio})` }} />
+      </div>
+      {tone ? (
+        <svg className={`sparkline ${tone}`} viewBox="0 0 140 40" aria-hidden="true">
+          <path d={spark} />
+        </svg>
+      ) : null}
+    </div>
+  );
+}
+
+function OverviewCard({ traffic, streamStatus, toggleStream, zh }) {
+  const { speed, average, totalSessions, totalConnections, destinations } = traffic;
+  const groups = formatConnectionCount(totalConnections);
+  return (
+    <section className="panel span-12 snapshot-panel">
+      <PanelHeader
+        title={zh ? '运行概览' : 'Overview'}
+        actions={<StreamPill status={streamStatus} onToggle={toggleStream} />}
+      />
+      <div className="metric-grid">
+        <MetricCard
+          label="Current throughput"
+          shortLabel={zh ? '吞吐量' : 'Speed'}
+          value={formatRate(speed)}
+          meta={`Avg ${formatRate(average)}`}
+          ratio={traffic.utilization}
+          spark={traffic.throughputSpark}
+          tone="accent"
+        />
+        <MetricCard
+          label="Active sessions"
+          shortLabel={zh ? '活动会话' : 'Sessions'}
+          value={formatConnectionCount(totalSessions)}
+          valueTitle={String(totalSessions)}
+          meta={`${groups} active connections`}
+          metaTitle={`${totalConnections} active connections`}
+          ratio={traffic.sessionRatio}
+          spark={traffic.sessionsSpark}
+          tone="teal"
+        />
+        <MetricCard
+          label="Unique destinations"
+          shortLabel={zh ? '目标数' : 'Destinations'}
+          value={formatConnectionCount(destinations)}
+          valueTitle={String(destinations)}
+          meta={`${groups} connection groups · ${formatConnectionCount(totalSessions)} sessions`}
+          metaTitle={`${totalConnections} connection groups · ${totalSessions} sessions`}
+          ratio={traffic.destinationRatio}
+        />
+      </div>
+      <div className="snapshot-summary">
+        <span>{zh ? '平均' : 'Avg'} {formatRate(average)}</span>
+        <span title={String(totalConnections)}>{groups} {zh ? '个连接组' : totalConnections === 1 ? 'group' : 'groups'}</span>
+      </div>
+    </section>
+  );
+}
 
 export function DashboardPanel({
-  runtimeStatus,
+  apiBase,
+  accessKey,
   notify,
   uiLanguage,
-  connStreamLabel,
-  toggleConnStream,
-  connStreamPaused,
-  formatRate,
-  formatBytes,
-  latestSpeed,
-  averageSpeed,
-  utilization,
-  throughputSpark,
-  totalSessions,
-  totalConnections,
-  sessionRatio,
-  sessionsSpark,
-  uniqueDestinations,
+  connections,
+  trafficSamples,
+  streamStatus,
+  toggleStream,
   outbounds,
-  destinationRatio,
-  trafficSeries,
-  trafficChart,
-  TRAFFIC_CLIP_ID,
-  trafficShiftActive,
-  trafficShift,
-  TRAFFIC_ANIMATION_MS,
-  latestSample,
-  visibleSamples,
-  gaugeDegrees,
-  dnsCacheStats,
-  dnsUpdatedLabel,
-  triggerDnsCacheFlushFromDashboard,
+  dnsCache,
   dnsCacheFlushBusy,
-  dnsCacheStatus,
-  dnsUsageRatio,
-  dnsUsagePercent,
-  dnsValidPercent,
-  dnsValidRatio,
-  dnsExpiredPercent,
-  dnsExpiredRatio,
-  dnsQueryTypes,
-  dnsQueryType,
-  setDnsQueryType,
-  dnsQueryDomain,
-  setDnsQueryDomain,
-  dnsQueryBusy,
-  dnsQueryStatus,
-  dnsQueryResult,
-  runDnsQuery,
-  topSources,
-  onTopSourceClick,
-  outboundMix,
-  buildConicGradient,
-  CHART_COLORS,
-  outboundTotal,
-  protocolTotal,
-  protocolMix,
-  clamp
+  fetchDnsCache,
+  flushDnsCache,
+  showSource
 }) {
-  const zh = uiLanguage === 'zh';
+  const active = connections.connections;
+  const traffic = useMemo(() => summarizeTraffic(active, trafficSamples), [active, trafficSamples]);
+  const runtime = useRuntimeStatus({ apiBase, accessKey, enabled: usePageActive() });
+  usePageInterval(() => fetchDnsCache(), DNS_CACHE_REFRESH_MS, true, apiBase);
+  const stream = { streamStatus, toggleStream };
 
   return (
     <div className="dashboard-grid">
-      <section className="panel span-12 snapshot-panel" style={{ '--delay': '0.05s' }}>
-        <PanelHeader
-          title={zh ? '运行概览' : 'Overview'}
-          actions={(
-            <button
-              className={`pill live-pill-fixed ${connStreamLabel}`}
-              onClick={toggleConnStream}
-              title={connStreamPaused ? 'Resume live updates' : 'Pause live updates'}
-            >
-              {connStreamLabel}
-            </button>
-          )}
-        />
-        <div className="metric-grid">
-          <div className="metric-card">
-            <span className="metric-label">
-              <span className="metric-full">Current throughput</span>
-              <span className="metric-short">{zh ? '吞吐量' : 'Speed'}</span>
-            </span>
-            <strong className="metric-value">{formatRate(latestSpeed)}</strong>
-            <span className="metric-meta">Avg {formatRate(averageSpeed)}</span>
-            <div className="meter">
-              <span style={{ transform: `scaleX(${utilization})` }} />
-            </div>
-            <svg className="sparkline accent" viewBox="0 0 140 40" aria-hidden="true">
-              <path d={throughputSpark} />
-            </svg>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">
-              <span className="metric-full">Active sessions</span>
-              <span className="metric-short">{zh ? '活动会话' : 'Sessions'}</span>
-            </span>
-            <strong className="metric-value" title={String(totalSessions)}>{formatConnectionCount(totalSessions)}</strong>
-            <span className="metric-meta" title={`${totalConnections} active connections`}>{formatConnectionCount(totalConnections)} active connections</span>
-            <div className="meter">
-              <span style={{ transform: `scaleX(${sessionRatio})` }} />
-            </div>
-            <svg className="sparkline teal" viewBox="0 0 140 40" aria-hidden="true">
-              <path d={sessionsSpark} />
-            </svg>
-          </div>
-          <div className="metric-card">
-            <span className="metric-label">
-              <span className="metric-full">Unique destinations</span>
-              <span className="metric-short">{zh ? '目标数' : 'Destinations'}</span>
-            </span>
-            <strong className="metric-value" title={String(uniqueDestinations)}>{formatConnectionCount(uniqueDestinations)}</strong>
-            <span className="metric-meta" title={`${totalConnections} connection groups · ${totalSessions} sessions`}>{formatConnectionCount(totalConnections)} connection groups · {formatConnectionCount(totalSessions)} sessions</span>
-            <div className="meter">
-              <span style={{ transform: `scaleX(${destinationRatio})` }} />
-            </div>
-          </div>
-        </div>
-        <div className="snapshot-summary">
-          <span>{zh ? '平均' : 'Avg'} {formatRate(averageSpeed)}</span>
-          <span title={String(totalConnections)}>{formatConnectionCount(totalConnections)} {zh ? '个连接组' : totalConnections === 1 ? 'group' : 'groups'}</span>
-        </div>
-      </section>
-
-      <RuntimeCards snapshot={runtimeStatus?.snapshot} refresh={runtimeStatus?.refresh} endDrain={runtimeStatus?.endDrain} notify={notify} formatBytes={formatBytes} uiLanguage={uiLanguage} />
-
-      <TrafficTempoCard
-        formatRate={formatRate}
-        latestSpeed={latestSpeed}
-        averageSpeed={averageSpeed}
-        trafficSeries={trafficSeries}
-        trafficChart={trafficChart}
-        TRAFFIC_CLIP_ID={TRAFFIC_CLIP_ID}
-        trafficShiftActive={trafficShiftActive}
-        trafficShift={trafficShift}
-        TRAFFIC_ANIMATION_MS={TRAFFIC_ANIMATION_MS}
-        latestSample={latestSample}
-        visibleSamples={visibleSamples}
-      />
-
-      <SessionHealthCard
-        gaugeDegrees={gaugeDegrees}
-        utilization={utilization}
-        latestSpeed={latestSpeed}
-        averageSpeed={averageSpeed}
-        totalSessions={totalSessions}
-        connStreamPaused={connStreamPaused}
-        connStreamLabel={connStreamLabel}
-        formatRate={formatRate}
-      />
-
+      <OverviewCard traffic={traffic} {...stream} zh={uiLanguage === 'zh'} />
+      <RuntimeCards {...runtime} notify={notify} formatBytes={formatBytes} uiLanguage={uiLanguage} />
+      <TrafficTempoCard traffic={traffic} samples={trafficSamples} />
+      <SessionHealthCard traffic={traffic} streamStatus={streamStatus} />
       <DnsCacheCard
+        apiBase={apiBase}
         uiLanguage={uiLanguage}
-        dnsCacheStats={dnsCacheStats}
-        dnsUpdatedLabel={dnsUpdatedLabel}
-        triggerDnsCacheFlushFromDashboard={triggerDnsCacheFlushFromDashboard}
-        dnsCacheFlushBusy={dnsCacheFlushBusy}
-        dnsCacheStatus={dnsCacheStatus}
-        dnsUsageRatio={dnsUsageRatio}
-        dnsUsagePercent={dnsUsagePercent}
-        dnsValidPercent={dnsValidPercent}
-        dnsValidRatio={dnsValidRatio}
-        dnsExpiredPercent={dnsExpiredPercent}
-        dnsExpiredRatio={dnsExpiredRatio}
-        dnsQueryTypes={dnsQueryTypes}
-        dnsQueryType={dnsQueryType}
-        setDnsQueryType={setDnsQueryType}
-        dnsQueryDomain={dnsQueryDomain}
-        setDnsQueryDomain={setDnsQueryDomain}
-        dnsQueryBusy={dnsQueryBusy}
-        dnsQueryStatus={dnsQueryStatus}
-        dnsQueryResult={dnsQueryResult}
-        runDnsQuery={runDnsQuery}
-        formatBytes={formatBytes}
+        cache={dnsCache}
+        flushBusy={dnsCacheFlushBusy}
+        onFlush={flushDnsCache}
       />
-
-      <TopDestinationsCard
-        topSources={topSources}
-        CHART_COLORS={CHART_COLORS}
-        onSourceClick={onTopSourceClick}
-        connStreamLabel={connStreamLabel}
-        toggleConnStream={toggleConnStream}
-        connStreamPaused={connStreamPaused}
-      />
-
-      <OutboundMixCard
-        outboundMix={outboundMix}
-        buildConicGradient={buildConicGradient}
-        CHART_COLORS={CHART_COLORS}
-        outboundTotal={outboundTotal}
-      />
-
-      <ProtocolSplitCard
-        protocolTotal={protocolTotal}
-        protocolMix={protocolMix}
-        clamp={clamp}
-        CHART_COLORS={CHART_COLORS}
-        connStreamLabel={connStreamLabel}
-        toggleConnStream={toggleConnStream}
-        connStreamPaused={connStreamPaused}
-      />
+      <TopSourcesCard connections={active} {...stream} onSourceClick={showSource} />
+      <OutboundMixCard outbounds={outbounds} />
+      <ProtocolSplitCard connections={active} {...stream} />
     </div>
   );
 }

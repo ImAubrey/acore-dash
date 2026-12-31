@@ -1,7 +1,7 @@
-import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import CodeMirror from '@uiw/react-codemirror';
-import { githubLight } from '@uiw/codemirror-theme-github';
+import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
+import { EditorToolbar, Json5Editor } from '../common/editorParts';
+import { EmptyState } from '../common/panelPrimitives';
 import {
   BLACKHOLE_RESPONSE_TYPES,
   COMMON_OUTBOUND_FIELDS,
@@ -28,9 +28,6 @@ import {
   updateOutboundField,
   validateBlackholeResponseArray
 } from './outboundVisualHelpers';
-import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
-
-const ADVANCED_EXTENSIONS = CONFIG_JSON5_EXTENSIONS;
 
 const toProtocol = (value) => String(value || '').trim().toLowerCase();
 
@@ -45,7 +42,7 @@ const FieldControl = ({ outbound, field, onUpdate, disabled, idPrefix = '' }) =>
   let control;
   if (type === 'boolean') {
     control = (
-      <label className="outbound-visual-check" htmlFor={id}>
+      <label className="form-check" htmlFor={id}>
         <input
           id={id}
           type="checkbox"
@@ -103,11 +100,11 @@ const FieldControl = ({ outbound, field, onUpdate, disabled, idPrefix = '' }) =>
   }
 
   return (
-    <div className={`outbound-visual-field outbound-visual-field-${type}`}>
-      <div className="outbound-visual-field-label">
+    <div className="form-field">
+      <div className="form-field-label">
         <label htmlFor={id}>{field.label}</label>
         {hasValue(value) ? (
-          <button className="ghost small" type="button" onClick={clear} disabled={disabled}>
+          <button className="form-field-clear" type="button" onClick={clear} disabled={disabled}>
             Clear
           </button>
         ) : null}
@@ -139,9 +136,9 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
 
   if (!arrayMode) {
     return (
-      <fieldset className="outbound-visual-group outbound-blackhole-response">
+      <fieldset className="form-group">
         <legend>Response</legend>
-        <div className="outbound-visual-grid">
+        <div className="form-grid">
           {blackholeResponseFields(response?.type).map((field) => (
             <FieldControl
               key={field.path.join('.')}
@@ -158,9 +155,9 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
             />
           ))}
         </div>
-        <div className="outbound-blackhole-response-actions">
+        <div className="form-actions">
           <button
-            className="ghost small"
+            className="ghost"
             type="button"
             disabled={disabled}
             onClick={() => commitResponse(blackholeResponseToArray(response))}
@@ -184,11 +181,11 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
   };
 
   return (
-    <fieldset className="outbound-visual-group outbound-blackhole-response">
+    <fieldset className="form-group">
       <legend>Protocol responses</legend>
       <p className="group-meta">Application protocol matches first; tcp, udp, and icmp act as network fallbacks.</p>
       {response.map((entry, index) => (
-        <div className="outbound-visual-array-row outbound-blackhole-response-row" key={`${entry?.proto || 'response'}-${index}`}>
+        <div className="form-row" key={`${entry?.proto || 'response'}-${index}`}>
           <FieldControl
             outbound={entry || {}}
             field={{ path: ['proto'], label: 'Proto', placeholder: 'http, tls, tcp, udp, or icmp' }}
@@ -207,7 +204,7 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
             />
           ))}
           <button
-            className="ghost small danger"
+            className="ghost danger"
             type="button"
             disabled={disabled || response.length === 1}
             onClick={() => commitResponse(response.filter((_, currentIndex) => currentIndex !== index))}
@@ -217,9 +214,9 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
         </div>
       ))}
       {error ? <div className="status status-danger" role="alert">{error}</div> : null}
-      <div className="outbound-blackhole-response-actions">
+      <div className="form-actions">
         <button
-          className="ghost small"
+          className="ghost"
           type="button"
           disabled={disabled}
           onClick={() => commitResponse([...response, { proto: '', type: 'none' }])}
@@ -227,7 +224,7 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
           Add protocol response
         </button>
         <button
-          className="ghost small"
+          className="ghost"
           type="button"
           disabled={disabled || response.length !== 1}
           title={response.length !== 1 ? 'Remove responses until one remains before returning to single-object mode.' : ''}
@@ -241,9 +238,9 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
 };
 
 const FieldGroup = ({ title, fields, outbound, onUpdate, disabled }) => (
-  <fieldset className="outbound-visual-group">
+  <fieldset className="form-group">
     <legend>{title}</legend>
-    <div className="outbound-visual-grid">
+    <div className="form-grid">
       {fields.map((field) => (
         <FieldControl
           key={field.path.join('.')}
@@ -261,9 +258,9 @@ const SendThroughEditor = ({ outbound, commit, disabled }) => {
   const value = outbound.sendThrough;
   if (!Array.isArray(value)) {
     return (
-      <fieldset className="outbound-visual-group">
+      <fieldset className="form-group">
         <legend>Source address</legend>
-        <div className="outbound-visual-grid">
+        <div className="form-grid">
           <FieldControl
             outbound={outbound}
             field={{ path: ['sendThrough'], label: 'Send through', placeholder: '0.0.0.0, origin, srcip, or CIDR' }}
@@ -283,11 +280,11 @@ const SendThroughEditor = ({ outbound, commit, disabled }) => {
   };
 
   return (
-    <fieldset className="outbound-visual-group outbound-send-through-list">
+    <fieldset className="form-group">
       <legend>Grouped source addresses</legend>
       <p className="group-meta">Each source can expose a derived outbound tag with IPv4 and IPv6 bindings.</p>
       {value.map((entry, index) => (
-        <div className="outbound-visual-array-row" key={`${entry?.tag || 'source'}-${index}`}>
+        <div className="form-row" key={`${entry?.tag || 'source'}-${index}`}>
           <label>
             <span>Tag</span>
             <input
@@ -313,7 +310,7 @@ const SendThroughEditor = ({ outbound, commit, disabled }) => {
             />
           </label>
           <button
-            className="ghost small"
+            className="ghost"
             type="button"
             disabled={disabled}
             onClick={() => commit(removeOutboundArrayItem(outbound, ['sendThrough'], index))}
@@ -323,7 +320,7 @@ const SendThroughEditor = ({ outbound, commit, disabled }) => {
         </div>
       ))}
       <button
-        className="ghost small"
+        className="ghost"
         type="button"
         disabled={disabled}
         onClick={() => commit(appendOutboundArrayItem(outbound, ['sendThrough'], { tag: '', v4: '', v6: '' }))}
@@ -382,7 +379,7 @@ const serverFieldsForProtocol = (protocol) => {
 const ArrayScalarInput = ({ field, value, onChange, disabled }) => {
   if (field.type === 'boolean') {
     return (
-      <label className="outbound-visual-check">
+      <label className="form-check">
         <input
           type="checkbox"
           checked={value === true}
@@ -458,14 +455,14 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
   };
 
   return (
-    <fieldset className="outbound-visual-group outbound-endpoint-list">
+    <fieldset className="form-group">
       <legend>{arrayPath[arrayPath.length - 1] === 'vnext' ? 'Proxy endpoints' : 'Servers'}</legend>
       <p className="group-meta">Legacy list shape detected; every unknown endpoint and user field is preserved.</p>
       {endpoints.map((endpoint, endpointIndex) => {
         const users = Array.isArray(endpoint?.users) ? endpoint.users : [];
         return (
-          <div className="outbound-visual-endpoint" key={`${endpoint?.address || 'endpoint'}-${endpointIndex}`}>
-            <div className="outbound-visual-array-row">
+          <div key={endpointIndex}>
+            <div className="form-row">
               <ArrayScalarInput
                 field={{ key: 'address', label: 'Address' }}
                 value={endpoint?.address}
@@ -488,7 +485,7 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
                 />
               ))}
               <button
-                className="ghost small"
+                className="ghost"
                 type="button"
                 disabled={disabled}
                 onClick={() => commit(removeOutboundArrayItem(outbound, arrayPath, endpointIndex))}
@@ -497,9 +494,9 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
               </button>
             </div>
             {usesUsers ? (
-              <div className="outbound-visual-users">
+              <div className="form-nested-list">
                 {users.map((user, userIndex) => (
-                  <div className="outbound-visual-array-row" key={`${user?.id || user?.user || 'user'}-${userIndex}`}>
+                  <div className="form-row" key={`${user?.id || user?.user || 'user'}-${userIndex}`}>
                     {userFieldsForProtocol(protocol).map((field) => (
                       <ArrayScalarInput
                         key={field.key}
@@ -510,7 +507,7 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
                       />
                     ))}
                     <button
-                      className="ghost small"
+                      className="ghost"
                       type="button"
                       disabled={disabled}
                       onClick={() => removeUser(endpointIndex, userIndex)}
@@ -519,7 +516,7 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
                     </button>
                   </div>
                 ))}
-                <button className="ghost small" type="button" disabled={disabled} onClick={() => addUser(endpointIndex)}>
+                <button className="ghost" type="button" disabled={disabled} onClick={() => addUser(endpointIndex)}>
                   Add user
                 </button>
               </div>
@@ -528,7 +525,7 @@ const LegacyEndpointEditor = ({ outbound, protocol, arrayPath, commit, disabled 
         );
       })}
       <button
-        className="ghost small"
+        className="ghost"
         type="button"
         disabled={disabled}
         onClick={() => commit(appendOutboundArrayItem(outbound, arrayPath, newEndpoint()))}
@@ -550,10 +547,10 @@ const WireGuardPeersEditor = ({ outbound, commit, disabled }) => {
     { key: 'keepAlive', label: 'Keepalive (s)', type: 'integer' }
   ];
   return (
-    <fieldset className="outbound-visual-group outbound-wireguard-peers">
+    <fieldset className="form-group">
       <legend>WireGuard peers</legend>
       {list.map((peer, index) => (
-        <div className="outbound-visual-array-row" key={`${peer?.endpoint || 'peer'}-${index}`}>
+        <div className="form-row" key={`${peer?.endpoint || 'peer'}-${index}`}>
           {fields.map((field) => (
             <ArrayScalarInput
               key={field.key}
@@ -579,7 +576,7 @@ const WireGuardPeersEditor = ({ outbound, commit, disabled }) => {
             />
           </label>
           <button
-            className="ghost small"
+            className="ghost"
             type="button"
             disabled={disabled}
             onClick={() => commit(removeOutboundArrayItem(outbound, path, index))}
@@ -589,7 +586,7 @@ const WireGuardPeersEditor = ({ outbound, commit, disabled }) => {
         </div>
       ))}
       <button
-        className="ghost small"
+        className="ghost"
         type="button"
         disabled={disabled}
         onClick={() => commit(appendOutboundArrayItem(outbound, path, {
@@ -624,12 +621,12 @@ const HeadersEditor = ({ outbound, commit, disabled }) => {
     commit(setPathValue(outbound, path, next));
   };
   return (
-    <fieldset className="outbound-visual-group outbound-http-headers">
+    <fieldset className="form-group">
       <legend>HTTP headers</legend>
       {entries.map(([key, rawValue], index) => {
         const value = typeof rawValue === 'string' ? rawValue : JSON.stringify(rawValue) ?? '';
         return (
-          <div className="outbound-visual-array-row" key={`header-${index}`}>
+          <div className="form-row" key={`header-${index}`}>
             <label>
               <span>Name</span>
               <input
@@ -646,14 +643,14 @@ const HeadersEditor = ({ outbound, commit, disabled }) => {
                 onChange={(event) => updateHeader(key, key, event.target.value)}
               />
             </label>
-            <button className="ghost small" type="button" disabled={disabled} onClick={() => updateHeader(key, '', '')}>
+            <button className="ghost" type="button" disabled={disabled} onClick={() => updateHeader(key, '', '')}>
               Remove
             </button>
           </div>
         );
       })}
       <button
-        className="ghost small"
+        className="ghost"
         type="button"
         disabled={disabled}
         onClick={() => {
@@ -677,7 +674,7 @@ export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
   if (!scope) return null;
   const zh = uiLanguage === 'zh';
   if (scope === 'axpath') return (
-    <div className="connections-header-note">
+    <div className="form-note">
       {zh ? 'AXPath 独立选路，不使用 TCP 竞速设置。' : 'AXPath selects its own paths and skips TCP racing.'}
     </div>
   );
@@ -686,10 +683,10 @@ export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
   const delay = outbound.tcpConcurrentTimeout;
   const invalidMode = mode != null && typeof mode !== 'boolean';
   return (
-    <fieldset className="outbound-visual-group" disabled={disabled}>
+    <fieldset className="form-group" disabled={disabled}>
       <legend>{zh ? 'TCP 拨号' : 'TCP dialing'}</legend>
-      <div className="outbound-visual-grid">
-        <label className="outbound-visual-field">
+      <div className="form-grid">
+        <label className="form-field">
           {zh ? '并发竞速' : 'Concurrent TCP dialing'}
           <select value={invalidMode ? 'invalid' : mode == null ? '' : String(mode)}
             onChange={event => commit(setTCPDialMode(outbound, event.target.value))}>
@@ -699,7 +696,7 @@ export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
             <option value="false">{zh ? '关闭' : 'Off'}</option>
           </select>
         </label>
-        <label className="outbound-visual-field">
+        <label className="form-field">
           {zh ? '备用地址族启动延迟（毫秒）' : 'Fallback family delay (ms)'}
           <input type="number" min="0" max="2147483647" step="1" placeholder="250"
             value={delay ?? ''} disabled={!direct && mode === false}
@@ -707,7 +704,7 @@ export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
               event.target.value === '' ? undefined : event.target.valueAsNumber))} />
         </label>
       </div>
-      <p className="dial-policy-note">
+      <p className="form-note">
         {direct && (zh ? '路由规则可单独覆盖此直连出站的竞速设置。' : 'Routing rules can override this setting for direct TCP connections.')}
         {scope === 'indirect' && (zh ? '使用多路复用或拨号代理时，路由规则不覆盖此设置。' : 'Route overrides do not apply with multiplexing or a dialer proxy.')}
         {scope === 'proxy' && (zh ? '此设置控制到代理节点的 TCP 连接。' : 'This setting controls TCP connections to the proxy server.')}
@@ -756,25 +753,22 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
   const renderVisual = () => {
     if (!outbound) {
       return (
-        <div className="empty-state small">
-          <strong>Visual editor unavailable</strong>
-          <span>Fix the JSON error in Advanced mode first.</span>
-        </div>
+        <EmptyState message="Fix the JSON error in Advanced mode first." />
       );
     }
     return (
-      <div className="outbound-visual-form">
-        <fieldset className="outbound-visual-group outbound-identity-group">
+      <div className="form-stack">
+        <fieldset className="form-group">
           <legend>Identity</legend>
-          <div className="outbound-visual-grid">
+          <div className="form-grid">
             <FieldControl
               outbound={outbound}
               field={COMMON_OUTBOUND_FIELDS[0]}
               onUpdate={updateField}
               disabled={disabled}
             />
-            <div className="outbound-visual-field outbound-visual-field-select">
-              <div className="outbound-visual-field-label"><label htmlFor="outbound-protocol">Protocol</label></div>
+            <div className="form-field">
+              <div className="form-field-label"><label htmlFor="outbound-protocol">Protocol</label></div>
               <select
                 id="outbound-protocol"
                 value={protocol}
@@ -798,10 +792,9 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
         </fieldset>
 
         {!protocolSupported ? (
-          <div className="empty-state small outbound-unsupported-protocol" role="status">
-            <strong>{protocol ? `Unsupported protocol: ${protocol}` : 'Select a supported protocol'}</strong>
-            <span>Protocol parameters are hidden. Existing settings remain unchanged and are available in Advanced JSON5.</span>
-          </div>
+          <EmptyState
+            message={`${protocol ? `${protocol} has no form here.` : 'Select a protocol.'} Existing settings stay unchanged and can be edited in Advanced JSON5.`}
+          />
         ) : (
           <>
         <SendThroughEditor outbound={outbound} commit={commit} disabled={disabled} />
@@ -828,10 +821,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
             />
           ))
         ) : (
-          <div className="empty-state small">
-            <strong>No protocol-specific visual fields for {protocol || 'this protocol'}.</strong>
-            <span>Common fields remain editable; use Advanced for protocol-specific JSON.</span>
-          </div>
+          <EmptyState message={`${protocol} has no fields of its own here. Use Advanced JSON5 for them.`} />
         )}
 
         {protocol === 'http' && !endpointArrayPath ? (
@@ -845,7 +835,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
         <FieldGroup title="Multiplexing" fields={MUX_FIELDS} outbound={outbound} onUpdate={updateField} disabled={disabled} />
 
         {protocol === 'wireguard' ? (
-          <div className="connections-header-note">WireGuard does not use streamSettings; any existing value is preserved.</div>
+          <div className="form-note">WireGuard does not use streamSettings; any existing value is preserved.</div>
         ) : STREAM_FIELD_GROUPS.map((group) => (
           <FieldGroup
             key={group.title}
@@ -857,9 +847,6 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
           />
         ))}
 
-        <div className="connections-header-note">
-          Fields not shown here are preserved unchanged. Use Advanced to edit uncommon or extension fields.
-        </div>
           </>
         )}
       </div>
@@ -867,43 +854,26 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
   };
 
   return (
-    <div className="outbound-visual-editor">
-      <div className="outbound-editor-mode-switch" role="group" aria-label="Outbound editor mode">
-        <button
-          className={mode === 'visual' ? 'primary small' : 'ghost small'}
-          type="button"
-          aria-pressed={mode === 'visual'}
-          disabled={Boolean(parsed.error)}
-          onClick={() => { setEditorModePreference('outbound', 'visual'); setMode('visual'); }}
-        >
-          Visual
-        </button>
-        <button
-          className={mode === 'advanced' ? 'primary small' : 'ghost small'}
-          type="button"
-          aria-pressed={mode === 'advanced'}
-          onClick={() => { setEditorModePreference('outbound', 'advanced'); setMode('advanced'); }}
-        >
-          Advanced JSON5
-        </button>
-      </div>
+    <div className="form-stack">
+      <EditorToolbar
+        kind="outbound"
+        mode={mode}
+        description="Fields without a control here are kept. Advanced JSON5 edits them."
+        formDisabled={Boolean(parsed.error)}
+        onChange={setMode}
+      />
 
       <TCPDialFields outbound={outbound} commit={commit} disabled={disabled} uiLanguage={uiLanguage} />
       {mode === 'visual' ? renderVisual() : (
-        <div className="outbound-advanced-editor">
-          <CodeMirror
-            value={typeof value === 'string' ? value : parsed.text}
-            minHeight="320px"
-            theme={githubLight}
-            extensions={ADVANCED_EXTENSIONS}
-            editable={!disabled}
-            onChange={(nextValue) => {
-              if (!disabled && typeof onChange === 'function') onChange(nextValue);
-            }}
-            aria-label="Advanced outbound JSON5"
-          />
-          {parsed.error ? <div className="status status-danger" role="alert">{parsed.error}</div> : null}
-        </div>
+        <Json5Editor
+          value={typeof value === 'string' ? value : parsed.text}
+          disabled={disabled}
+          label="Advanced outbound JSON5"
+          error={parsed.error}
+          onChange={(next) => {
+            if (!disabled) onChange?.(next);
+          }}
+        />
       )}
     </div>
   );

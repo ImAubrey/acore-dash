@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { fetchJson } from '../../dashboardShared';
 
 const FALLBACK_DNS_QUERY_TYPES = [
@@ -56,6 +56,9 @@ export function useDnsQueryTool({ apiBase }) {
 
   useEffect(() => {
     let cancelled = false;
+    // An answer of the server used before says nothing about this one.
+    setDnsQueryStatus('');
+    setDnsQueryResult(null);
     const loadTypes = async () => {
       try {
         const payload = await fetchJson(`${apiBase}/dns/query/types`);
@@ -74,11 +77,6 @@ export function useDnsQueryTool({ apiBase }) {
       cancelled = true;
     };
   }, [apiBase]);
-
-  const selectedTypeInfo = useMemo(
-    () => findTypeInfo(dnsQueryTypes, dnsQueryType),
-    [dnsQueryTypes, dnsQueryType]
-  );
 
   const runDnsQuery = async () => {
     const domain = String(dnsQueryDomain || '').trim();
@@ -130,7 +128,6 @@ export function useDnsQueryTool({ apiBase }) {
     dnsQueryBusy,
     dnsQueryStatus,
     dnsQueryResult,
-    selectedTypeInfo,
     runDnsQuery
   };
 }

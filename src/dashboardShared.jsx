@@ -1,7 +1,7 @@
 import { formatConfigJson } from './features/common/configJson.js';
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
-import { SPLICE_LABEL, ECH_HINT, getConnectionECH, getConnectionProtocolView, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
+import { SPLICE_LABEL, getConnectionECH, getConnectionProtocolView, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
 
 const DEFAULT_API_BASE = import.meta.env.VITE_API_BASE || (import.meta.env.DEV ? '/api' : '');
 const API_BASE_STORAGE_KEY = 'acore_ui_api_base';
@@ -17,10 +17,6 @@ const ROUTING_DRAFT_STORAGE_KEY = 'acore_ui_routing_draft';
 const FIREWALL_DRAFT_STORAGE_KEY = 'acore_ui_firewall_draft';
 const HOT_RELOAD_PENDING_STORAGE_KEY = 'acore_ui_hot_reload_pending';
 const EDITOR_MODE_STORAGE_PREFIX = 'acore_ui_editor_mode_';
-const ROUTING_DRAFT_NOTICE =
-  'Unsaved rule edits are stored in your browser. Click Hot reload core to upload.';
-const FIREWALL_DRAFT_NOTICE =
-  'Unsaved firewall edits are stored in your browser. Click Hot reload core to upload.';
 const UI_STATE_SAVE_DELAY_MS = 600;
 const MODAL_ANIMATION_MS = 200;
 const CONNECTION_REFRESH_OPTIONS = [1, 2, 5, 10];
@@ -560,6 +556,12 @@ const formatTime = (value) => {
   return dt.toLocaleString();
 };
 
+// The time alone for a moment of today, which is nearly always the case.
+const formatClock = (value) => {
+  const dt = new Date(value || NaN);
+  return dt.toDateString() === new Date().toDateString() ? dt.toLocaleTimeString([], { hourCycle: 'h23' }) : formatTime(value);
+};
+
 const formatJson = (value) => {
   try {
     return JSON.stringify(value, null, 2);
@@ -572,20 +574,6 @@ const formatJsonText = formatConfigJson;
 
 const FAILED_STATUS_TEXT_REGEX = /\b(failed|error)\b/i;
 const isFailedStatusText = (value) => FAILED_STATUS_TEXT_REGEX.test(String(value || ''));
-const normalizeBalancerStrategy = (value) => String(value || '').trim().toLowerCase();
-const getBalancerStrategyTone = (balancer, selectors = []) => {
-  const strategy = normalizeBalancerStrategy(balancer?.strategy);
-  if (strategy.includes('fallback')) return 'fallback';
-  if (strategy.includes('selector')) return 'selector';
-  if (strategy.includes('least')) return 'least';
-  if (strategy.includes('random')) return 'random';
-  if (strategy.includes('round')) return 'round';
-  if (strategy) return 'custom';
-  if (String(balancer?.fallbackTag || '').trim()) return 'fallback';
-  if (Array.isArray(selectors) && selectors.length > 0) return 'selector';
-  return 'default';
-};
-
 const clearTimeoutRef = (ref) => {
   if (!ref.current) return;
   window.clearTimeout(ref.current);
@@ -596,17 +584,6 @@ const clearIntervalRef = (ref) => {
   if (!ref.current) return;
   window.clearInterval(ref.current);
   ref.current = null;
-};
-
-const scheduleModalClose = (timerRef, setOpen, setVisible, setClosing) => {
-  setClosing(true);
-  clearTimeoutRef(timerRef);
-  timerRef.current = window.setTimeout(() => {
-    setOpen(false);
-    setVisible(false);
-    setClosing(false);
-    timerRef.current = null;
-  }, MODAL_ANIMATION_MS);
 };
 
 const startCooldown = (seconds, setCooldown, intervalRef) => {
@@ -819,12 +796,6 @@ const buildAreaPath = (points, height, padding = 12) => {
   return `${buildLinePath(points)} L ${last.x} ${baseY} L ${first.x} ${baseY} Z`;
 };
 
-const truncateLabel = (value, max = 16) => {
-  const text = String(value || '');
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 3)}...`;
-};
-
 const buildConicGradient = (items, colors, options = {}) => {
   const {
     startDeg = -90,
@@ -998,7 +969,6 @@ const TRAFFIC_MIN_SAMPLE_INTERVAL_MS = 200;
 const TRAFFIC_MAX_SAMPLES = Math.ceil(DASHBOARD_CACHE_WINDOW_MS / TRAFFIC_MIN_SAMPLE_INTERVAL_MS) + 2;
 const TRAFFIC_ANIMATION_MS = 1000;
 const TRAFFIC_GRID_LINES = [40, 100, 160];
-const TRAFFIC_CLIP_ID = 'traffic-clip';
 const DNS_CACHE_NETWORK_ERROR_REGEX = /\b(failed to fetch|network ?error|network request failed|load failed)\b/i;
 
 const parseTimestamp = (value) => {
@@ -1638,6 +1608,7 @@ const AutoFoldText = ({
     const measure = measureRef.current;
     if (!container || !measure) return;
     const available = container.clientWidth;
+    if (!available) return; // on a page that is out of sight
     const fullWidth = measure.getBoundingClientRect().width;
     setShouldFold(fullWidth > available + 0.5);
   }, [canFold, disableAdaptive, full, folded, shouldFold]);
@@ -1651,6 +1622,7 @@ const AutoFoldText = ({
 
     const check = () => {
       const available = container.clientWidth;
+      if (!available) return;
       const fullWidth = measure.getBoundingClientRect().width;
       setShouldFold(fullWidth > available + 0.5);
     };
@@ -1783,82 +1755,6 @@ const buildConnectionsView = (list, mode) => {
 
   result.sort((a, b) => parseTimestamp(b.lastSeen) - parseTimestamp(a.lastSeen));
   return result;
-};
-
-const pruneConnectionsPayload = (payload, now, windowMs = DASHBOARD_CACHE_WINDOW_MS) => {
-  if (!payload || !Array.isArray(payload.connections)) return payload;
-  const cutoff = now - windowMs;
-  const nextConnections = [];
-  let uploadTotal = 0;
-  let downloadTotal = 0;
-  let uploadRate = 0;
-  let downloadRate = 0;
-  let hasConnectionRates = false;
-  const payloadUploadRate = getOptionalRuntimeRate(payload.uploadRate);
-  const payloadDownloadRate = getOptionalRuntimeRate(payload.downloadRate);
-
-  payload.connections.forEach((conn) => {
-    if (!conn || typeof conn !== 'object') return;
-    const details = Array.isArray(conn.details) ? conn.details : [];
-    if (details.length === 0) {
-      const upload = conn.upload || 0;
-      const download = conn.download || 0;
-      const connUploadRate = getOptionalRuntimeRate(conn.uploadRate);
-      const connDownloadRate = getOptionalRuntimeRate(conn.downloadRate);
-      nextConnections.push({ ...conn, details });
-      uploadTotal += upload;
-      downloadTotal += download;
-      if (connUploadRate !== null || connDownloadRate !== null) {
-        hasConnectionRates = true;
-        uploadRate += connUploadRate || 0;
-        downloadRate += connDownloadRate || 0;
-      }
-      return;
-    }
-    const prunedDetails = details.filter((detail) => {
-      const ts = parseTimestamp(getDetailLastSeen(detail));
-      return !ts || ts >= cutoff;
-    });
-    if (prunedDetails.length === 0) return;
-    const nextConn = { ...conn, details: prunedDetails };
-    const recalculatedUpload = prunedDetails.reduce((sum, detail) => sum + (detail.upload || 0), 0);
-    const recalculatedDownload = prunedDetails.reduce((sum, detail) => sum + (detail.download || 0), 0);
-    let recalculatedUploadRate = 0;
-    let recalculatedDownloadRate = 0;
-    let hasDetailRates = false;
-    prunedDetails.forEach((detail) => {
-      const detailUploadRate = getOptionalRuntimeRate(detail.uploadRate);
-      const detailDownloadRate = getOptionalRuntimeRate(detail.downloadRate);
-      if (detailUploadRate === null && detailDownloadRate === null) return;
-      hasDetailRates = true;
-      recalculatedUploadRate += detailUploadRate || 0;
-      recalculatedDownloadRate += detailDownloadRate || 0;
-    });
-    nextConn.upload = recalculatedUpload;
-    nextConn.download = recalculatedDownload;
-    if (hasDetailRates) {
-      nextConn.uploadRate = recalculatedUploadRate;
-      nextConn.downloadRate = recalculatedDownloadRate;
-      hasConnectionRates = true;
-      uploadRate += recalculatedUploadRate;
-      downloadRate += recalculatedDownloadRate;
-    }
-    nextConn.connectionCount = prunedDetails.length;
-    uploadTotal += recalculatedUpload;
-    downloadTotal += recalculatedDownload;
-    nextConnections.push(nextConn);
-  });
-
-  return {
-    ...payload,
-    connections: nextConnections,
-    uploadTotal,
-    downloadTotal,
-    uploadRate: payloadUploadRate !== null ? payloadUploadRate : uploadRate,
-    downloadRate: payloadDownloadRate !== null ? payloadDownloadRate : downloadRate,
-    rateSampledAt: payload.rateSampledAt,
-    hasRuntimeRates: Boolean(payload.rateSampledAt || payloadUploadRate !== null || payloadDownloadRate !== null || hasConnectionRates)
-  };
 };
 
 const getConnectionDestination = (conn) => getDestinationLabel(conn?.metadata, 'unknown');
@@ -2020,19 +1916,19 @@ const DETAIL_COLUMNS = [
   {
     key: 'upload',
     label: 'Up',
-    width: 'minmax(0, 0.7fr)',
+    width: 'minmax(66px, 0.7fr)',
     cellClassName: 'mono',
     hint: TRAFFIC_DIRECTION_HINTS.upload
   },
   {
     key: 'download',
     label: 'Down',
-    width: 'minmax(0, 0.7fr)',
+    width: 'minmax(66px, 0.7fr)',
     cellClassName: 'mono',
     hint: TRAFFIC_DIRECTION_HINTS.download
   },
-  { key: 'lastSeen', label: 'Last Seen', width: 'minmax(0, 1.1fr)', cellClassName: 'mono' },
-  { key: 'close', label: 'Close', width: 'minmax(0, 0.6fr)', cellClassName: 'row-actions', headerClassName: 'detail-header-actions' }
+  { key: 'lastSeen', label: 'Last Seen', width: 'minmax(60px, 0.8fr)', cellClassName: 'mono' },
+  { key: 'close', label: 'Close', width: 'minmax(62px, 0.6fr)', cellClassName: 'row-actions', headerClassName: 'detail-header-actions' }
 ];
 const DETAIL_COLUMN_KEYS = new Set(DETAIL_COLUMNS.map((column) => column.key));
 const normalizeDetailColumnsVisible = (columns) => {
@@ -2055,32 +1951,7 @@ const fetchJson = async (url, options = {}) => {
   return res.json();
 };
 
-const LOG_MAX_LINES = 500;
-
-const toNewestFirst = (lines) => {
-  if (!Array.isArray(lines)) return [];
-  if (lines.length === 0) return [];
-  return [...lines].reverse();
-};
-
-const LOG_LEVEL_PATTERNS = [
-  { level: 'error', regex: /\b(error|fatal|panic)\b/i },
-  { level: 'warn', regex: /\b(warn|warning)\b/i },
-  { level: 'info', regex: /\binfo\b/i },
-  { level: 'debug', regex: /\bdebug\b/i },
-  { level: 'trace', regex: /\btrace\b/i }
-];
-const LOG_LEVEL_OPTIONS = [
-  { value: 'default', label: 'default' },
-  { value: 'error', label: 'error' },
-  { value: 'warning', label: 'warn' },
-  { value: 'info', label: 'info' },
-  { value: 'debug', label: 'debug' }
-];
-const LOG_LEVEL_VALUES = new Set(LOG_LEVEL_OPTIONS.map((option) => option.value));
-const LOG_IPV4_TOKEN_REGEX = /^(?:\d{1,3}\.){3}\d{1,3}$/;
-const LOG_LEVEL_TOKEN_REGEX = /^(?:error|fatal|panic|warn|warning|info|debug|trace)$/i;
-const LOG_TOKEN_REGEX = /(\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:[a-fA-F0-9]{0,4}:){2,7}[a-fA-F0-9]{0,4}\b|\b(?:error|fatal|panic|warn|warning|info|debug|trace)\b)/gi;
+const LOG_LEVEL_VALUES = new Set(['default', 'error', 'warning', 'info', 'debug']);
 
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
 const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj || {}, key);
@@ -2273,43 +2144,6 @@ const isLikelyIPv6 = (value) => {
   return /^[0-9a-f:]+$/i.test(value);
 };
 
-const isLogIpToken = (value) => LOG_IPV4_TOKEN_REGEX.test(value) || isLikelyIPv6(value);
-
-const getLogLineLevelClass = (line) => {
-  const value = String(line || '');
-  for (const entry of LOG_LEVEL_PATTERNS) {
-    if (entry.regex.test(value)) {
-      return `level-${entry.level}`;
-    }
-  }
-  return '';
-};
-
-const renderLogLine = (line) => {
-  const value = String(line || '');
-  const parts = value.split(LOG_TOKEN_REGEX);
-  if (parts.length === 1) return value;
-  return parts.map((part, idx) => {
-    if (!part) return part;
-    if (isLogIpToken(part)) {
-      return (
-        <span className="log-token log-ip" key={`ip-${idx}`}>
-          {part}
-        </span>
-      );
-    }
-    if (LOG_LEVEL_TOKEN_REGEX.test(part)) {
-      const keyword = part.toLowerCase();
-      const level = keyword === 'warning' ? 'warn' : keyword === 'fatal' || keyword === 'panic' ? 'error' : keyword;
-      return (
-        <span className={`log-token log-keyword ${level}`} key={`kw-${idx}`}>
-          {part}
-        </span>
-      );
-    }
-    return part;
-  });
-};
 export {
   DEFAULT_API_BASE,
   API_BASE_STORAGE_KEY,
@@ -2323,8 +2157,6 @@ export {
   ROUTING_DRAFT_STORAGE_KEY,
   FIREWALL_DRAFT_STORAGE_KEY,
   EDITOR_MODE_STORAGE_PREFIX,
-  ROUTING_DRAFT_NOTICE,
-  FIREWALL_DRAFT_NOTICE,
   UI_STATE_SAVE_DELAY_MS,
   MODAL_ANIMATION_MS,
   CONNECTION_REFRESH_OPTIONS,
@@ -2332,10 +2164,8 @@ export {
   TRAFFIC_DIRECTION_HINTS,
   ZEBRA_ROW_BACKGROUNDS,
   ZEBRA_DETAIL_BACKGROUNDS,
-  parseRoutingDraft,
   getRoutingDraft,
   saveRoutingDraft,
-  parseFirewallDraft,
   getFirewallDraft,
   saveFirewallDraft,
   getHotReloadPending,
@@ -2367,9 +2197,7 @@ export {
   ABSOLUTE_URL_SCHEME_REGEX,
   RELATIVE_PATH_PREFIX_REGEX,
   getSubscriptionUrlDisplay,
-  normalizeUiLanguage,
   getInitialUiLanguage,
-  I18N_MESSAGES,
   getI18nText,
   formatBytes,
   formatRate,
@@ -2380,15 +2208,12 @@ export {
   getResolvedRatePair,
   formatDelay,
   formatTime,
+  formatClock,
   formatJson,
   formatJsonText,
-  FAILED_STATUS_TEXT_REGEX,
   isFailedStatusText,
-  normalizeBalancerStrategy,
-  getBalancerStrategyTone,
   clearTimeoutRef,
   clearIntervalRef,
-  scheduleModalClose,
   startCooldown,
   RULE_TEMPLATE,
   BALANCER_TEMPLATE,
@@ -2399,46 +2224,36 @@ export {
   SUBSCRIPTION_OUTBOUND_TEMPLATE,
   SUBSCRIPTION_DATABASE_TEMPLATE,
   EMPTY_DNS_CACHE_STATS,
-  normalizeRatioValue,
-  normalizeCountValue,
   normalizeDnsCacheStats,
   clamp,
   CONNECTION_ACTIVITY_SCALE,
   DETAIL_ACTIVITY_SCALE,
-  CONNECTION_COUNT_ACTIVITY_SCALE,
   getRateActivity,
   buildPoints,
   buildLinePath,
   buildAreaPath,
-  truncateLabel,
   buildConicGradient,
   CHART_COLORS,
   DASHBOARD_CACHE_WINDOW_MS,
-  TRAFFIC_MIN_SAMPLE_INTERVAL_MS,
   TRAFFIC_MAX_SAMPLES,
   TRAFFIC_ANIMATION_MS,
   TRAFFIC_GRID_LINES,
-  TRAFFIC_CLIP_ID,
   DNS_CACHE_NETWORK_ERROR_REGEX,
   parseTimestamp,
   getConnectionStats,
   normalizeConnectionsPayload,
   parseConnectionsPayload,
-  collectSearchTokens,
   toSearchText,
   normalizeRuleDestination,
   hasRuleReLookup,
   toRuleSearchText,
   normalizeFirewallRule,
-  getFirewallRuleList,
   normalizeFirewallConfig,
   FIREWALL_ACTION_LABELS,
-  resolveFirewallAction,
   getFirewallRuleAction,
   getFirewallLimitDetail,
   getFirewallRuleTitle,
   highlightSearchText,
-  getDestinationLabel,
   getSourceLabel,
   getDetailDestinationLabel,
   getDetailSourceLabel,
@@ -2450,53 +2265,26 @@ export {
   getConnectionDomainSourceBadge,
   getDetailDomainSourceBadge,
   getDetailLastSeen,
-  IPV6_FOLD_TAIL_GROUPS,
-  splitZoneIndex,
-  foldIpv6Front,
   formatHostDisplay,
   formatHostPort,
   formatHostPortDisplay,
   AutoFoldText,
-  mergeLabel,
-  mergeDomainSource,
   buildConnectionsView,
-  pruneConnectionsPayload,
   getConnectionDestination,
   getConnectionSource,
   getConnectionRule,
   getConnectionRateKey,
   getDetailKey,
   normalizeConnectionIds,
-  collectCloseIdCandidates,
-  collectNestedCloseIds,
   getGroupCloseIds,
   CONNECTION_SORT_FIELDS,
   DETAIL_COLUMNS,
-  DETAIL_COLUMN_KEYS,
   normalizeDetailColumnsVisible,
   fetchJson,
-  LOG_MAX_LINES,
-  toNewestFirst,
-  LOG_LEVEL_PATTERNS,
-  LOG_LEVEL_OPTIONS,
-  LOG_LEVEL_VALUES,
-  LOG_IPV4_TOKEN_REGEX,
-  LOG_LEVEL_TOKEN_REGEX,
-  LOG_TOKEN_REGEX,
   isPlainObject,
   hasOwn,
   toDnsEditorSection,
-  normalizeSelectionMap,
-  normalizeViewMode,
-  normalizeSortKey,
-  normalizeSortDir,
-  normalizeDetailColumns,
   normalizeUiState,
   buildUiStatePayload,
-  isLikelyIPv6,
-  isLogIpToken,
-  getLogLineLevelClass,
-  renderLogLine
+  isLikelyIPv6
 };
-
-

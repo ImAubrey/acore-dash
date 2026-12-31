@@ -67,7 +67,7 @@ export function HistoryGroupPreview({
         </span>
       )}
       {onOpen && (
-        <button type="button" className="ghost small" onClick={onOpen}>
+        <button type="button" className="ghost" onClick={onOpen}>
           {t('查看全部明细', 'View all details')}
         </button>
       )}

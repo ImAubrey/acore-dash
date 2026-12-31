@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 
 const rulesPanelPath = fileURLToPath(new URL('./RulesPanel.jsx', import.meta.url));
-const stylesPath = fileURLToPath(new URL('../../styles.css', import.meta.url));
-const configLoadersPath = fileURLToPath(new URL('../settings/useConfigDataLoaders.jsx', import.meta.url));
+const stylesPath = fileURLToPath(new URL('../../styles/rules.css', import.meta.url));
+const configLoadersPath = fileURLToPath(new URL('../server/useServerData.js', import.meta.url));
 
 test('keeps Dynamic Rules in the Firewall column directly above Firewall Rules', async () => {
   const source = await readFile(rulesPanelPath, 'utf8');
@@ -39,14 +39,14 @@ test('places the routing search within the Routing rules section', async () => {
   const headerStart = source.indexOf('<PanelHeader');
   const routingStart = source.indexOf("<h3>{t('Routing rules'");
   const searchStart = source.indexOf("placeholder={t('Search routing rules...'");
-  const routingActionsStart = source.indexOf('className="rules-editor-actions routing-rules-actions"');
+  const routingActionsStart = source.indexOf('className="group-actions routing-rules-actions"');
   const addRuleStart = source.indexOf("onClick={() => openRulesModal('rule', 'insert')}", routingActionsStart);
 
   assert.ok(searchStart > routingStart, 'routing search follows the Routing rules heading');
   assert.ok(searchStart > headerStart, 'routing search is not part of the page header actions');
   assert.doesNotMatch(source, /HotReloadButton|triggerHotReload/, 'hot reload lives in the topbar only');
   assert.ok(addRuleStart > routingActionsStart, 'routing add rule is in the Routing rules actions');
-  assert.match(source, /className="rules-editor-actions routing-rules-actions"/);
+  assert.match(source, /className="group-actions routing-rules-actions"/);
 });
 
 test('polls the lightweight rules runtime endpoint', async () => {
