@@ -16,7 +16,7 @@ const readDraft = (scope) => drafts.get(scope) || emptyProtocolState;
  * The protocol definitions of the current server and their unsaved edits.
  * They are read when a rule editor first needs them (`enabled`).
  */
-export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enabled, uiLanguage }) {
+export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enabled, uiLanguage, notify }) {
   const scope = JSON.stringify([apiBase, accessKey]);
   const [state, update] = useServerState(scope, readDraft);
   const controllerRef = useRef(null);
@@ -25,6 +25,16 @@ export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enab
 
   const dispatch = (action) => update(scope, (known) => protocolEditorReducer(known, action));
 
+  const request = (method, path = '', definitions, signal) => {
+    const url = `${apiBase}/config/protocols${path}`;
+    const options = { method, accessKey, signal, ...(definitions ? {
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ version: state.snapshot.version, definitions })
+    } : {}) };
+    return requestProtocolDefinitions(url, withAccessKey(options, url));
+  };
+
+  /** Reads the definitions (`load`) or has the core take over the whole draft (`save`). */
   const perform = async (kind) => {
     if (state.busy) return;
     const controller = new AbortController();
@@ -32,21 +42,26 @@ export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enab
     controllerRef.current = controller;
     dispatch({ type: 'busy', value: kind });
     try {
-      const url = `${apiBase}/config/protocols${kind === 'validate' ? '/validate' : ''}`;
-      const method = kind === 'load' ? 'GET' : kind === 'save' ? 'PUT' : 'POST';
-      if (method !== 'GET' && parsed.error) throw new Error(parsed.error);
-      const options = { method, accessKey, signal: controller.signal, ...(method === 'GET' ? {} : {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ version: state.snapshot.version, definitions: parsed.definitions })
-      }) };
-      const data = await requestProtocolDefinitions(url, withAccessKey(options, url));
+      if (kind === 'save' && parsed.error) throw new Error(parsed.error);
+      const data = kind === 'save'
+        ? await request('PUT', '', parsed.definitions, controller.signal)
+        : await request('GET', '', undefined, controller.signal);
       if (controller.signal.aborted) return;
-      if (kind === 'validate') dispatch({ type: 'validated' });
-      else dispatch({ type: 'loaded', data, saved: kind === 'save' });
+      dispatch({ type: 'loaded', data });
+      if (kind === 'save') {
+        notify({
+          channel: 'protocol-definitions',
+          message: uiLanguage?.startsWith('zh') ? '协议定义已保存并生效。' : 'Protocol definitions saved and applied.',
+          tone: 'success'
+        });
+      }
     } catch (error) {
       if (!controller.signal.aborted) dispatch({ type: 'error', error });
     }
   };
+
+  /** Has the core check a set of definitions; it keeps nothing of it. */
+  const validate = (definitions) => request('POST', '/validate', definitions);
 
   useEffect(() => {
     if (!enabled || loadedScope.current === scope) return;
@@ -58,7 +73,7 @@ export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enab
     loadedScope.current = null;
   }, [scope]);
   useEffect(() => {
-    if (state.dirty) drafts.set(scope, { ...state, busy: '', error: null, notice: '' });
+    if (state.dirty) drafts.set(scope, { ...state, busy: '', error: null });
     else drafts.delete(scope);
   }, [state, scope]);
   useEffect(() => {
@@ -71,7 +86,7 @@ export function ProtocolDefinitionsProvider({ children, apiBase, accessKey, enab
     return () => window.removeEventListener('beforeunload', warn);
   }, [state.dirty]);
 
-  const actions = useStableActions({ dispatch, perform });
+  const actions = useStableActions({ dispatch, perform, validate });
   const value = useMemo(
     () => ({ ...state, ...actions, parsed, uiLanguage, scope }),
     [state, parsed, uiLanguage, scope]

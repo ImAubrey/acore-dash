@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  PROTOCOL_EXAMPLES, formatProtocolDefinition, parseProtocolDraft, protocolOptions,
-  requestProtocolDefinitions, validateProtocolDefinitions, validateProtocolExpression
+  PROTOCOL_EXAMPLES, describeProtocolRules, formatProtocolDefinition, parseProtocolDraft, protocolOptions,
+  readProtocolDefinition, readProtocolName, requestProtocolDefinitions, startFromExample,
+  validateProtocolDefinitions, validateProtocolExpression
 } from './protocolDefinitions.js';
 import { emptyProtocolState, protocolEditorReducer } from './protocolEditorState.js';
 
@@ -94,23 +95,32 @@ test('API preserves authentication options, parses detail errors, and distinguis
   }
 });
 
-test('draft state preserves edits on validation/failure/conflict and only replaces on save/reload/discard', () => {
+test('draft state preserves edits on failure/conflict and only replaces on save/reload/discard', () => {
   const data = snapshot();
   const loaded = protocolEditorReducer(emptyProtocolState, { type: 'loaded', data });
-  const changed = protocolEditorReducer(loaded, { type: 'edit', index: 0, text: '{' });
+  const second = formatProtocolDefinition({ ...definition(), protocol: 'second' });
+  const changed = protocolEditorReducer(loaded, { type: 'edit', texts: [second, ...loaded.texts] });
   assert.equal(changed.dirty, true); assert.equal(changed.snapshot.version, 'v1');
-  const staleFormat = protocolEditorReducer(changed, { type: 'edit', index: 0, text: 'formatted', expectedText: loaded.texts[0] });
-  assert.equal(staleFormat, changed, 'an asynchronous formatter must not overwrite newer input');
-  const conflict = protocolEditorReducer(changed, { type: 'error', error: { code: 'conflict' } });
-  assert.deepEqual(conflict.texts, ['{']); assert.equal(conflict.dirty, true);
-  const validated = protocolEditorReducer(conflict, { type: 'validated' });
-  assert.equal(validated.notice, 'validated'); assert.deepEqual(validated.snapshot, data); assert.equal(validated.dirty, true);
-  const discarded = protocolEditorReducer(validated, { type: 'discard' });
+  const conflict = protocolEditorReducer(protocolEditorReducer(changed, { type: 'busy', value: 'save' }), { type: 'error', error: { code: 'conflict' } });
+  assert.deepEqual(conflict.texts, changed.texts); assert.equal(conflict.dirty, true); assert.equal(conflict.busy, '');
+  const discarded = protocolEditorReducer(conflict, { type: 'discard' });
   assert.equal(discarded.dirty, false); assert.deepEqual(discarded.texts, loaded.texts);
-  const added = protocolEditorReducer(loaded, { type: 'add', definition: { ...definition(), protocol: 'second' } });
-  assert.equal(added.texts.length, 2); assert.equal(added.selected, 1);
-  const deleted = protocolEditorReducer(added, { type: 'delete', index: 1 });
-  assert.deepEqual(deleted.texts, loaded.texts); assert.equal(deleted.dirty, false);
-  const saved = protocolEditorReducer(changed, { type: 'loaded', data: { ...data, version: 'v2' }, saved: true });
-  assert.equal(saved.snapshot.version, 'v2'); assert.equal(saved.dirty, false); assert.equal(saved.notice, 'saved');
+  const restored = protocolEditorReducer(changed, { type: 'edit', texts: loaded.texts });
+  assert.equal(restored.dirty, false, 'taking an edit back leaves nothing to save');
+  const saved = protocolEditorReducer(changed, { type: 'loaded', data: { ...data, version: 'v2' } });
+  assert.equal(saved.snapshot.version, 'v2'); assert.equal(saved.dirty, false);
+});
+
+test('new definitions start from an example under a free name', () => {
+  const name = PROTOCOL_EXAMPLES[0].definition.protocol;
+  assert.equal(readProtocolName(startFromExample(0, [])), name);
+  assert.equal(readProtocolName(startFromExample(0, [name, `${name}-2`])), `${name}-3`);
+  assert.equal(PROTOCOL_EXAMPLES[0].definition.protocol, name);
+});
+
+test('rows name the networks and the rules of a definition, also of a derived or broken one', () => {
+  assert.deepEqual(describeProtocolRules({ rules: [{ network: 'tcp' }, { network: 'udp' }, { network: 'udp' }] }), { networks: ['TCP', 'UDP'], count: 3 });
+  assert.deepEqual(describeProtocolRules({ rules: [{ from: 'tls' }] }), { networks: ['from tls'], count: 1 });
+  assert.deepEqual(describeProtocolRules(undefined), { networks: [], count: 0 });
+  assert.equal(readProtocolDefinition('{'), null); assert.equal(readProtocolName('[1]'), '');
 });

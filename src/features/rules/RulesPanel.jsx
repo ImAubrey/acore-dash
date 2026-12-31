@@ -13,7 +13,6 @@ import {
   PanelHeader,
   SectionList
 } from '../common/panelPrimitives';
-import { ScrollArea } from '../common/ScrollArea';
 import { useListSearch } from '../common/useListSearch';
 import { getRuleOrderChanges, useSortableRuleList } from '../common/useSortableRuleList';
 import { FirewallRulesCard } from '../firewall/FirewallPanel';
@@ -23,7 +22,7 @@ import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
 import { findPreviewRuleIndex } from './rulePreviewApi';
 import { RulePreviewWindow } from './RulePreviewWindow';
 import { RuleEntries } from './RuleEntries';
-import { RuleRow } from './RuleRow';
+import { RuleColumn, RuleRow } from './RuleRow';
 
 const toText = (value) => String(value || '').trim();
 
@@ -86,11 +85,6 @@ function RoutingRuleRow({ rule, index, sortable, orderChange, highlight, t, onDe
   );
 }
 
-/** A column of the shared page scrolls on its own; alone it scrolls with the page. */
-function RuleColumn({ separate, label, children }) {
-  return separate ? <ScrollArea className="rule-column" ariaLabel={label}>{children}</ScrollArea> : children;
-}
-
 export function RulesPanel({
   page,
   apiBase,
@@ -102,6 +96,7 @@ export function RulesPanel({
   reloadSection,
   openRulesModal,
   openDeleteConfirm,
+  openInfoModal,
   discardRoutingDraft,
   reorderRoutingRules,
   reorderFirewallRules,
@@ -166,7 +161,7 @@ export function RulesPanel({
   };
 
   return (
-    <section className={joinClassNames('panel rules', sharedPage && !editingProtocols && 'fills-page')}>
+    <section className={joinClassNames('panel rules', (sharedPage || editingProtocols) && 'fills-page')}>
       <div className="rules-head">
         {showRules && protocols ? (
           <div className="view-toggle" role="group" aria-label={t('Rule workspace', '规则工作区')}>
@@ -180,7 +175,7 @@ export function RulesPanel({
           </div>
         ) : <PanelHeader title={showRules ? 'Rule Browser' : 'Firewall'} />}
       </div>
-      {editingProtocols ? <ProtocolDefinitionsCard /> : (
+      {editingProtocols ? <ProtocolDefinitionsCard openInfoModal={openInfoModal} /> : (
         <div className={joinClassNames('section-grid', sharedPage ? 'rules-firewall-grid' : '')}>
           {showRules ? (
             <div className="group-card">

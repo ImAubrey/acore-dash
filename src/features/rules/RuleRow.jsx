@@ -1,5 +1,11 @@
 import { joinClassNames } from '../common/classNames.js';
 import { EntityActions } from '../common/EntityCard';
+import { ScrollArea } from '../common/ScrollArea';
+
+/** A column of a shared page scrolls on its own; alone it scrolls with the page. */
+export function RuleColumn({ separate = true, label, children }) {
+  return separate ? <ScrollArea className="rule-column" ariaLabel={label}>{children}</ScrollArea> : children;
+}
 
 /** Switches one rule of the config on or off. */
 export function RuleEnableToggle({ label, index, enabled, onToggle }) {
@@ -51,6 +57,7 @@ export function RuleRow({
   beforeTitle,
   children,
   notes,
+  disabled = false,
   onDelete,
   onEdit
 }) {
@@ -60,7 +67,7 @@ export function RuleRow({
       <RuleSummary
         lead={(
           <>
-            <span {...sortable.getHandleProps(index, label, { moved: Boolean(orderChange) })}>{index + 1}</span>
+            <span {...sortable.getHandleProps(index, label, { moved: Boolean(orderChange), disabled })}>{index + 1}</span>
             {beforeTitle}
             {orderChange ? <span className="rule-index-change" title="Unsaved order change">{orderChange}</span> : null}
           </>
@@ -68,7 +75,7 @@ export function RuleRow({
         title={title}
         titleText={titleText}
         notes={notes}
-        actions={<EntityActions label={`${label} ${index + 1}`} onDelete={onDelete} onEdit={onEdit} />}
+        actions={<EntityActions label={`${label} ${index + 1}`} disabled={disabled} onDelete={onDelete} onEdit={onEdit} />}
       >
         {children}
       </RuleSummary>

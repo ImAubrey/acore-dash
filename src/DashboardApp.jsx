@@ -386,6 +386,7 @@ export default function App() {
     reloadSection: reload,
     openRulesModal: openEditor,
     openDeleteConfirm: confirmDelete,
+    openInfoModal: showInfo,
     discardRoutingDraft: actions.discardRoutingDraft,
     reorderRoutingRules: actions.reorderRoutingRules,
     reorderFirewallRules: actions.reorderFirewallRules,
@@ -541,7 +542,7 @@ export default function App() {
       topbar={<Topbar {...topbarProps} />}
       overlay={<ToastViewport toasts={toasts} dismiss={dismissNotification} />}
     >
-      <ProtocolDefinitionsProvider apiBase={apiBase} accessKey={accessKey} uiLanguage={uiLanguage} enabled={protocolEditorEnabled}>
+      <ProtocolDefinitionsProvider apiBase={apiBase} accessKey={accessKey} uiLanguage={uiLanguage} enabled={protocolEditorEnabled} notify={notify}>
         <PageOutlet page={displayPage} pageProps={pageProps} />
         <AppModals
           uiLanguage={uiLanguage}

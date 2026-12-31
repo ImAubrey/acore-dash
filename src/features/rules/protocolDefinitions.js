@@ -115,6 +115,43 @@ export const PROTOCOL_EXAMPLES = [
   { label: ['OSC bundle', 'OSC bundle'], definition: { schemaVersion: 1, protocol: 'my-osc-bundle', rules: [{ network: 'udp', match: { all: [{ minBytes: 16 }, { at: 0, hex: '2362756e646c6500' }] } }] } }
 ];
 
+/** The definition a draft text stands for, or null while it cannot be read. */
+export function readProtocolDefinition(text) {
+  try {
+    const value = parseConfigJson(text);
+    return record(value) ? value : null;
+  } catch {
+    return null;
+  }
+}
+
+export const readProtocolName = text => String(readProtocolDefinition(text)?.protocol || '');
+
+/** An example as the text of a new definition, under a name that is still free. */
+export function startFromExample(index, names) {
+  const { definition } = PROTOCOL_EXAMPLES[index];
+  let protocol = definition.protocol;
+  for (let suffix = 2; names.includes(protocol); suffix++) protocol = `${definition.protocol}-${suffix}`;
+  return formatProtocolDefinition({ ...definition, protocol });
+}
+
+/** The networks a definition looks at (or the protocol it is derived from) and its number of rules. */
+export function describeProtocolRules(definition) {
+  const rules = Array.isArray(definition?.rules) ? definition.rules.filter(record) : [];
+  const networks = rules.map(rule => rule.network ? String(rule.network).toUpperCase() : rule.from && `from ${rule.from}`);
+  return { networks: [...new Set(networks.filter(Boolean))], count: rules.length };
+}
+
+/** What to tell about a failed request; `t` picks the language. */
+export function describeProtocolError(error, t) {
+  switch (error.code) {
+    case 'unsupported': return t('This core does not support Protocol definitions. Update the connected core to use the editor.', '当前内核不支持 Protocol 定义，请更新连接的内核后使用编辑器。');
+    case 'conflict': return t('The configuration changed on the core (409). Your draft is retained. Copy your edits before reloading the latest version.', '内核配置已变更（409）。草稿已保留，请复制修改后再重新加载最新版本。');
+    case 'access': return t('Access denied. Check this node’s access key and write permissions.', '访问被拒绝，请检查该节点的访问密钥和写入权限。');
+    default: return error.message;
+  }
+}
+
 export function protocolOptions(snapshot, existing = []) {
   const known = new Set(existing.map(item => item.value));
   return [...existing, ...[...(snapshot?.builtins || []), ...(snapshot?.enabled ? snapshot.active : [])]
