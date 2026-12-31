@@ -29,7 +29,9 @@ test('real connection cells, regrouping and search use the same protocol identit
     const html = renderToStaticMarkup(renderCell('protocol', connection, detail));
     assert.ok(html.includes(getConnectionProtocolView(metadata).label));
     assert.doesNotMatch(html, /dokodemo-door|transparent-in/);
-    assert.equal(renderCell('inbound', connection, detail), 'transparent-in');
+    const named = (flow) => renderToStaticMarkup(renderCell('user', connection, flow));
+    assert.match(named({ metadata: { ...metadata, user: 'me@example' } }), /<span>me@example<\/span><span>transparent-in<\/span>/);
+    assert.match(named(detail), /<span>-<\/span><span>transparent-in<\/span>/);
     assert.equal(renderCell('inboundName', connection, detail), 'dokodemo-door');
     assert.ok(DETAIL_COLUMNS.some((column) => column.key === 'inboundName'));
     const splice = { metadata: { ...metadata, type: 'http1+splice' } };

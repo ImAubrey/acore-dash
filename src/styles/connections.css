@@ -371,7 +371,8 @@
   gap: 6px;
 }
 
-/* Two lines of one column: outbound over rule, upload over download */
+/* Two lines of one column: user over inbound, outbound over rule, upload over
+   download */
 
 .cell-pair {
   display: grid;
@@ -380,7 +381,7 @@
   line-height: 1.35;
 }
 
-.cell-pair.is-route > :last-child {
+.cell-pair.is-named > :last-child {
   color: var(--muted);
   font-family: var(--mono);
 }

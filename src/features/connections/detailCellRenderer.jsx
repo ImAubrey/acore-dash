@@ -175,14 +175,17 @@ export function createDetailCellRenderer({
         );
       }
       case 'user':
-        return highlightConnCell(detail.metadata?.user || '-');
-      case 'inbound':
-        return highlightConnCell(detail.metadata?.inboundTag || '-');
+        return (
+          <CellPair className="is-named">
+            {highlightConnCell(detail.metadata?.user || '-')}
+            {highlightConnCell(detail.metadata?.inboundTag || '-')}
+          </CellPair>
+        );
       case 'inboundName':
         return highlightConnCell(detail.metadata?.inboundName || '-');
       case 'outbound':
         return (
-          <CellPair className="is-route">
+          <CellPair className="is-named">
             {highlightConnCell(detail.metadata?.outboundTag || '-')}
             {highlightConnCell(detail.rulePayload || detail.rule || conn?.rulePayload || conn?.rule || '-')}
           </CellPair>
