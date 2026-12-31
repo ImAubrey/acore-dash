@@ -21,6 +21,35 @@
   }
 }
 
+/* Beside each other the lists scroll on their own, below their search field.
+   The viewport reaches a little past the rows, for the scrollbar and for the
+   ring of a focused row. */
+
+.rule-column > .js-scroll-area__viewport {
+  overflow: visible;
+}
+
+@media (min-width: 1180px) and (min-height: 560px) {
+  .fills-page .group-card:has(> .rule-column) {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fills-page .rule-column {
+    flex: 1 1 0;
+    min-height: 0;
+    margin: -4px -13px -4px -4px;
+  }
+
+  .fills-page .rule-column > .js-scroll-area__viewport {
+    overflow: hidden auto;
+  }
+
+  .fills-page .rule-column > .js-scroll-area__viewport > .js-scroll-area__content {
+    padding: 4px 13px 4px 4px;
+  }
+}
+
 /* Head, search and tools of one rule list */
 
 .rule-list-title {

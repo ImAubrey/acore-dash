@@ -49,6 +49,9 @@ import {
 // Wide enough for the firewall beside the routing rules.
 const RULES_FIREWALL_COMBINED = '(min-width: 1180px)';
 const RULES_REFRESH_MS = 2000;
+const SUBSCRIPTION_REFRESH_MS = 5000;
+// An older core cannot tell; it is asked again in case it is upgraded.
+const SUBSCRIPTION_RETRY_MS = 60000;
 // Messages about a server that make no sense once another one is chosen.
 const SERVER_TOASTS = ['core-reload', 'core-restart', 'main-config', 'dns-config'];
 
@@ -94,6 +97,7 @@ export default function App() {
     dnsCacheFlushBusy,
     rulesData,
     rulesError,
+    subscriptionStatus,
     settingsPath,
     startupInfo,
     fetchNodes,
@@ -101,6 +105,7 @@ export default function App() {
     fetchDnsCache,
     flushDnsCache,
     fetchRules,
+    fetchSubscriptionStatus,
     loadSettings
   } = useServerData({ ...server, refreshConnections });
   const { groupHelpers, clearGroupOverride, selectGroupTarget } = useNodeGroups({
@@ -162,6 +167,12 @@ export default function App() {
     || displayPage === 'firewall'
     || displayPage === 'connections';
   usePageInterval(() => fetchRules(), RULES_REFRESH_MS, rulesRuntimeShown, apiBase);
+  usePageInterval(
+    () => fetchSubscriptionStatus(),
+    subscriptionStatus.missing ? SUBSCRIPTION_RETRY_MS : SUBSCRIPTION_REFRESH_MS,
+    displayPage === 'subscriptions',
+    apiBase
+  );
 
   useEffect(() => {
     SERVER_TOASTS.forEach(dismissNotification);
@@ -459,6 +470,7 @@ export default function App() {
     subscriptions: {
       t,
       section: sections.subscription,
+      status: subscriptionStatus,
       reloadSection: reload,
       editSection: actions.editSection,
       saveSubscriptions: actions.saveSubscriptions,

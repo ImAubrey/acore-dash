@@ -115,6 +115,42 @@
   min-height: 100%;
 }
 
+/* A page whose columns scroll on their own (`.fills-page`) takes the height the
+   topbar leaves, so the frame has nothing to scroll. A low window scrolls as a
+   whole instead. */
+
+@media (min-width: 1180px) and (min-height: 560px) {
+  .stage:has(> .page-stack > .content:not([hidden]) > .fills-page) {
+    --frame-pad-bottom: var(--frame-pad-top);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+
+  .page-stack:has(> .content:not([hidden]) > .fills-page) {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+
+  .content:has(> .fills-page) {
+    grid-template-rows: minmax(0, 1fr);
+    height: 100%;
+  }
+
+  .fills-page {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .fills-page > .section-grid {
+    flex: 1 1 0;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+    min-height: 0;
+  }
+}
+
 /* Topbar */
 
 .topbar {

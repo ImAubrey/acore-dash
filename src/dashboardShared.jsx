@@ -448,13 +448,25 @@ const I18N_MESSAGES = {
     subscriptionOneClick: '一键订阅',
     subscriptionUpdating: '更新中...',
     subscriptionUpdatingOutbounds: '正在更新出站订阅...',
-    subscriptionUpdatingDatabases: '正在更新数据库订阅...'
+    subscriptionUpdatingDatabases: '正在更新数据库订阅...',
+    subscriptionLastUpdate: '上次更新',
+    subscriptionVersion: '版本',
+    subscriptionNodes: '节点数',
+    subscriptionNotYet: '尚未更新',
+    subscriptionFailed: '更新失败',
+    subscriptionStatusMissing: '当前内核不提供上次更新时间和数据库版本，升级内核后会显示。'
   },
   en: {
     subscriptionOneClick: 'One-click subscribe',
     subscriptionUpdating: 'Updating...',
     subscriptionUpdatingOutbounds: 'Updating outbound subscriptions...',
-    subscriptionUpdatingDatabases: 'Updating database subscriptions...'
+    subscriptionUpdatingDatabases: 'Updating database subscriptions...',
+    subscriptionLastUpdate: 'Last update',
+    subscriptionVersion: 'Version',
+    subscriptionNodes: 'Nodes',
+    subscriptionNotYet: 'not yet',
+    subscriptionFailed: 'Update failed',
+    subscriptionStatusMissing: 'This core does not report update times and database versions. They appear once it is upgraded.'
   }
 };
 
@@ -1928,6 +1940,9 @@ const fetchJson = async (url, options = {}) => {
   return res.json();
 };
 
+// What the core answers for an address it does not know.
+const isUnknownAddress = (err) => /^404 page not found/i.test(err.message);
+
 const LOG_LEVEL_VALUES = new Set(['default', 'error', 'warning', 'info', 'debug']);
 
 const isPlainObject = (value) => !!value && typeof value === 'object' && !Array.isArray(value);
@@ -2260,6 +2275,7 @@ export {
   CONNECTION_SORT_FIELDS,
   DETAIL_COLUMNS,
   fetchJson,
+  isUnknownAddress,
   isPlainObject,
   hasOwn,
   toDnsEditorSection,

@@ -13,6 +13,7 @@ import {
   PanelHeader,
   SectionList
 } from '../common/panelPrimitives';
+import { ScrollArea } from '../common/ScrollArea';
 import { useListSearch } from '../common/useListSearch';
 import { getRuleOrderChanges, useSortableRuleList } from '../common/useSortableRuleList';
 import { FirewallRulesCard } from '../firewall/FirewallPanel';
@@ -83,6 +84,11 @@ function RoutingRuleRow({ rule, index, sortable, orderChange, highlight, t, onDe
       <span className="rule-destination-inline mono" title={target.text}>{highlight(target.text)}</span>
     </RuleRow>
   );
+}
+
+/** A column of the shared page scrolls on its own; alone it scrolls with the page. */
+function RuleColumn({ separate, label, children }) {
+  return separate ? <ScrollArea className="rule-column" ariaLabel={label}>{children}</ScrollArea> : children;
 }
 
 export function RulesPanel({
@@ -160,7 +166,7 @@ export function RulesPanel({
   };
 
   return (
-    <section className="panel rules">
+    <section className={joinClassNames('panel rules', sharedPage && !editingProtocols && 'fills-page')}>
       <div className="rules-head">
         {showRules && protocols ? (
           <div className="view-toggle" role="group" aria-label={t('Rule workspace', '规则工作区')}>
@@ -209,62 +215,66 @@ export function RulesPanel({
               {routing.path && (
                 <p className="group-meta mono">{t('Config', '配置')}: {routing.path}</p>
               )}
-              <SectionList
-                section={routing}
-                onRetry={() => reloadSection('routing')}
-                isEmpty={rules.length === 0}
-                empty="No routing rules configured."
-              >
-                {search.entries.length === 0 ? <EmptyState message="No matching routing rules." /> : (
-                  <div ref={ruleListRef} className="entity-list">
-                    <RuleEntries
-                      search={search}
-                      rules={rules}
-                      families={rulesData.dynamicRuleFamilies}
-                      target="routing"
-                      renderRow={(rule, index) => (
-                        <RoutingRuleRow
-                          rule={rule}
-                          index={index}
-                          sortable={sortable}
-                          orderChange={orderChanges.get(index)}
-                          highlight={search.highlight}
-                          t={t}
-                          onDelete={() => openDeleteConfirm('rule', index)}
-                          onEdit={() => openRulesModal('rule', 'edit', { index })}
-                        />
-                      )}
-                    />
-                  </div>
-                )}
-              </SectionList>
+              <RuleColumn separate={sharedPage} label={t('Routing rules', '路由规则')}>
+                <SectionList
+                  section={routing}
+                  onRetry={() => reloadSection('routing')}
+                  isEmpty={rules.length === 0}
+                  empty="No routing rules configured."
+                >
+                  {search.entries.length === 0 ? <EmptyState message="No matching routing rules." /> : (
+                    <div ref={ruleListRef} className="entity-list">
+                      <RuleEntries
+                        search={search}
+                        rules={rules}
+                        families={rulesData.dynamicRuleFamilies}
+                        target="routing"
+                        renderRow={(rule, index) => (
+                          <RoutingRuleRow
+                            rule={rule}
+                            index={index}
+                            sortable={sortable}
+                            orderChange={orderChanges.get(index)}
+                            highlight={search.highlight}
+                            t={t}
+                            onDelete={() => openDeleteConfirm('rule', index)}
+                            onEdit={() => openRulesModal('rule', 'edit', { index })}
+                          />
+                        )}
+                      />
+                    </div>
+                  )}
+                </SectionList>
+              </RuleColumn>
             </div>
           ) : null}
 
           {showFirewall ? (
-            <div className="rules-firewall-column">
-              <DynamicRulesCard
-                section={dynamicRules}
-                rulesData={rulesData}
-                reloadSection={reloadSection}
-                openRulesModal={openRulesModal}
-                openDeleteConfirm={openDeleteConfirm}
-                reorderDynamicRules={reorderDynamicRules}
-                toggleDynamicRuleEnabled={toggleDynamicRuleEnabled}
-                discardDynamicRulesDraft={discardDynamicRulesDraft}
-                onAddTrigger={addTrigger}
-              />
-              <FirewallRulesCard
-                section={firewall}
-                families={rulesData.dynamicRuleFamilies}
-                reloadSection={reloadSection}
-                openRulesModal={openRulesModal}
-                openDeleteConfirm={openDeleteConfirm}
-                reorderFirewallRules={reorderFirewallRules}
-                toggleFirewallRuleEnabled={toggleFirewallRuleEnabled}
-                discardFirewallDraft={discardFirewallDraft}
-              />
-            </div>
+            <RuleColumn separate={sharedPage} label={t('Firewall', '防火墙')}>
+              <div className="rules-firewall-column">
+                <DynamicRulesCard
+                  section={dynamicRules}
+                  rulesData={rulesData}
+                  reloadSection={reloadSection}
+                  openRulesModal={openRulesModal}
+                  openDeleteConfirm={openDeleteConfirm}
+                  reorderDynamicRules={reorderDynamicRules}
+                  toggleDynamicRuleEnabled={toggleDynamicRuleEnabled}
+                  discardDynamicRulesDraft={discardDynamicRulesDraft}
+                  onAddTrigger={addTrigger}
+                />
+                <FirewallRulesCard
+                  section={firewall}
+                  families={rulesData.dynamicRuleFamilies}
+                  reloadSection={reloadSection}
+                  openRulesModal={openRulesModal}
+                  openDeleteConfirm={openDeleteConfirm}
+                  reorderFirewallRules={reorderFirewallRules}
+                  toggleFirewallRuleEnabled={toggleFirewallRuleEnabled}
+                  discardFirewallDraft={discardFirewallDraft}
+                />
+              </div>
+            </RuleColumn>
           ) : null}
         </div>
       )}

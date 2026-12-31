@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { fetchJson } from '../../dashboardShared';
+import { fetchJson, isUnknownAddress } from '../../dashboardShared';
 import { useServerState } from '../server/useServerState';
 import { CONFIG_SECTIONS, createConfigSections, patchConfigSection } from './configSections';
 
@@ -8,9 +8,6 @@ const postJson = (url, body) => fetchJson(url, {
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body)
 });
-
-// What the core answers for an address it does not know.
-const isUnknownAddress = (err) => /^404 page not found/i.test(err.message);
 
 /**
  * The config sections of the current server. What was read is kept and shown

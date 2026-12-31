@@ -74,6 +74,9 @@ its breakpoints belong to `src/styles/frame.css`; a page never overrides them.
 Buttons, pills, cards, forms and dialogs have one design each, in
 `controls.css`, `panel.css`, `entities.css`, `editors.css` and `dialogs.css`.
 
+The frame scrolls. A page whose columns scroll on their own puts `fills-page`
+on its panel and a `ScrollArea` around each column, as the rules page does.
+
 Nothing is outlined. A block stands out by its colour: light and tinted
 surfaces take turns, from the panel through the section to the row. A surface
 that holds other blocks or controls sets `--inset` to the colour they take, and

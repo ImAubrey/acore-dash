@@ -3,9 +3,11 @@ import {
   EMPTY_DNS_CACHE_STATS,
   DNS_CACHE_NETWORK_ERROR_REGEX,
   fetchJson,
+  isUnknownAddress,
   normalizeDnsCacheStats
 } from '../../dashboardShared';
 import { keepSame } from '../common/sameJson.js';
+import { NO_SUBSCRIPTION_STATUS, readSubscriptionStatus } from '../subscriptions/subscriptionStatus.js';
 import { useServerState } from './useServerState';
 
 const toList = (value) => (Array.isArray(value) ? value : []);
@@ -24,6 +26,7 @@ const createServerData = () => ({
     updatedAt: ''
   },
   rulesError: '',
+  subscriptionStatus: NO_SUBSCRIPTION_STATUS,
   settingsPath: '',
   startupInfo: { available: false, detail: '' }
 });
@@ -116,6 +119,16 @@ export function useServerData({ apiBase, apiBaseRef, accessKey, notify, refreshC
     }
   };
 
+  // Older cores do not know the address. Any other failure keeps what is shown.
+  const fetchSubscriptionStatus = async (base = apiBase) => {
+    try {
+      const status = readSubscriptionStatus(await fetchJson(`${base}/subscription/status`));
+      patch(base, (known) => ({ subscriptionStatus: keepSame(known.subscriptionStatus, status) }));
+    } catch (err) {
+      if (isUnknownAddress(err)) patch(base, { subscriptionStatus: { ...NO_SUBSCRIPTION_STATUS, missing: true } });
+    }
+  };
+
   const loadSettings = async (base = apiBase) => {
     try {
       const settings = await fetchJson(`${base}/settings`);
@@ -141,6 +154,7 @@ export function useServerData({ apiBase, apiBaseRef, accessKey, notify, refreshC
     fetchDnsCache,
     flushDnsCache,
     fetchRules,
+    fetchSubscriptionStatus,
     loadSettings
   };
 }

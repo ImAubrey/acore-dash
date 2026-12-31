@@ -1,8 +1,31 @@
-import { getSubscriptionUrlDisplay } from '../../dashboardShared';
+import { formatBytes, formatTime, getSubscriptionUrlDisplay } from '../../dashboardShared';
 import { EntityActions, EntityCard } from '../common/EntityCard';
 import { PanelHeader, SectionList } from '../common/panelPrimitives';
+import { findSubscriptionStatus, getDatabaseVersion } from './subscriptionStatus';
 
 const toText = (value) => String(value || '').trim();
+
+/** When the entry was updated last, and what it brought. */
+function UpdateFacts({ report, t }) {
+  const version = getDatabaseVersion(report);
+  const details = [
+    report?.publishedAt && `published ${formatTime(report.publishedAt)}`,
+    report?.size && formatBytes(report.size),
+    report?.sha256 && `sha256 ${report.sha256}`
+  ].filter(Boolean).join('\n');
+  return (
+    <>
+      <p className="subscription-facts">
+        <span>{t('subscriptionLastUpdate')} <b>{report?.updatedAt ? formatTime(report.updatedAt) : t('subscriptionNotYet')}</b></span>
+        {version ? <span title={details}>{t('subscriptionVersion')} <b>{version}</b></span> : null}
+        {report?.outbounds >= 0 ? <span>{t('subscriptionNodes')} <b>{report.outbounds}</b></span> : null}
+      </p>
+      {report?.error ? (
+        <p className="group-error">{t('subscriptionFailed')} {formatTime(report.triedAt)}: {report.error}</p>
+      ) : null}
+    </>
+  );
+}
 
 function SubscriptionList({
   heading,
@@ -12,6 +35,7 @@ function SubscriptionList({
   target,
   section,
   entries,
+  reports,
   describe,
   updating,
   t,
@@ -72,6 +96,7 @@ function SubscriptionList({
                 )}
               >
                 <p className="mono">{url || '(no url)'}</p>
+                {disabled || !reports ? null : <UpdateFacts report={findSubscriptionStatus(reports, entry)} t={t} />}
               </EntityCard>
             );
           })}
@@ -84,6 +109,7 @@ function SubscriptionList({
 export function SubscriptionsPanel({
   t,
   section,
+  status,
   reloadSection,
   editSection,
   saveSubscriptions,
@@ -143,6 +169,8 @@ export function SubscriptionsPanel({
         </div>
       </div>
 
+      {status.missing ? <p className="group-meta subscription-status-note">{t('subscriptionStatusMissing')}</p> : null}
+
       <div className="section-grid">
         <SubscriptionList
           {...shared}
@@ -152,6 +180,7 @@ export function SubscriptionsPanel({
           emptyMessage="No outbound subscriptions configured."
           target="subscription"
           entries={outbounds}
+          reports={status.missing ? null : status.outbounds}
           describe={(entry) => ({
             title: toText(entry?.name) || '(unnamed)',
             facts: [toText(entry?.format) || 'auto', toText(entry?.insert) || 'tail', toText(entry?.tagPrefix)]
@@ -167,6 +196,7 @@ export function SubscriptionsPanel({
           emptyMessage="No database subscriptions configured."
           target="subscriptionDatabase"
           entries={databases}
+          reports={status.missing ? null : status.databases}
           describe={(entry) => ({ title: toText(entry?.type) || '(no type)', facts: [] })}
           onUpdate={() => updateSubscriptions('subscriptionUpdatingDatabases')}
           onToggle={(index) => toggleSubscription('databases', index)}
