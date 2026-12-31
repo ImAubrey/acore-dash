@@ -316,7 +316,10 @@ export function ConnectionsPanel({
   const toggleDetailColumn = (key) => setDetailColumnsVisible((columns) => toggleColumn(columns, key));
   const shownColumns = DETAIL_COLUMNS.filter((column) => detailColumnsVisible.has(column.key));
   const columns = shownColumns.length > 0 ? shownColumns : DETAIL_COLUMNS;
-  const gridStyle = { '--detail-columns': columns.map((column) => column.width).join(' ') };
+  const gridStyle = {
+    '--detail-columns': columns.map((column) => column.width).join(' '),
+    '--detail-count': columns.length
+  };
 
   const highlight = useMemo(() => {
     const included = connectionSearchTerms.filter((term) => !isExcludedTerm(term));

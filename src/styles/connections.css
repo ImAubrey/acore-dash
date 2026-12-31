@@ -306,11 +306,11 @@
   color: var(--ink);
 }
 
+/* The name of a column wraps; it is never cut. */
+
 .detail-header-toggle {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.35;
 }
 
 .detail-header-actions {
@@ -556,6 +556,7 @@
 }
 
 .detail-row.header {
+  align-items: end;
   padding-top: 0;
 }
 
@@ -643,6 +644,12 @@
   .connections-table .row > :nth-child(3) {
     display: none;
   }
+
+  /* The details scroll sideways before their columns get too narrow to read. */
+
+  .detail-row {
+    min-width: calc(var(--detail-count) * 104px);
+  }
 }
 
 @media (max-width: 750px) {
@@ -666,10 +673,6 @@
 
   .session-cell > .splice-icon {
     display: block;
-  }
-
-  .detail-row {
-    min-width: 760px;
   }
 
   /* A blocked row has no details, so all its columns stay, with a label each. */
