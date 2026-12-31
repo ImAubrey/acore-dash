@@ -1,3 +1,5 @@
+import { matchesField, readFieldTerm } from './connectionFields.js';
+
 const toText = (value) => String(value ?? '');
 
 const getLegacyConnectionId = (connection) => toText(
@@ -19,10 +21,11 @@ const matchesConnectionId = (connection, id) => (
   || (Array.isArray(connection?.details) && connection.details.some((detail) => matchesDetailId(detail, id)))
 );
 
-// Status labels stay together so "!no payload" excludes the whole state.
+// Status labels stay together so "!no payload" excludes the whole state, and
+// so does what a field condition has in quotes.
 const connectionTokens = (value) => (
   toText(value).trim().replace(/\s+/g, ' ')
-    .match(/!?(?:no payload|partial header|waiting for data|ech mixed|ech\? \(legacy\))(?= |$)|\S+/gi) || []
+    .match(/!?[a-z][a-z0-9-]*:"[^"]*"(?= |$)|!?(?:no payload|partial header|waiting for data|ech mixed|ech\? \(legacy\))(?= |$)|\S+/gi) || []
 );
 
 export const getConnectionSearchTerms = (value) => connectionTokens(toText(value).toLowerCase());
@@ -38,19 +41,21 @@ export const matchesConnectionSearch = (value, terms, connection) => {
   return normalizedTerms.every((term) => {
     const exclude = isExcludedTerm(term);
     const text = exclude ? term.slice(1) : term;
+    const field = readFieldTerm(text);
     const matches = isConnectionIdSearch(text)
       ? matchesConnectionId(connection, text.slice(3))
-      : haystack.includes(text);
+      : field ? matchesField(connection, field) : haystack.includes(text);
     return exclude ? !matches : matches;
   });
 };
 
 // A group's search text also contains every child. Excluding against that
 // string would hide unrelated siblings and leave hidden IDs in close actions.
+// Conditions on fields are about one flow too: all must hold for the same one.
 export function filterConnectionGroups(groups, terms, toSearchText) {
   if (!terms.length) return groups;
   const matches = row => matchesConnectionSearch(toSearchText(row), terms, row);
-  if (!terms.some(isExcludedTerm)) return groups.filter(matches);
+  if (!terms.some((term) => isExcludedTerm(term) || readFieldTerm(term))) return groups.filter(matches);
   const result = [];
   for (const group of groups) {
     if (!Array.isArray(group.details) || !group.details.length) {

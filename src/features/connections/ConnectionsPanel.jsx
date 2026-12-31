@@ -37,6 +37,7 @@ import { ScrollArea } from '../common/ScrollArea';
 import { getVisibleTriggerBuckets } from '../rules/dynamicRules';
 import { CloseIcon, InfoIcon, SpliceIcon } from './actionIcons';
 import { BlockedRulesView } from './BlockedRulesView';
+import { readFieldTerm } from './connectionFields';
 import { toggleColumn } from './connectionOrder';
 import {
   getConnectionSearchTerms,
@@ -48,7 +49,7 @@ import {
 import { ConnectionSearchInput } from './ConnectionSearchInput';
 import { getSpliceHint } from './connectionProtocol';
 import { resolveMixedDestinationRoot } from './destinationNames';
-import { TrafficPair, createDetailCellRenderer } from './detailCellRenderer';
+import { TrafficPair, createDetailCellRenderer, createFilterEvents } from './detailCellRenderer';
 import { indexLiveFlows } from './limitedFlows';
 import { useConnectionsView, useExpandedRows } from './useConnectionsView';
 
@@ -116,7 +117,17 @@ function SortHeader({ label, name, hint, sort, onSort }) {
   );
 }
 
-function ConnectionDetails({ conn, details, columns, gridStyle, closed, detailRates, renderCell, onToggleColumn }) {
+function ConnectionDetails({
+  conn,
+  details,
+  columns,
+  gridStyle,
+  closed,
+  detailRates,
+  renderCell,
+  filterEvents,
+  onToggleColumn
+}) {
   const all = conn.details || [];
   return (
     <ScrollArea
@@ -124,6 +135,7 @@ function ConnectionDetails({ conn, details, columns, gridStyle, closed, detailRa
       axis="horizontal"
       ariaLabel="Connection details"
       style={gridStyle}
+      {...filterEvents}
     >
       <div className="detail-row header">
         {columns.map(({ key, label, hint, headerClassName = '' }) => (
@@ -288,6 +300,12 @@ export function ConnectionsPanel({
   const isBlockedMode = connListMode === 'blocked';
   const query = connSearchQuery.trim().toLowerCase();
   const connectionSearchTerms = useMemo(() => getConnectionSearchTerms(query), [query]);
+  // What may name a host in the search, for the name of a mixed group.
+  const searchedHosts = useMemo(() => connectionSearchTerms.map((term) => {
+    const field = readFieldTerm(term);
+    if (!field) return term;
+    return field.name === 'host' ? field.value : '';
+  }).join(' '), [connectionSearchTerms]);
   // A search for one flow opens its row and shows and closes that flow only.
   const isExactFlowSearch = !isClosedMode && connectionSearchTerms.some(isConnectionIdSearch);
 
@@ -322,13 +340,13 @@ export function ConnectionsPanel({
   };
 
   const highlight = useMemo(() => {
-    const included = connectionSearchTerms.filter((term) => !isExcludedTerm(term));
+    const included = connectionSearchTerms.filter((term) => !isExcludedTerm(term) && !readFieldTerm(term));
     return (value) => highlightSearchText(value, included);
   }, [connectionSearchTerms]);
 
   const renderLiveCell = useMemo(() => createDetailCellRenderer({
     uiLanguage,
-    toggleProtocol: (label) => setConnSearchQuery((current) => toggleConnectionTerm(current, label)),
+    searchTerms: connectionSearchTerms,
     openHistory: (direction, value) => openHistory({ direction, value }),
     highlightConnCell: highlight,
     handleInfoDetail: (event, conn, detail, rate, detailKey) => {
@@ -344,7 +362,11 @@ export function ConnectionsPanel({
       stopEvent(event);
       closeConnections([detail.id]);
     }
-  }), [uiLanguage, highlight, setConnSearchQuery, openHistory, openInfoModal, closeConnections]);
+  }), [uiLanguage, connectionSearchTerms, highlight, openHistory, openInfoModal, closeConnections]);
+  const filterEvents = useMemo(
+    () => createFilterEvents((term) => setConnSearchQuery((current) => toggleConnectionTerm(current, term))),
+    [setConnSearchQuery]
+  );
 
   // A flow that ended shows its volume instead of a rate and cannot be closed.
   const renderClosedCell = (key, conn, detail, rate, detailKey) => (key === 'upload'
@@ -394,7 +416,7 @@ export function ConnectionsPanel({
           conn={conn}
           index={index}
           destination={connViewMode === 'current'
-            ? resolveMixedDestinationRoot(conn, details, destination, query)
+            ? resolveMixedDestinationRoot(conn, details, destination, searchedHosts)
             : destination}
           closed={isClosedMode}
           rate={rate}
@@ -426,6 +448,7 @@ export function ConnectionsPanel({
             closed={isClosedMode}
             detailRates={rates.detailRates}
             renderCell={isClosedMode ? renderClosedCell : renderLiveCell}
+            filterEvents={filterEvents}
             onToggleColumn={toggleDetailColumn}
           />
         ) : null}

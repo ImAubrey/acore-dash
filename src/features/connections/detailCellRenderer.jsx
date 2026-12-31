@@ -2,18 +2,14 @@ import React from 'react';
 import { joinClassNames } from '../common/classNames.js';
 import { CloseIcon, HistoryIcon, InfoIcon, SpliceIcon } from './actionIcons';
 import { getConnectionCategory } from './connectionCategory';
-import { ECH_HINT, getConnectionECH, getConnectionProtocolView, getSpliceHint } from './connectionProtocol';
+import { getFlowValue, toFieldTerm } from './connectionFields';
+import { getDetailJa4Info } from './connectionJa4';
+import { ECH_HINT, SPLICE_LABEL, getConnectionECH, getConnectionProtocolView, getSpliceHint } from './connectionProtocol';
 import {
   AutoFoldText,
   formatRateOrSplice,
   formatClock,
   formatTime,
-  getDetailDestinationLabel,
-  getDetailSourceLabel,
-  getDetailAcoreSrcLabel,
-  getDetailJa4Info,
-  getDetailJa4DbLabel,
-  normalizeDomainSource,
   getDetailDomainSourceBadge,
   getDetailLastSeen,
   formatHostPort,
@@ -70,8 +66,9 @@ function CellLines({ children }) {
 export function TrafficPair({ upload, download, splice, uiLanguage }) {
   return (
     <span
-      className={joinClassNames('cell-lines is-traffic', splice ? 'is-spliced' : '')}
+      className={joinClassNames('cell-lines is-traffic', splice ? 'is-spliced cell-filter' : '')}
       title={splice ? getSpliceHint(uiLanguage) : undefined}
+      {...(splice ? { role: 'button', tabIndex: 0, 'data-filter': SPLICE_LABEL } : {})}
     >
       <span><span aria-label="Upload">↑</span> {upload}</span>
       <span><span aria-label="Download">↓</span> {download}</span>
@@ -101,135 +98,167 @@ function HistoryButton({ direction, value, uiLanguage, openHistory }) {
   );
 }
 
+/** Follows the clicks and the keys on the values of `createDetailCellRenderer`. */
+export const createFilterEvents = (toggleFilter) => {
+  const follow = (event) => {
+    const term = event.target.closest('[data-filter]')?.dataset.filter;
+    if (term) toggleFilter(term);
+    return Boolean(term);
+  };
+  return {
+    // Text that was just selected is to be copied.
+    onClick: (event) => {
+      if (window.getSelection()?.isCollapsed !== false) follow(event);
+    },
+    onKeyDown: (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && follow(event)) event.preventDefault();
+    }
+  };
+};
+
+/**
+ * The cells of a flow. What can be filtered by carries its condition in
+ * `data-filter`, for one handler around the table (`createFilterEvents`):
+ * there are far too many cells for a handler each. `searchTerms` are the
+ * conditions in use, in lower case.
+ */
 export function createDetailCellRenderer({
   uiLanguage,
-  toggleProtocol,
+  searchTerms = [],
   openHistory,
   highlightConnCell,
   handleInfoDetail,
   handleCloseDetail
 }) {
+  const filterHint = uiLanguage === 'zh' ? '点击筛选，再次点击排除' : 'Click to filter, click again to exclude';
+  const applied = new Set(searchTerms);
+
+  /** `title` is false where the cell itself has more to tell. */
+  const filterable = (term, content, { title = true, className } = {}) => (
+    <span
+      key={term}
+      role="button"
+      tabIndex={0}
+      className={joinClassNames('cell-filter', className)}
+      data-filter={term}
+      title={title ? `${term}\n${filterHint}` : undefined}
+    >
+      {content}
+    </span>
+  );
+
+  /** One value of a field; `shown` is what the cell writes for it. */
+  const fieldValue = (name, value, { shown = value, ...options } = {}) => {
+    const term = toFieldTerm(name, value);
+    const content = applied.has(term.toLowerCase())
+      ? <mark className="search-hit">{shown}</mark>
+      : highlightConnCell(shown);
+    return filterable(term, content, options);
+  };
+  const flowValue = (name, detail, options) => fieldValue(name, getFlowValue(name, detail), options);
+
+  /** An address with its port, folded where it is too long, each to filter by. */
+  const endpoint = (hostField, portField, detail, { compact, className }) => {
+    const host = getFlowValue(hostField, detail);
+    const port = getFlowValue(portField, detail);
+    const tail = port ? `:${port}` : '';
+    return (
+      <AutoFoldText
+        className={className}
+        fullText={formatHostPort(host, port)}
+        foldedText={formatHostPortDisplay(host, port)}
+        renderText={(address) => (
+          <>
+            {fieldValue(hostField, host, { shown: address.slice(0, address.length - tail.length) })}
+            {port ? <>:{fieldValue(portField, port)}</> : null}
+          </>
+        )}
+        disableAdaptive={compact}
+        forceFold={compact}
+      />
+    );
+  };
+
   return (columnKey, conn, detail, detailRate, detailKey) => {
-    const disableAdaptiveFold = (conn?.details?.length || 0) >= DETAIL_AUTOFOLD_PERF_THRESHOLD;
+    const compact = (conn?.details?.length || 0) >= DETAIL_AUTOFOLD_PERF_THRESHOLD;
     switch (columnKey) {
       case 'destination': {
-        const host = getDetailDestinationLabel(detail);
-        const port = detail.metadata?.destinationPort;
-        const full = formatHostPort(host, port);
-        const display = formatHostPortDisplay(host, port);
-        const detailSourceBadge = getDetailDomainSourceBadge(detail);
+        const badge = getDetailDomainSourceBadge(detail);
         return (
           <span className="destination-cell">
             <HistoryButton direction="domain" value={detail.metadata?.host} uiLanguage={uiLanguage} openHistory={openHistory} />
-            {detailSourceBadge ? (
-              <span
-                className={`domain-source-pill ${normalizeDomainSource(detail?.metadata?.domainSource)}`}
-                title={`Domain source: ${detailSourceBadge}`}
-              >
-                {detailSourceBadge}
-              </span>
-            ) : null}
-            <AutoFoldText
-              className="destination-cell-text"
-              fullText={full}
-              foldedText={display}
-              renderText={highlightConnCell}
-              disableAdaptive={disableAdaptiveFold}
-              forceFold={disableAdaptiveFold}
-            />
+            {badge ? flowValue('domain-source', detail, {
+              shown: badge,
+              className: `domain-source-pill ${getFlowValue('domain-source', detail)}`
+            }) : null}
+            {endpoint('host', 'port', detail, { compact, className: 'destination-cell-text' })}
           </span>
         );
       }
-      case 'source': {
-        const host = getDetailSourceLabel(detail);
-        const port = detail.metadata?.sourcePort;
-        const full = formatHostPort(host, port);
-        const display = formatHostPortDisplay(host, port);
+      case 'source':
         return (
           <span className="connection-source-cell">
             <HistoryButton direction="sourceIp" value={detail.metadata?.sourceIP} uiLanguage={uiLanguage} openHistory={openHistory} />
-            <AutoFoldText
-              fullText={full}
-              foldedText={display}
-              renderText={highlightConnCell}
-              disableAdaptive={disableAdaptiveFold}
-              forceFold={disableAdaptiveFold}
-            />
+            {endpoint('source', 'source-port', detail, { compact })}
           </span>
         );
-      }
-      case 'acoreSrc': {
-        const host = getDetailAcoreSrcLabel(detail);
-        const port = detail.metadata?.acoreSrcPort;
-        const full = formatHostPort(host, port);
-        const display = formatHostPortDisplay(host, port);
-        return (
-          <AutoFoldText
-            fullText={full}
-            foldedText={display}
-            renderText={highlightConnCell}
-            disableAdaptive={disableAdaptiveFold}
-            forceFold={disableAdaptiveFold}
-          />
-        );
-      }
+      case 'acoreSrc':
+        return endpoint('acore-src', 'acore-src-port', detail, { compact });
       case 'user':
         return (
           <CellLines>
-            {highlightConnCell(detail.metadata?.user || '-')}
-            {highlightConnCell(detail.metadata?.inboundTag || '-')}
-            {highlightConnCell(detail.metadata?.inboundName || '-')}
+            {flowValue('user', detail)}
+            {flowValue('inbound', detail)}
+            {flowValue('inbound-type', detail)}
           </CellLines>
         );
-      case 'outbound':
+      case 'outbound': {
+        // A rule that only the group names is no value of this flow.
+        const groupRule = !detail.rulePayload && !detail.rule && (conn?.rulePayload || conn?.rule);
         return (
           <CellLines>
-            {highlightConnCell(detail.metadata?.outboundTag || '-')}
-            {highlightConnCell(detail.rulePayload || detail.rule || conn?.rulePayload || conn?.rule || '-')}
+            {flowValue('outbound', detail)}
+            {groupRule ? highlightConnCell(groupRule) : flowValue('rule', detail)}
           </CellLines>
         );
+      }
       case 'protocol': {
-        const { label } = getConnectionProtocolView(detail.metadata);
+        const ech = getConnectionECH(detail.metadata);
         return (
-          <span className="protocol-cell" title={getConnectionECH(detail.metadata) ? ECH_HINT : undefined}>
-            <span>{toggleProtocol ? label.split(' · ').map((part, index) => (
-              <React.Fragment key={index}>
-                {index > 0 && ' · '}
-                <button type="button" className="protocol-filter"
-                  title={uiLanguage === 'zh' ? '点击筛选，再次点击排除' : 'Click to filter, click again to exclude'}
-                  onClick={() => toggleProtocol(part)}>{highlightConnCell(part)}</button>
-              </React.Fragment>
-            )) : highlightConnCell(label)}</span>
+          <span className="protocol-cell" title={ech ? ECH_HINT : undefined}>
+            <span>
+              {getConnectionProtocolView(detail.metadata).label.split(' · ').map((part, index) => (
+                <React.Fragment key={index}>
+                  {index > 0 && ' · '}
+                  {filterable(part, highlightConnCell(part), { title: !ech })}
+                </React.Fragment>
+              ))}
+            </span>
           </span>
         );
       }
       case 'category': {
-        const category = getConnectionCategory(detail);
+        const { status, categories, label, title } = getConnectionCategory(detail);
         return (
-          <span className={`connection-category-cell ${category.status}`} title={category.title}>
-            {category.status === 'classified'
-              ? category.categories.map((name) => (
-                <span key={name} className="connection-category-item">{highlightConnCell(name)}</span>
-              ))
-              : highlightConnCell(category.label)}
+          <span className={`connection-category-cell ${status}`} title={title}>
+            {(status === 'classified' ? categories : [label]).map((name) => fieldValue('category', name, {
+              title: false,
+              className: 'connection-category-item'
+            }))}
           </span>
         );
       }
       case 'firewallFlow':
-        return highlightConnCell(detail.metadata?.firewallFlow || '-');
+        return flowValue('firewall-flow', detail);
       case 'ja4': {
-        const ja4Info = getDetailJa4Info(detail);
-        const label = getDetailJa4DbLabel(detail, '-');
-        const titleParts = [];
-        if (ja4Info?.dbLabel) titleParts.push(`Label: ${ja4Info.dbLabel}`);
-        if (ja4Info?.dbTag) titleParts.push(`Tag: ${ja4Info.dbTag}`);
-        if (ja4Info?.dbFile) titleParts.push(`Database: ${ja4Info.dbFile}`);
-        if (ja4Info?.fingerprint) titleParts.push(`JA4: ${ja4Info.fingerprint}`);
-        return (
-          <span title={titleParts.length ? titleParts.join('\n') : undefined}>
-            {highlightConnCell(label)}
-          </span>
-        );
+        const info = getDetailJa4Info(detail);
+        const title = [
+          info?.dbLabel && `Label: ${info.dbLabel}`,
+          info?.dbTag && `Tag: ${info.dbTag}`,
+          info?.dbFile && `Database: ${info.dbFile}`,
+          info?.fingerprint && `JA4: ${info.fingerprint}`
+        ].filter(Boolean).join('\n');
+        return <span title={title || undefined}>{flowValue('ja4', detail, { title: !title })}</span>;
       }
       case 'upload': {
         const splice = isSpliceType(detail?.metadata?.type);

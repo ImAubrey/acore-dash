@@ -479,17 +479,15 @@
   max-width: 100%;
 }
 
-.protocol-filter {
-  padding: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
+/* A value that a click filters by */
+
+.cell-filter {
   text-underline-offset: 3px;
   cursor: pointer;
 }
 
-.protocol-filter:hover,
-.protocol-filter:focus-visible {
+.cell-filter:hover,
+.cell-filter:focus-visible {
   color: var(--accent-4);
   text-decoration: underline;
 }
