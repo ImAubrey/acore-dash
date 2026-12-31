@@ -18,11 +18,13 @@ test('Protocol editor renders writable, read-only, pending, conflict, unsupporte
     const render = changes => renderToStaticMarkup(createElement(ProtocolDefinitionsEditor, { editor: { ...base, ...changes } }));
     const writable = render({ dirty: true });
     const button = (html, label) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].find(match => match[2] === label)?.[1];
-    assert.match(writable, /Unsaved changes/); assert.match(writable, /Built-in protocols/); assert.match(writable, /View built-in definition/);
+    assert.match(writable, /Unsaved changes/); assert.match(writable, /Built-in protocols/);
+    assert.match(button(writable, 'tls'), /aria-pressed/); assert.equal(button(writable, 'http'), undefined);
     assert.match(writable, /Save &amp; apply/); assert.match(writable, /Format and limits/);
     const readOnly = render({ snapshot: { ...snapshot, writable: false } });
     assert.match(readOnly, /read-only definitions/);
-    for (const label of ['Add protocol', 'Validate', 'Save &amp; apply']) assert.match(button(readOnly, label), /disabled/);
+    assert.match(readOnly, /<button[^>]*aria-label="Add protocol"[^>]*disabled/);
+    for (const label of ['Validate', 'Save &amp; apply']) assert.match(button(readOnly, label), /disabled/);
     assert.match(button(render({}), 'Save &amp; apply'), /disabled/);
     assert.doesNotMatch(button(writable, 'Save &amp; apply'), /disabled/);
     const pending = render({ snapshot: { ...snapshot, pending: true } });
@@ -31,7 +33,10 @@ test('Protocol editor renders writable, read-only, pending, conflict, unsupporte
     assert.match(render({ snapshot: { ...snapshot, enabled: false } }), /sniffer.protocols/);
     assert.match(render({ error: { code: 'conflict' }, dirty: true }), /draft is retained/);
     assert.match(render({ error: { code: 'unsupported' }, snapshot: null }), /does not support Protocol definitions/);
-    assert.match(render({ uiLanguage: 'zh' }), /协议定义/);
+    // Without custom definitions there is no empty editor, and nothing is said about them.
+    const none = render({ texts: [], parsed: parseProtocolDraft([]), snapshot: { ...snapshot, definitions: [], active: [], enabled: false } });
+    assert.doesNotMatch(none, /protocol-workspace|protocol-help/); assert.match(none, /aria-label="Add protocol"/);
+    assert.match(render({ uiLanguage: 'zh' }), /自定义协议/);
     assert.match(render({ uiLanguage: 'zh', notice: 'validated' }), /尚未保存或应用/);
     assert.match(render({ notice: 'saved' }), /applied the definitions immediately/);
   } finally { await server.close(); }
