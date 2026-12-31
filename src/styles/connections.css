@@ -398,11 +398,12 @@
 }
 
 /* Spliced traffic is accelerated: a colour block with a bolt holds both
-   directions, whether they share a cell or have one each. */
+   directions, whether they share a cell or have one each, and deepens towards
+   the bolt. */
 
 .is-spliced {
   padding: 3px 6px;
-  background: var(--teal-fill);
+  background: linear-gradient(90deg, var(--teal-fill), rgba(47, 154, 160, 0.38));
   color: var(--teal-ink);
   font-weight: 600;
 }
@@ -433,15 +434,17 @@
 
 .traffic-cell.is-spliced {
   margin-inline: -6px -8px;
+  background: var(--teal-fill);
   border-radius: var(--radius-s) 0 0 var(--radius-s);
 }
 
-.traffic-cell.is-spliced + .traffic-cell.is-spliced {
+.is-spliced + .is-spliced {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-inline: 0;
   padding-left: 0;
+  background: linear-gradient(90deg, var(--teal-fill), rgba(47, 154, 160, 0.38));
   border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
