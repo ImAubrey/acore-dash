@@ -32,3 +32,18 @@ test('uses the lifetime identifier for per-flow limits, even if the connection I
   assert.equal(findLimitedLiveFlow(bucket, indexLiveFlows({ connections: [{ details: [oldFlow] }] })), oldFlow);
   assert.equal(findLimitedLiveFlow(bucket, indexLiveFlows({ connections: [{ details: [replacement] }] })), null);
 });
+
+test('per-flow lookups accept safe numeric IDs but never round or guess an ambiguous ID', () => {
+  const match = (flowId, ...details) => findLimitedLiveFlow(
+    { triggerKey: 'flow', flowId },
+    indexLiveFlows({ connections: [{ details }] })
+  );
+  const detail = { id: '14', flowId: '42' };
+  assert.equal(match(42, detail), detail);
+  assert.equal(match('42', { ...detail, flowId: 42 })?.id, '14');
+  assert.equal(match('42', detail, { ...detail, id: '15' }), null);
+  assert.equal(match(9007199254740992, { flowId: '9007199254740992' }), null);
+  assert.equal(match('9007199254740992', { flowId: 9007199254740992 }), null);
+  assert.equal(match('0', { flowId: '0' }), null);
+  assert.equal(match('14', detail), null);
+});

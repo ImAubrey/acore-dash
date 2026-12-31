@@ -5,6 +5,15 @@ const endpointText = (value) => String(value ?? '').trim().toLowerCase().replace
 
 const sourceKey = (address, port) => JSON.stringify([endpointText(address), Number(port)]);
 
+// Lifetime IDs are uint64 strings. Never round them or fall back to a reusable connection ID.
+const flowKey = (value) => {
+  if (typeof value === 'string') {
+    const id = value.trim();
+    return id === '0' ? '' : id;
+  }
+  return Number.isSafeInteger(value) && value > 0 ? String(value) : '';
+};
+
 export const indexLiveFlows = (snapshot) => {
   const bySource = new Map();
   const byFlowID = new Map();
@@ -12,7 +21,8 @@ export const indexLiveFlows = (snapshot) => {
   for (const group of groups) {
     if (!Array.isArray(group?.details)) continue;
     for (const detail of group.details) {
-      if (detail?.flowId) byFlowID.set(detail.flowId, detail);
+      const flowId = flowKey(detail?.flowId);
+      if (flowId) byFlowID.set(flowId, byFlowID.has(flowId) ? null : detail);
       const metadata = detail?.metadata;
       if (!metadata?.sourceIP || !metadata.sourcePort) continue;
       const key = sourceKey(metadata.sourceIP, metadata.sourcePort);
@@ -21,12 +31,12 @@ export const indexLiveFlows = (snapshot) => {
       else bySource.set(key, [detail]);
     }
   }
-  return { bySource, byFlowID };
+  return { bySource, byFlowID, hasRuntimeRates: Boolean(snapshot?.rateSampledAt) };
 };
 
 export const findLimitedLiveFlow = (bucket, { bySource, byFlowID }) => {
   const key = normalizeTriggerKey(bucket.triggerKey);
-  if (key === 'flow') return byFlowID.get(bucket.flowId) ?? null;
+  if (key === 'flow') return byFlowID.get(flowKey(bucket.flowId)) ?? null;
   if (!key.startsWith('srcipsrcport') || !bucket.sourceIp || !bucket.sourcePort) return null;
 
   const destinationIp = endpointText(bucket.destinationIp);

@@ -2702,10 +2702,22 @@ select {
   text-underline-offset: 3px;
 }
 
+@media (min-width: 1025px) {
+  .blocked-rules-table .row {
+    grid-template-columns: minmax(0, 2.2fr) minmax(0, 1.8fr) minmax(0, 1fr)
+      minmax(114px, 0.7fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr);
+  }
+}
+
 .limited-flow-rates {
   display: grid;
   gap: 3px;
   color: #185c54;
+  white-space: normal;
+}
+
+.limited-flow-rates small {
+  font: 500 11px var(--sans);
 }
 
 .blocked-rule-row > span {

@@ -5,6 +5,31 @@ import { getConnectionSearchId } from './connectionSearch';
 import { findLimitedLiveFlow } from './limitedFlows';
 
 const BANDWIDTH_DIRECTIONS = { upload: 'Upload', download: 'Download', total: 'Upload + download' };
+const RATE_ARROWS = { upload: '↑', download: '↓', total: '↕' };
+const IDLE_RATES = { upload: 0, download: 0 };
+
+function LimitedTraffic({ rates, item }) {
+  if (rates?.resolved) {
+    return (
+      <span className="limited-flow-rates">
+        <span aria-label={`Download ${formatByteRate(rates.download)}`}>↓ {formatByteRate(rates.download)}</span>
+        <span aria-label={`Upload ${formatByteRate(rates.upload)}`}>↑ {formatByteRate(rates.upload)}</span>
+      </span>
+    );
+  }
+
+  // Older cores may report an internal ID that never appears in Live.
+  // Sampling stops while the effect is active, so this is the triggering rate.
+  const sample = formatByteRate(item.currentBps);
+  if (sample === '-') return 'No sample';
+  const direction = BANDWIDTH_DIRECTIONS[item.direction] || 'Bandwidth';
+  return (
+    <span className="limited-flow-rates" aria-label={`${direction} at trigger ${sample}`}>
+      <span>{RATE_ARROWS[item.direction]} {sample}</span>
+      <small>At trigger</small>
+    </span>
+  );
+}
 
 const formatTimestamp = (value) => {
   const timestamp = Date.parse(String(value || ''));
@@ -48,7 +73,11 @@ export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOp
               const limited = item.effectAction === 'speed';
               const flow = limited ? findLimitedLiveFlow(item, liveFlows) : null;
               const id = getConnectionSearchId(flow);
-              const rates = flow ? getResolvedRatePair(getInlineRatePair(flow), detailRates.get(getDetailKey('', flow, 0))) : null;
+              // A sampled connections snapshot omits zero-valued rates.
+              const rates = flow ? getResolvedRatePair(
+                getInlineRatePair(flow),
+                liveFlows.hasRuntimeRates ? IDLE_RATES : detailRates?.get(getDetailKey('', flow, 0))
+              ) : null;
               const effect = limited ? 'Rate limited' : 'Blocked';
               const direction = BANDWIDTH_DIRECTIONS[item.direction] || 'Bandwidth';
               const metric = item.triggerKey === 'flow' ? 'Per flow' : bandwidth ? direction : formatMode(item);
@@ -56,7 +85,7 @@ export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOp
                 ? `${formatByteRate(item.currentBps)} / ${formatByteRate(item.thresholdBps)}`
                 : `${item.count} > ${item.max}`;
               const details = limited
-                ? `${rates?.resolved ? 'Live download and upload' : 'Live rate unavailable'} · Trigger sample ${trigger}`
+                ? `${rates?.resolved ? 'Live download and upload' : 'Live rate unavailable'} · ${direction} at trigger / threshold: ${trigger}`
                 : bandwidth ? `${direction} rate / trigger threshold` : formatMode(item);
               const title = item.ruleTag || `Firewall trigger ${index + 1}`;
               const bucket = formatActiveTriggerBucket(item);
@@ -88,12 +117,7 @@ export function BlockedRulesView({ buckets, status, liveFlows, detailRates, onOp
                   <span className="mono blocked-rule-endpoint" data-label="Source" title={source}>{source}</span>
                   <span className="mono blocked-rule-endpoint" data-label="Destination" title={destinationTitle}>{destination}</span>
                   <span className="mono" data-label="Traffic" title={`${details} · Bucket key: ${item.triggerKey}`}>
-                    {limited ? rates?.resolved ? (
-                      <span className="limited-flow-rates">
-                        <span aria-label={`Download ${formatByteRate(rates.download)}`}>↓ {formatByteRate(rates.download)}</span>
-                        <span aria-label={`Upload ${formatByteRate(rates.upload)}`}>↑ {formatByteRate(rates.upload)}</span>
-                      </span>
-                    ) : '—' : trigger}
+                    {limited ? <LimitedTraffic rates={rates} item={item} /> : trigger}
                   </span>
                   <span className="blocked-rule-mode" data-label="Effect" title={`${effect} · ${metric}`}>{effect} · {metric}</span>
                   <span data-label="Remaining">
