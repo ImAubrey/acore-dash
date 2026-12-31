@@ -53,6 +53,23 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     return strategy === 'selector' || strategy === 'leastping';
   };
 
+  const picksInOrder = (group) => ['selector', 'fallback', 'leastping'].includes(getGroupStrategy(group));
+
+  /**
+   * What a candidate is in its group: 'primary', 'backup', or '' in a group
+   * that is picked by hand and has nothing to fall back to. A fallback group
+   * tries its candidates in order, so the first is the primary; every other
+   * strategy shares its members out and keeps the fallback tag in reserve.
+   */
+  const getCandidateRole = (group, candidate) => {
+    const members = (Array.isArray(group?.principleTargets) ? group.principleTargets : []).map(normalizeTag).filter(Boolean);
+    const strategy = getGroupStrategy(group);
+    const fallbackTag = getFallbackTag(group);
+    if (strategy === 'fallback') return candidate === (members[0] || fallbackTag) ? 'primary' : 'backup';
+    if (members.includes(candidate)) return strategy === 'selector' && !fallbackTag ? '' : 'primary';
+    return candidate === fallbackTag ? 'backup' : '';
+  };
+
   const getGroupModeLabel = (group) => {
     const strategy = getGroupStrategy(group);
     const hasFallback = !!getFallbackTag(group);
@@ -76,7 +93,11 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
       const nextVisited = new Set(visited);
       nextVisited.add(candidate);
 
+      // A group that takes one member at a time leads to that one only; a
+      // balanced group leads to any of its members.
       const nestedCurrentTarget = normalizeTag(nestedGroup?.currentTarget);
+      const pinnedTarget = (picksInOrder(nestedGroup) && nestedCurrentTarget) || normalizeTag(nestedGroup?.overrideTarget);
+      if (pinnedTarget) return doesCandidateResolveToTarget(pinnedTarget, target, nextVisited);
       if (nestedCurrentTarget && doesCandidateResolveToTarget(nestedCurrentTarget, target, nextVisited)) {
         return true;
       }
@@ -130,6 +151,27 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
     });
   };
 
+  /**
+   * The candidates that carry the group's traffic now. The core names the
+   * outbound at the end of nested groups, so more than one candidate can lead
+   * to it; the one in use is the first of them, as the core tries them in order.
+   */
+  const getCandidatesInUse = (group, candidates, selected = '') => {
+    const targets = getGroupSelectedTags(group, selected);
+    const exact = candidates.filter((candidate) => targets.includes(candidate));
+    const chosenByHand = Boolean(group?.overrideTarget || groupSelections[group?.tag]);
+    const currentTarget = normalizeTag(group?.currentTarget);
+    const fallbackTag = getFallbackTag(group);
+    if (group?.overrideTarget && fallbackTag && currentTarget
+      && !targets.some((target) => doesCandidateResolveToTarget(target, currentTarget))
+      && doesCandidateResolveToTarget(fallbackTag, currentTarget)) return [fallbackTag];
+    if (exact.length > 0 && (chosenByHand || !currentTarget)) return exact;
+    const first = candidates.find((candidate) => (
+      targets.some((target) => doesCandidateResolveToTarget(candidate, target))
+    ));
+    return first ? [first] : [];
+  };
+
   const getGroupCandidates = (group) => {
     const strategy = getGroupStrategy(group);
     const preferOutbounds = strategy === 'leastping';
@@ -149,13 +191,10 @@ export const createNodeGroupHelpers = ({ statusByTag, groupSelections, outbounds
   };
 
   return {
-    getGroupStrategy,
-    getFallbackTag,
-    pickSelectorStrategyTarget,
     isManualGroup,
     getGroupModeLabel,
-    getGroupSelectedTags,
-    getGroupCandidates,
-    doesCandidateResolveToTarget
+    getCandidateRole,
+    getCandidatesInUse,
+    getGroupCandidates
   };
 };

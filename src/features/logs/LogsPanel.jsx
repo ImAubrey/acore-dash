@@ -4,6 +4,7 @@ import { joinClassNames } from '../common/classNames.js';
 import { usePageActive } from '../common/pageActive';
 import { HeaderSearchInput, PanelHeader } from '../common/panelPrimitives';
 import { ScrollArea } from '../common/ScrollArea';
+import { Select } from '../common/Select';
 import { LOG_LEVELS, getLogLineLevel, markLogTokens } from './logLines';
 import { useLogStream } from './useLogStream';
 
@@ -95,15 +96,14 @@ export function LogsPanel({
             >
               {logsPaused ? 'resume' : 'pause'}
             </LogSwitch>
-            <select
+            <Select
               className={`pill ${logLevel === 'default' ? 'paused' : 'live'}`}
               value={logLevel}
-              onChange={(event) => applyLogLevel(event.target.value)}
+              onChange={applyLogLevel}
               title="Set log level"
-              aria-label="Log level"
-            >
-              {LOG_LEVELS.map(({ value, label }) => <option key={value} value={value}>{label}</option>)}
-            </select>
+              ariaLabel="Log level"
+              options={LOG_LEVELS}
+            />
             <HeaderSearchInput
               value={query}
               setValue={setQuery}

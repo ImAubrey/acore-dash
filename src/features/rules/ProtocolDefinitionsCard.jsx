@@ -1,5 +1,6 @@
 import { CONFIG_JSON5_EXTENSIONS } from '../common/configJsonEditor.js';
 import { CONFIG_JSON5_HINT, parseConfigJson, formatConfigJson } from '../common/configJson.js';
+import { Select } from '../common/Select';
 import { useEffect, useId, useState } from 'react';
 import CodeMirror from '@uiw/react-codemirror';
 import { githubLight } from '@uiw/codemirror-theme-github';
@@ -83,10 +84,9 @@ export function ProtocolDefinitionsEditor({ editor }) {
             })}
           </div>
           <label className="protocol-example-picker"><span>{t('Start from example', '从示例新增')}</span>
-            <select disabled={!writable} value="" onChange={event => { if (event.target.value !== '') addExample(Number(event.target.value)); }}>
-              <option value="">{t('Choose an example…', '选择示例…')}</option>
-              {PROTOCOL_EXAMPLES.map((example, index) => <option key={index} value={index}>{example.label[zh ? 1 : 0]}</option>)}
-            </select>
+            <Select disabled={!writable} value="" onChange={addExample}
+              placeholder={t('Choose an example…', '选择示例…')}
+              options={PROTOCOL_EXAMPLES.map((example, index) => ({ value: index, label: example.label[zh ? 1 : 0] }))} />
           </label>
         </aside>
         <section className="protocol-source-editor" aria-label={t('Definition editor', '定义编辑器')}>
@@ -152,10 +152,11 @@ export function ProtocolDefinitionsEditor({ editor }) {
         <div className="protocol-builtin-names">{snapshot.builtins.map(name => <code key={name}>{name}</code>)}</div>
         {snapshot.builtinDefinitions?.length > 0 && <>
           <label className="protocol-example-picker"><span>{t('View built-in definition', '查看内置定义')}</span>
-            <select value={builtin} onChange={event => setBuiltin(event.target.value)}>
-              <option value="">{t('Choose a built-in…', '选择内置协议…')}</option>
-              {snapshot.builtinDefinitions.map((definition, index) => <option key={index} value={String(index)}>{definition.protocol}</option>)}
-            </select>
+            <Select value={builtin} onChange={setBuiltin}
+              options={[
+                { value: '', label: t('Choose a built-in…', '选择内置协议…') },
+                ...snapshot.builtinDefinitions.map((definition, index) => ({ value: String(index), label: definition.protocol })),
+              ]} />
           </label>
           {builtin !== '' && <pre className="protocol-builtin-source" tabIndex={0} aria-label={t('Read-only built-in definition', '只读内置定义')}>{formatProtocolDefinition(snapshot.builtinDefinitions[Number(builtin)])}</pre>}
         </>}

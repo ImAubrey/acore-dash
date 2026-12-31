@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { formatDelay } from '../../dashboardShared';
+import { joinClassNames } from '../common/classNames.js';
 import { Dialog } from '../common/Dialog';
 import { EntityActions, EntityCard, TrafficBadge } from '../common/EntityCard';
 import { DraftUndoButton, EmptyState, PanelHeader, SectionList } from '../common/panelPrimitives';
@@ -89,50 +90,39 @@ function OutboundCard({ item, index, zh, runtime, status, stats, onInfo, onDelet
   );
 }
 
-function PolicyGroup({ group, groupHelpers, selections, statusByTag, onClear, onSelect, onDelete, onEdit }) {
-  const {
-    getFallbackTag,
-    getGroupCandidates,
-    getGroupModeLabel,
-    getGroupSelectedTags,
-    getGroupStrategy,
-    isManualGroup,
-    pickSelectorStrategyTarget,
-    doesCandidateResolveToTarget
-  } = groupHelpers;
+const LANES = [
+  { role: 'primary', en: 'Primary', zh: '主选' },
+  { role: 'backup', en: 'Backup', zh: '备选' },
+  { role: '', en: '', zh: '' }
+];
+
+/** What the group sends traffic to, down to the outbound at the end of nested groups. */
+const describeCurrent = (inUse, group, zh) => {
+  if (inUse.length > 1) return zh ? `${inUse.length} 个节点分担` : `shared by ${inUse.length} nodes`;
+  const end = String(group.currentTarget || '').trim();
+  const [first = ''] = inUse;
+  if (first && end && first !== end) return `${first} → ${end}`;
+  return first || group.overrideTarget || end || 'auto';
+};
+
+function PolicyGroup({ group, zh, groupHelpers, selections, statusByTag, onClear, onSelect, onDelete, onEdit }) {
+  const { getCandidateRole, getCandidatesInUse, getGroupCandidates, getGroupModeLabel, isManualGroup } = groupHelpers;
   const tag = String(group.tag || '').trim();
   const candidates = getGroupCandidates(group);
-  const isFallback = getGroupStrategy(group) === 'fallback';
-  const fallbackTag = getFallbackTag(group);
-  const pending = selections[tag];
   const override = group.overrideTarget;
-  const currentTarget = String(group.currentTarget || '').trim();
-  const principles = Array.isArray(group.principleTargets) ? group.principleTargets : [];
-  const wanted = pending || override;
+  const wanted = selections[tag] || override;
   const selected = isManualGroup(group) ? (candidates.includes(wanted) ? wanted : candidates[0] || '') : '';
-  const selectedTags = getGroupSelectedTags(group, selected);
-  const current = override
-    || pending
-    || currentTarget
-    || (isFallback ? pickSelectorStrategyTarget(principles) : principles[0])
-    || 'auto';
-
-  const isActive = (candidate) => {
-    if (!selectedTags.some((target) => target === candidate || doesCandidateResolveToTarget(candidate, target))) return false;
-    // The fallback is lit only where traffic really goes to it.
-    return candidate !== fallbackTag
-      || isFallback
-      || candidate === override
-      || candidate === pending
-      || (currentTarget && (candidate === currentTarget || doesCandidateResolveToTarget(candidate, currentTarget)));
-  };
+  const inUse = getCandidatesInUse(group, candidates, selected);
+  const lanes = LANES
+    .map((lane) => ({ ...lane, tags: candidates.filter((candidate) => getCandidateRole(group, candidate) === lane.role) }))
+    .filter((lane) => lane.tags.length > 0);
 
   return (
     <div className="rule-item policy-item">
       <div className="group-header">
         <div>
           <h4>{tag || '(no tag)'}</h4>
-          <p className="group-meta">Mode: {override ? 'override' : getGroupModeLabel(group)} | Current: {current}</p>
+          <p className="group-meta">Mode: {override ? 'override' : getGroupModeLabel(group)} | Current: {describeCurrent(inUse, group, zh)}</p>
           {group.configOnly ? <p className="group-meta">Configured balancer, not reported by runtime.</p> : null}
           {group.error ? <p className="group-error">{group.error}</p> : null}
         </div>
@@ -151,23 +141,35 @@ function PolicyGroup({ group, groupHelpers, selections, statusByTag, onClear, on
       {candidates.length === 0 ? (
         <EmptyState message="No candidates detected for this balancer." />
       ) : (
-        <div className="chip-grid">
-          {candidates.map((candidate) => {
-            const active = isActive(candidate);
-            return (
-              <button
-                key={candidate}
-                type="button"
-                className={`chip${active ? ' active' : ''}`}
-                aria-pressed={Boolean(active)}
-                disabled={Boolean(group.error)}
-                onClick={() => onSelect(candidate)}
-              >
-                <span className="chip-label">{candidate}</span>
-                {statusByTag[candidate] ? <DelayPill status={statusByTag[candidate]} /> : null}
-              </button>
-            );
-          })}
+        <div className="policy-lanes">
+          {lanes.map((lane) => (
+            <div
+              key={lane.role}
+              className={joinClassNames('policy-lane', lane.role && `is-${lane.role}`)}
+              role="group"
+              aria-label={lane.role ? (zh ? lane.zh : lane.en) : tag}
+            >
+              {lane.role ? <span className="policy-lane-label" aria-hidden="true">{zh ? lane.zh : lane.en}</span> : null}
+              <div className="chip-grid">
+                {lane.tags.map((candidate) => {
+                  const active = inUse.includes(candidate);
+                  return (
+                    <button
+                      key={candidate}
+                      type="button"
+                      className={joinClassNames('chip', active && 'active')}
+                      aria-pressed={active}
+                      disabled={Boolean(group.error)}
+                      onClick={() => onSelect(candidate)}
+                    >
+                      <span className="chip-label">{candidate}</span>
+                      {statusByTag[candidate] ? <DelayPill status={statusByTag[candidate]} /> : null}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -259,6 +261,7 @@ export function NodesPanel({
                 <PolicyGroup
                   key={group.tag || index}
                   group={group}
+                  zh={zh}
                   groupHelpers={groupHelpers}
                   selections={groupSelections}
                   statusByTag={statusByTag}

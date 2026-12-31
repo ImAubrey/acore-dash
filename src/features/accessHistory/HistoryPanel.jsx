@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePageActive } from '../common/pageActive';
 import { PanelHeader, StatusText } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import { HistoryList } from './HistoryList';
 import { HistoryLoading } from './HistoryLoading';
 import { collectorBase, historyRequest } from './historyApi';
@@ -176,21 +177,20 @@ export function HistoryPanel({
         title={t('访问历史', 'Access history')}
         actions={
           <>
-            <select
-              className="ghost history-source"
-              aria-label={t('数据来源', 'Data source')}
+            <Select
+              className="history-source"
+              ariaLabel={t('数据来源', 'Data source')}
               value={scope}
-              onChange={(e) => {
+              onChange={(next) => {
                 chosenScope.current = true;
                 setNotice('');
-                setScope(e.target.value);
+                setScope(next);
               }}
-            >
-              <option value="node">{t('本机历史', 'This node')}</option>
-              <option value="cluster">
-                {t('集群采集器', 'Cluster collector')}
-              </option>
-            </select>
+              options={[
+                { value: 'node', label: t('本机历史', 'This node') },
+                { value: 'cluster', label: t('集群采集器', 'Cluster collector') },
+              ]}
+            />
             {!status?.readable && (
               <button
                 className="ghost"

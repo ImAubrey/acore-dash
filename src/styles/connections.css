@@ -13,7 +13,6 @@
   gap: 8px;
   margin-bottom: 10px;
   padding-block: 8px;
-  border-bottom: 1px solid var(--stroke);
   background: var(--surface-solid);
 }
 
@@ -96,16 +95,14 @@
   gap: 4px;
   min-height: var(--control-height);
   padding: 1px 30px 1px 5px;
-  border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-l);
-  background: var(--surface);
+  background: var(--inset);
   cursor: text;
-  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+  transition: box-shadow var(--motion-fast) ease;
 }
 
 .connection-token-search:focus-within {
-  border-color: var(--teal-line);
-  box-shadow: 0 0 0 3px rgba(47, 154, 160, 0.1);
+  box-shadow: var(--focus-ring);
 }
 
 .connection-token-search input {
@@ -114,7 +111,6 @@
   min-width: 72px;
   min-height: 24px;
   padding: 2px 4px;
-  border: 0;
   border-radius: var(--radius-xs);
   outline: 0;
   background: transparent;
@@ -128,7 +124,6 @@
   max-width: 180px;
   height: 22px;
   padding: 0 7px 0 8px;
-  border: 1px solid var(--teal-line);
   border-radius: 999px;
   background: var(--teal-fill);
   color: var(--teal-ink);
@@ -145,7 +140,6 @@
 
 .connection-search-token:hover,
 .connection-search-token:focus-visible {
-  border-color: var(--red-line);
   background: var(--red-fill);
   color: var(--red-ink);
 }
@@ -179,7 +173,6 @@
 
 .detail-category {
   padding: 3px 9px;
-  border: 1px solid var(--stroke-strong);
   border-radius: 999px;
   background: var(--fill);
   color: var(--ink);
@@ -228,9 +221,8 @@
   gap: 8px;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--row-bg, var(--card));
+  background: var(--row-bg, var(--tint));
   font-size: var(--text-m);
 }
 
@@ -252,17 +244,13 @@
   text-transform: uppercase;
 }
 
-.connections-table .row.header {
-  border-color: transparent;
-}
-
 .connections-table .row.clickable {
   cursor: pointer;
 }
 
 .connections-table .row.clickable:hover,
 .connections-table .row.expanded {
-  border-color: var(--teal-line);
+  background: var(--teal-fill);
 }
 
 /* Activity bar behind a live row or detail */
@@ -304,7 +292,6 @@
   gap: 6px;
   width: 100%;
   padding: 0;
-  border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
@@ -410,7 +397,6 @@
 
 .protocol-filter {
   padding: 0;
-  border: 0;
   background: none;
   color: inherit;
   font: inherit;
@@ -427,7 +413,6 @@
 .connection-history-button {
   width: 24px;
   height: 24px;
-  border-color: transparent;
   background: transparent;
 }
 
@@ -465,9 +450,10 @@
   margin: 4px 0 10px;
   padding: 9px;
   overflow: hidden;
-  border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-m);
-  background: var(--surface-soft);
+  background: var(--tint);
+
+  --inset: var(--light);
 }
 
 .detail-wrap > .js-scroll-area__viewport {
@@ -484,7 +470,7 @@
   gap: 8px;
   padding: 6px 5px;
   border-radius: var(--radius-s);
-  background: var(--row-bg, var(--surface-soft));
+  background: var(--row-bg, var(--light));
   font-size: var(--text-m);
 }
 
@@ -504,19 +490,16 @@
 /* Blocked and limited traffic */
 
 .connections-table .blocked-rule-row {
-  border-color: var(--red-line);
-  background: rgba(255, 245, 241, 0.82);
+  background: #fbe9e4;
 }
 
 .connections-table .blocked-rule-row.is-rate-limited {
-  border-color: var(--teal-line);
-  background: #e8f5f3;
+  background: #dcefed;
 }
 
 .connections-table .blocked-rule-row.clickable:hover,
 .connections-table .blocked-rule-row.clickable:focus-visible {
-  border-color: #2f847a;
-  background: #d6eeea;
+  background: #c9e6e2;
 }
 
 .blocked-rule-row.clickable .rule-cell {

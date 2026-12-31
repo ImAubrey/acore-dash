@@ -1,5 +1,6 @@
 import { clamp, formatBytes, formatTime } from '../../dashboardShared';
 import { ClearableTextInput } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import { CardHeader } from './CardHeader';
 import { useDnsQueryTool } from './useDnsQueryTool';
 
@@ -107,17 +108,12 @@ export function DnsCacheCard({ apiBase, uiLanguage, cache, flushBusy, onFlush })
             ariaLabel="DNS query domain"
             clearLabel="Clear DNS query domain"
           />
-          <select
+          <Select
             value={dnsQueryType}
-            onChange={(event) => setDnsQueryType(event.target.value)}
-            aria-label="DNS query type"
-          >
-            {(dnsQueryTypes || []).map((item) => (
-              <option key={item.value} value={item.value}>
-                {item.value}
-              </option>
-            ))}
-          </select>
+            onChange={setDnsQueryType}
+            ariaLabel="DNS query type"
+            options={(dnsQueryTypes || []).map(({ value }) => ({ value, label: value }))}
+          />
           <button className="ghost" type="submit" disabled={dnsQueryBusy}>
             {dnsQueryBusy ? 'Querying...' : 'Query'}
           </button>

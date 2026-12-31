@@ -1,6 +1,8 @@
 import { formatConnectionCount } from '../../features/common/formatConnectionCount';
 import { HotReloadIconButton } from '../../features/common/panelPrimitives';
-import { formatMetricsPanelOptionLabel, formatRate } from '../../dashboardShared';
+import { Select } from '../../features/common/Select';
+import { describeMetricsPanel } from '../../features/settings/metricsPanelLabel.js';
+import { formatRate } from '../../dashboardShared';
 import { TopbarNav } from './TopbarNav';
 import { useTopbarLayout } from './topbarLayout';
 
@@ -35,29 +37,23 @@ function SavedServerSwitch({ history, currentId, onApply }) {
       ? String(saved[0]?.id || '')
       : '';
 
-  const handleChange = (event) => {
-    const id = String(event.target.value || '').trim();
-    if (!id) return;
-    const entry = saved.find((item) => String(item?.id || '').trim() === id);
+  const handleChange = (id) => {
+    const entry = saved.find((item) => item?.id === id);
     if (entry) onApply(entry);
   };
 
   return (
     <div className="topbar-server-switch">
-      <select
+      <Select
+        mono
         value={selectedId}
+        options={saved.map((item) => ({ value: item.id, ...describeMetricsPanel(item) }))}
         onChange={handleChange}
         disabled={!hasSaved}
-        aria-label="Choose saved metrics panel"
+        placeholder="No saved panels"
+        ariaLabel="Choose saved metrics panel"
         title={hasSaved ? 'Switch saved metrics panel' : 'No saved metrics panels'}
-      >
-        {!hasSaved ? <option value="">No saved metrics panels</option> : null}
-        {saved.map((item) => (
-          <option key={item.id} value={item.id}>
-            {formatMetricsPanelOptionLabel(item)}
-          </option>
-        ))}
-      </select>
+      />
     </div>
   );
 }

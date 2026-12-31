@@ -17,9 +17,8 @@
 .panel {
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-l);
-  background: var(--card);
+  background: var(--panel);
   box-shadow: var(--shadow-panel);
   backdrop-filter: blur(8px);
 }
@@ -97,14 +96,15 @@
 /* Section card */
 
 .group-card {
+  --inset: var(--light);
+
   display: grid;
   align-content: start;
   gap: 12px;
   min-width: 0;
   padding: 14px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
-  background: var(--card);
+  background: var(--tint);
 }
 
 @media (max-width: 720px) {
@@ -179,15 +179,12 @@
   font-weight: 600;
 }
 
-/* Dashed means nothing is here yet */
-
 .empty-state {
   display: grid;
   gap: 4px;
   padding: 12px;
-  border: 1px dashed var(--stroke-strong);
   border-radius: var(--radius-m);
-  background: var(--surface-soft);
+  background: var(--fill);
   color: var(--muted);
   font-size: var(--text-m);
 }

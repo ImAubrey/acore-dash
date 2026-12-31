@@ -96,7 +96,6 @@
 }
 
 .rule-index-warning {
-  border: 1px solid var(--amber-line);
   background: var(--amber-fill);
   color: var(--amber-ink);
 }
@@ -186,7 +185,6 @@
   width: 30px;
   height: 18px;
   padding: 2px;
-  border: 1px solid var(--stroke-strong);
   border-radius: 999px;
   background: var(--fill-strong);
   transition: background-color var(--motion-fast) ease;
@@ -202,7 +200,6 @@
 }
 
 .rule-enable-toggle input:checked + .rule-enable-slider {
-  border-color: transparent;
   background: var(--accent-4);
 }
 
@@ -211,7 +208,7 @@
 }
 
 .rule-enable-toggle input:focus-visible + .rule-enable-slider {
-  outline: 2px solid var(--teal-line);
+  outline: 2px solid var(--focus-line);
   outline-offset: 1px;
 }
 
@@ -355,8 +352,9 @@
   flex-wrap: wrap;
   gap: 8px 18px;
   font-size: var(--text-m);
-  padding: 12px 0;
-  border-block: 1px solid var(--stroke);
+  padding: 10px 12px;
+  border-radius: var(--radius-s);
+  background: var(--fill);
 }
 
 .protocol-version {
@@ -396,9 +394,8 @@
   gap: 5px;
   text-align: left;
   color: var(--ink);
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
-  background: var(--card);
+  background: var(--inset);
   padding: 10px 12px;
 }
 
@@ -413,8 +410,7 @@
 }
 
 .protocol-definition-item.is-selected {
-  border-color: var(--accent-2);
-  box-shadow: inset 3px 0 var(--accent-2);
+  background: var(--teal-fill);
 }
 
 .protocol-example-picker {
@@ -431,7 +427,6 @@
 }
 
 .protocol-source-editor .cm-editor {
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
   overflow: hidden;
   font-size: var(--text-m);
@@ -443,7 +438,6 @@
 
 .protocol-format-help,
 .protocol-builtins {
-  border-top: 1px solid var(--stroke);
   padding: 14px 0;
 }
 
@@ -500,8 +494,8 @@
 
 .protocol-confirmation {
   padding: 12px;
-  border: 1px solid var(--accent-3);
   border-radius: var(--radius-s);
+  background: var(--amber-fill);
   margin: 12px 0;
   display: flex;
   gap: 10px;
@@ -523,8 +517,7 @@
 
 .protocol-builtin-names code {
   font-size: var(--text-s);
-  background: var(--card);
-  border: 1px solid var(--stroke);
+  background: var(--inset);
   border-radius: var(--radius-xs);
   padding: 3px 6px;
   overflow-wrap: anywhere;
@@ -538,8 +531,7 @@
   padding: 12px;
   max-height: 420px;
   overflow: auto;
-  background: var(--card);
-  border: 1px solid var(--stroke);
+  background: var(--inset);
   border-radius: var(--radius-m);
   font-size: var(--text-m);
   white-space: pre-wrap;
@@ -594,9 +586,10 @@
 }
 
 .rule-preview-database {
+  --inset: var(--light);
   padding: 12px;
-  background: var(--card);
-  border: 1px solid var(--stroke);
+  background: var(--tint);
+
   border-radius: var(--radius-m);
   min-width: 0;
 }
@@ -637,7 +630,6 @@
 }
 
 .rule-preview-references {
-  border-top: 1px solid var(--stroke);
   margin-top: 12px;
   padding-top: 10px;
   font-size: var(--text-m);
@@ -656,9 +648,8 @@
   width: 100%;
   margin-top: 10px;
   padding: 8px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: transparent;
+  background: var(--inset);
   color: var(--ink);
   font: inherit;
   text-align: left;
@@ -668,7 +659,6 @@
 
 .rule-preview-reference:hover,
 .rule-preview-reference:focus-visible {
-  border-color: var(--accent-2);
   background: var(--teal-fill);
 }
 

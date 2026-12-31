@@ -29,6 +29,10 @@
   min-width: 0;
 }
 
+.dns-editor-section-title > .view-toggle {
+  flex: 0 1 auto;
+}
+
 .dns-editor-section-title p {
   margin-top: 3px;
   font-size: var(--text-s);
@@ -95,9 +99,8 @@
   align-items: flex-start;
   gap: 9px;
   padding: 9px 10px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--surface-soft);
+  background: var(--inset);
   cursor: pointer;
 }
 
@@ -167,7 +170,6 @@
   align-items: center;
   gap: 4px 12px;
   padding: 10px 12px;
-  border: 1px solid var(--red-line);
   border-radius: var(--radius-s);
   background: var(--red-fill);
   color: var(--danger);

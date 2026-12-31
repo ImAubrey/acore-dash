@@ -25,7 +25,6 @@
   width: min(760px, 100%);
   max-height: min(88dvh, 900px);
   overflow: hidden;
-  border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-l);
   background: var(--surface-solid);
   box-shadow: var(--shadow-float);
@@ -54,11 +53,13 @@
   justify-content: space-between;
   gap: 12px;
   padding: 14px 16px;
+  background: var(--tint);
+
+  --inset: var(--light);
 }
 
 .modal-header {
   align-items: flex-start;
-  border-bottom: 1px solid var(--stroke);
 }
 
 .modal-header h3 {
@@ -77,7 +78,6 @@
 .modal-footer {
   align-items: center;
   flex-wrap: wrap;
-  border-top: 1px solid var(--stroke);
 }
 
 .modal-footer > .status {
@@ -172,9 +172,8 @@
 .code-editor {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
-  background: var(--surface);
+  background: var(--inset);
 }
 
 .code-editor .cm-editor {
@@ -186,14 +185,16 @@
   line-height: 1.5;
 }
 
-.code-editor .cm-gutters {
-  border-right: 1px solid var(--stroke);
+.code-editor :is(.cm-editor, .cm-gutters) {
   background: transparent;
+}
+
+.code-editor .cm-gutters {
+  border: 0;
 }
 
 .code-editor .cm-panels.cm-panels-bottom {
   min-height: 140px;
-  border-top: 1px solid var(--stroke);
   background: var(--bg-1);
 }
 

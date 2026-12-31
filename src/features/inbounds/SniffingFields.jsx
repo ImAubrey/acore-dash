@@ -1,3 +1,5 @@
+import { Select } from '../common/Select';
+
 const protocols = ['http', 'tls', 'quic', 'dns', 'fakedns', 'trojan'];
 const canonical = value => {
   const name = String(value).trim().toLowerCase();
@@ -24,14 +26,15 @@ export function SniffingFields({ inbound, onChange, disabled, uiLanguage }) {
       <div className="form-grid">
         <label className="form-field">
           {zh ? '目标处理' : 'Destination handling'}
-          <select value={!enabled ? 'off' : sniff.routeOnly ? 'route' : 'override'}
-            onChange={event => patch(event.target.value === 'off'
-              ? { enabled: false }
-              : { enabled: true, routeOnly: event.target.value === 'route' })}>
-            <option value="off">{zh ? '关闭' : 'Off'}</option>
-            <option value="route">{zh ? '仅用于路由' : 'Route only'}</option>
-            <option value="override">{zh ? '允许改写目标' : 'Allow destination override'}</option>
-          </select>
+          <Select
+            value={!enabled ? 'off' : sniff.routeOnly ? 'route' : 'override'}
+            onChange={next => patch(next === 'off' ? { enabled: false } : { enabled: true, routeOnly: next === 'route' })}
+            options={[
+              { value: 'off', label: zh ? '关闭' : 'Off' },
+              { value: 'route', label: zh ? '仅用于路由' : 'Route only' },
+              { value: 'override', label: zh ? '允许改写目标' : 'Allow destination override' }
+            ]}
+          />
         </label>
         {enabled && (
           <div className="form-field">

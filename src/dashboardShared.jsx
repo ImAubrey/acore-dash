@@ -28,12 +28,12 @@ const TRAFFIC_DIRECTION_HINTS = {
   download: 'Acore -> User'
 };
 const ZEBRA_ROW_BACKGROUNDS = [
-  'rgba(255, 255, 255, 0.78)',
-  'rgba(28, 43, 42, 0.05)'
+  'var(--tint-soft)',
+  'var(--tint)'
 ];
 const ZEBRA_DETAIL_BACKGROUNDS = [
-  'rgba(255, 255, 255, 0.48)',
-  'rgba(28, 43, 42, 0.04)'
+  'var(--light)',
+  'var(--tint-soft)'
 ];
 
 const parseRoutingDraft = (raw) => {

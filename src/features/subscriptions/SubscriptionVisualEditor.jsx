@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
 import { EditorToolbar, Json5Editor } from '../common/editorParts';
 import { EmptyState } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import {
   DATABASE_SOURCE_TYPES,
   DATABASE_TYPES,
@@ -40,10 +41,13 @@ function SelectField({ label, field, entry, options, commit, disabled }) {
   return (
     <div className="form-field">
       <div className="form-field-label"><label htmlFor={`subscription-${field}`}>{label}</label></div>
-      <select id={`subscription-${field}`} value={current} disabled={disabled} onChange={(event) => commit(updateSubscriptionField(entry, field, event.target.value))}>
-        <option value="">Not set</option>
-        {values.map((option) => <option key={option} value={option}>{option}</option>)}
-      </select>
+      <Select
+        id={`subscription-${field}`}
+        value={current}
+        disabled={disabled}
+        onChange={(next) => commit(updateSubscriptionField(entry, field, next))}
+        options={[{ value: '', label: 'Not set' }, ...values.map((option) => ({ value: option, label: option }))]}
+      />
     </div>
   );
 }

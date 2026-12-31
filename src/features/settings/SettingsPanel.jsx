@@ -2,6 +2,7 @@ import { CONNECTION_REFRESH_OPTIONS, formatMetricsPanelOptionLabel, isFailedStat
 import { CONFIG_JSON5_HINT } from '../common/configJson.js';
 import { Json5Editor } from '../common/editorParts';
 import { EyeIcon, PanelHeader, SectionList, StatusText } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import { CloseIcon } from '../connections/actionIcons';
 
 function SavedMetricsPanels({
@@ -175,15 +176,12 @@ export function SettingsPanel({
         </div>
         <div className="control-block">
           <label>Connections auto refresh</label>
-          <select
+          <Select
             value={connRefreshInterval}
-            onChange={(event) => applyConnRefreshInterval(event.target.value)}
-            aria-label="Connections auto refresh"
-          >
-            {CONNECTION_REFRESH_OPTIONS.map((seconds) => (
-              <option key={seconds} value={seconds}>{seconds}s</option>
-            ))}
-          </select>
+            onChange={applyConnRefreshInterval}
+            ariaLabel="Connections auto refresh"
+            options={CONNECTION_REFRESH_OPTIONS.map((seconds) => ({ value: seconds, label: `${seconds}s` }))}
+          />
           <span className="hint">Applies immediately to the live connections stream.</span>
         </div>
       </div>

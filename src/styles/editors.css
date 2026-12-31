@@ -19,13 +19,17 @@
   min-width: 0;
   margin: 0;
   padding: 12px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
-  background: var(--fill);
+  background: var(--tint);
+
+  --inset: var(--light);
 }
 
+/* Floated, a legend is laid out inside its block instead of across the edge. */
+
 .form-group > legend {
-  padding: 0 6px;
+  float: left;
+  padding: 0;
   color: var(--ink);
   font-size: var(--text-m);
   font-weight: 700;
@@ -36,10 +40,17 @@
   justify-self: start;
 }
 
+/* A group inside a group shares its block. */
+
+.form-group .form-group {
+  padding: 0;
+}
+
 /* A rule inside a trigger */
 
-.form-group.is-nested {
-  border-left: 3px solid var(--purple-line);
+.form-group .form-group.is-nested {
+  padding: 12px;
+  background: var(--purple-fill);
 }
 
 .form-grid {
@@ -56,9 +67,10 @@
   align-items: end;
   gap: 9px;
   padding: 10px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--surface);
+  background: var(--light);
+
+  --inset: var(--tint);
 }
 
 .form-row > button {
@@ -91,7 +103,6 @@
 
 .form-field-clear {
   padding: 0 4px;
-  border: 0;
   background: transparent;
   color: var(--accent-4);
   font-size: var(--text-s);
@@ -106,7 +117,7 @@
   font-weight: 400;
 }
 
-:is(.form-field, .form-row, .form-inline) :is(input:not([type="checkbox"]), select, textarea) {
+:is(.form-field, .form-row, .form-inline) :is(input:not([type="checkbox"]), textarea) {
   width: 100%;
   min-width: 0;
   min-height: 34px;
@@ -128,7 +139,7 @@
   gap: 7px;
 }
 
-.form-inline > select {
+.form-inline > .select {
   width: auto;
   min-width: 104px;
 }
@@ -180,7 +191,6 @@ input[type="checkbox"] {
 .code-editor > :is(.form-error, .form-valid) {
   margin: 0;
   padding: 8px 10px;
-  border-top: 1px solid var(--stroke);
 }
 
 /* Head of the rule editor: what is shown and the switch */
@@ -227,7 +237,6 @@ input[type="checkbox"] {
   width: 24px;
   height: 24px;
   padding: 0;
-  border: 0;
   border-radius: 999px;
   background: var(--red-fill);
   color: var(--red-ink);
@@ -244,19 +253,11 @@ input[type="checkbox"] {
   min-width: 0;
 }
 
-.rule-visual-add-field select {
-  min-width: 0;
-  min-height: 34px;
-  padding: 6px 10px;
-  font-size: var(--text-m);
-}
-
 .rule-visual-add-button {
   flex: 0 0 auto;
   width: 34px;
   height: 34px;
   padding: 0;
-  border: 1px dashed var(--blue-line);
   border-radius: var(--radius-s);
   background: var(--blue-fill);
   color: var(--blue-ink);
@@ -283,9 +284,8 @@ input[type="checkbox"] {
   gap: 5px;
   min-height: 26px;
   padding: 3px 9px 3px 7px;
-  border: 1px solid var(--stroke-strong);
   border-radius: 999px;
-  background: var(--surface);
+  background: var(--inset);
   color: var(--ink);
   cursor: pointer;
 }
@@ -293,8 +293,7 @@ input[type="checkbox"] {
 .rule-visual-choice:has(input:checked),
 .sniffing-protocols label:has(input:checked),
 .rule-visual-selector-option:has(input:checked) {
-  border-color: var(--blue-line);
-  background: var(--blue-fill);
+  background: #cfdff7;
 }
 
 .rule-visual-selector-options {
@@ -309,9 +308,8 @@ input[type="checkbox"] {
   gap: 8px;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--surface);
+  background: var(--inset);
   cursor: pointer;
 }
 
@@ -343,16 +341,15 @@ input[type="checkbox"] {
   min-width: 0;
   min-height: 34px;
   padding: 5px 10px;
-  border: 1px solid var(--stroke-strong);
   border-radius: var(--radius-s);
-  background: var(--surface);
+  background: var(--inset);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
 }
 
 .rule-visual-array-trigger:hover {
-  border-color: var(--blue-line);
+  background: color-mix(in srgb, var(--inset), var(--ink) 8%);
 }
 
 .rule-visual-array-trigger strong,

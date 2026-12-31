@@ -19,39 +19,31 @@
   font-size: var(--text-m);
   line-height: 1.6;
   opacity: 0.9;
-  padding: 5px 0 5px 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  border-left: 3px solid transparent;
+  margin-bottom: 2px;
+  padding: 5px 10px;
+  border-radius: var(--radius-xs);
+  background: rgba(255, 255, 255, 0.04);
   overflow-wrap: anywhere;
 }
 
-.log-line:last-child {
-  border-bottom: none;
-}
-
 .log-line.error {
-  border-left-color: var(--log-error);
-  background: rgba(244, 71, 71, 0.08);
+  background: rgba(244, 71, 71, 0.2);
 }
 
 .log-line.warn {
-  border-left-color: var(--log-warn);
-  background: rgba(255, 180, 84, 0.08);
+  background: rgba(255, 180, 84, 0.16);
 }
 
 .log-line.info {
-  border-left-color: var(--log-info);
-  background: rgba(55, 148, 255, 0.08);
+  background: rgba(55, 148, 255, 0.12);
 }
 
 .log-line.debug {
-  border-left-color: var(--log-debug);
-  background: rgba(177, 128, 215, 0.08);
+  background: rgba(177, 128, 215, 0.12);
 }
 
 .log-line.trace {
-  border-left-color: var(--log-trace);
-  background: rgba(79, 193, 255, 0.08);
+  background: rgba(79, 193, 255, 0.1);
 }
 
 .log-token {

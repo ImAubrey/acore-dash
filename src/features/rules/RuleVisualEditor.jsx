@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getEditorModePreference } from '../../dashboardShared';
 import { Dialog } from '../common/Dialog';
 import { EditorToolbar, Json5Editor } from '../common/editorParts';
+import { Select } from '../common/Select';
 import { TrashIcon } from '../connections/actionIcons';
 import { protocolOptions } from './protocolDefinitions';
 import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
@@ -83,6 +84,7 @@ const MATCH_FIELD_DEFINITIONS = [
   { key: 'requireRuleTag', label: 'Required rule tag', kind: 'array' },
   { key: 'attrs', label: 'HTTP attributes', kind: 'attrs' }
 ];
+const DURATION_UNIT_OPTIONS = [{ value: 'seconds', label: 'Seconds' }, { value: 'minutes', label: 'Minutes' }];
 const TRIGGER_KEY_OPTIONS = [{ value: 'ruleWide', label: 'Whole rule (legacy)' }, ...TUPLE_KEY_OPTIONS];
 const FLOW_TRIGGER_KEY_OPTION = { value: 'flow', label: 'Per flow' };
 
@@ -212,12 +214,12 @@ function DurationField({ label, value, secondsField, minutesField, onChange, dis
           placeholder={required ? 'Required' : 'Optional'}
           onChange={(event) => onChange(activeField, counterpart, event.target.value === '' ? undefined : Number(event.target.value))}
         />
-        <select
+        <Select
           value={unit}
           disabled={disabled}
-          aria-label={`${label} unit`}
-          onChange={(event) => {
-            const nextUnit = event.target.value;
+          ariaLabel={`${label} unit`}
+          options={DURATION_UNIT_OPTIONS}
+          onChange={(nextUnit) => {
             setUnit(nextUnit);
             if (amount !== '') {
               const nextField = nextUnit === 'minutes' ? minutesField : secondsField;
@@ -225,10 +227,7 @@ function DurationField({ label, value, secondsField, minutesField, onChange, dis
               onChange(nextField, oldField, Number(amount));
             }
           }}
-        >
-          <option value="seconds">Seconds</option>
-          <option value="minutes">Minutes</option>
-        </select>
+        />
       </div>
     </label>
   );
@@ -238,11 +237,7 @@ function SelectField({ label, value, onChange, disabled, options }) {
   return (
     <label className="form-field">
       <span>{label}</span>
-      <select value={value ?? ''} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>{option.label}</option>
-        ))}
-      </select>
+      <Select value={value ?? ''} disabled={disabled} onChange={onChange} options={options} />
     </label>
   );
 }
@@ -369,10 +364,16 @@ function MatchFields({ value, onChange, disabled, isFirewall }) {
             onClick={() => setAddOpen((current) => !current)}
           >+</button>
           {addOpen ? (
-            <select autoFocus aria-label="Choose match field" disabled={disabled} value="" onChange={(event) => addField(event.target.value)}>
-              <option value="">Choose a match type</option>
-              {availableDefinitions.map((definition) => <option key={definition.key} value={definition.key}>{definition.label}</option>)}
-            </select>
+            <Select
+              autoFocus
+              defaultOpen
+              ariaLabel="Choose match field"
+              placeholder="Choose a match type"
+              disabled={disabled}
+              value=""
+              onChange={addField}
+              options={availableDefinitions.map(({ key, label }) => ({ value: key, label }))}
+            />
           ) : null}
         </div>
       ) : null}
@@ -448,9 +449,12 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
     <section className="form-group">
       <label className="form-field">
         <span>Action</span>
-        <select value={action} disabled={disabled} onChange={(event) => updateAction(event.target.value)}>
-          {FIREWALL_ACTIONS.map((item) => <option key={item} value={item}>{item}</option>)}
-        </select>
+        <Select
+          value={action}
+          disabled={disabled}
+          onChange={updateAction}
+          options={FIREWALL_ACTIONS.map((item) => ({ value: item, label: item }))}
+        />
       </label>
       {action === 'limit' ? (
         <div className="form-grid">
@@ -596,7 +600,7 @@ function BalancerOptions({ value, onChange, disabled, selectorOptions = [] }) {
         />
         <SelectField
           label="Strategy"
-          value={valueToText(strategy.type || 'random')}
+          value={valueToText(strategy.type || 'random').trim().toLowerCase()}
           disabled={disabled}
           options={[
             { value: 'random', label: 'Random' },

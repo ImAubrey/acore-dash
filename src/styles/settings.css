@@ -62,14 +62,14 @@
   display: grid;
   gap: 6px;
   padding: 8px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--surface-soft);
+  background: var(--tint);
+
+  --inset: var(--light);
 }
 
 .metrics-history-item.active {
-  border-color: var(--blue-line);
-  background: var(--blue-fill);
+  background: #cfdff7;
 }
 
 .metrics-history-top {
@@ -84,15 +84,14 @@
   align-items: center;
   min-height: var(--control-height);
   padding: 5px 8px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: var(--surface);
+  background: var(--inset);
   text-align: left;
   cursor: pointer;
 }
 
 .metrics-history-entry:hover {
-  border-color: var(--blue-line);
+  background: color-mix(in srgb, var(--inset), var(--ink) 8%);
 }
 
 .metrics-history-base {

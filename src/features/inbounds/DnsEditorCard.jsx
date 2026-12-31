@@ -5,6 +5,7 @@ import { Dialog } from '../common/Dialog';
 import { Json5Editor, ViewToggle } from '../common/editorParts';
 import { EntityActions, EntityCard } from '../common/EntityCard';
 import { EmptyState, SectionList, StatusText } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import { useSortableRuleList } from '../common/useSortableRuleList';
 import { TrashIcon } from '../connections/actionIcons';
 import {
@@ -156,17 +157,11 @@ function OptionalBooleanField({ label, value, onChange }) {
   return (
     <label className="form-field">
       <span>{label}</span>
-      <select
+      <Select
         value={selected}
-        onChange={(event) => {
-          const next = event.target.value;
-          onChange(next === '' ? undefined : next === 'true');
-        }}
-      >
-        {OPTIONAL_BOOLEAN_OPTIONS.map(([option, title]) => (
-          <option value={option} key={option || 'inherit'}>{title}</option>
-        ))}
-      </select>
+        onChange={(next) => onChange(next === '' ? undefined : next === 'true')}
+        options={OPTIONAL_BOOLEAN_OPTIONS.map(([option, title]) => ({ value: option, label: title }))}
+      />
     </label>
   );
 }
@@ -177,11 +172,11 @@ function QueryStrategyField({ value, onChange }) {
   return (
     <label className="form-field">
       <span>Query strategy</span>
-      <select value={matched?.[0] || ''} onChange={(event) => onChange(event.target.value)}>
-        {QUERY_STRATEGIES.map(([option, title]) => (
-          <option value={option} key={option || 'default'}>{title}</option>
-        ))}
-      </select>
+      <Select
+        value={matched?.[0] || ''}
+        onChange={onChange}
+        options={QUERY_STRATEGIES.map(([option, title]) => ({ value: option, label: title }))}
+      />
       {!matched && normalized ? <small>Current custom value: {normalized}</small> : null}
     </label>
   );

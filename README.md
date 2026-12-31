@@ -73,3 +73,11 @@ Pages style their own content only. Spacing around the page, the topbar and
 its breakpoints belong to `src/styles/frame.css`; a page never overrides them.
 Buttons, pills, cards, forms and dialogs have one design each, in
 `controls.css`, `panel.css`, `entities.css`, `editors.css` and `dialogs.css`.
+
+Nothing is outlined. A block stands out by its colour: light and tinted
+surfaces take turns, from the panel through the section to the row. A surface
+that holds other blocks or controls sets `--inset` to the colour they take, and
+those use `var(--inset)` as their background (see the tokens in `base.css`).
+
+Drop-down lists are `src/features/common/Select.jsx`, never a native
+`<select>`: its list can neither be styled nor made as wide as its texts.

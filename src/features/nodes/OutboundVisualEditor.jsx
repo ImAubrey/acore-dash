@@ -3,6 +3,7 @@ import { getEditorModePreference, isPlainObject, setEditorModePreference } from 
 import { parseConfigJson } from '../common/configJson.js';
 import { EditorToolbar, Json5Editor } from '../common/editorParts';
 import { EmptyState } from '../common/panelPrimitives';
+import { Select } from '../common/Select';
 import {
   BLACKHOLE_RESPONSE_TYPES,
   COMMON_OUTBOUND_FIELDS,
@@ -97,18 +98,17 @@ const FieldControl = ({ outbound, field, onUpdate, disabled, idPrefix = '' }) =>
     const options = Array.isArray(field.options) ? field.options : [];
     const includesCurrent = !current || options.includes(current);
     control = (
-      <select
+      <Select
         id={id}
         value={current}
         disabled={disabled}
-        onChange={(event) => onUpdate(field, event.target.value)}
-      >
-        <option value="">Not set</option>
-        {!includesCurrent ? <option value={current}>{current}</option> : null}
-        {options.filter(Boolean).map((option) => (
-          <option key={option} value={option}>{option}</option>
-        ))}
-      </select>
+        onChange={(next) => onUpdate(field, next)}
+        options={[
+          { value: '', label: 'Not set' },
+          ...[...(includesCurrent ? [] : [current]), ...options.filter(Boolean)]
+            .map((option) => ({ value: option, label: option }))
+        ]}
+      />
     );
   } else if (type === 'list' || type === 'integerList') {
     control = (
@@ -729,13 +729,16 @@ export function TCPDialFields({ outbound, commit, disabled, uiLanguage }) {
       <div className="form-grid">
         <label className="form-field">
           {zh ? '并发竞速' : 'Concurrent TCP dialing'}
-          <select value={invalidMode ? 'invalid' : mode == null ? '' : String(mode)}
-            onChange={event => commit(setTCPDialMode(outbound, event.target.value))}>
-            {invalidMode && <option value="invalid" disabled>{zh ? '无效设置' : 'Invalid value'}</option>}
-            <option value="">{zh ? '默认（开启）' : 'Default (on)'}</option>
-            <option value="true">{zh ? '开启' : 'On'}</option>
-            <option value="false">{zh ? '关闭' : 'Off'}</option>
-          </select>
+          <Select
+            value={invalidMode ? 'invalid' : mode == null ? '' : String(mode)}
+            onChange={(next) => commit(setTCPDialMode(outbound, next))}
+            options={[
+              ...(invalidMode ? [{ value: 'invalid', label: zh ? '无效设置' : 'Invalid value', disabled: true }] : []),
+              { value: '', label: zh ? '默认（开启）' : 'Default (on)' },
+              { value: 'true', label: zh ? '开启' : 'On' },
+              { value: 'false', label: zh ? '关闭' : 'Off' }
+            ]}
+          />
         </label>
         <label className="form-field">
           {zh ? '备用地址族启动延迟（毫秒）' : 'Fallback family delay (ms)'}
@@ -805,15 +808,16 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
             />
             <div className="form-field">
               <div className="form-field-label"><label htmlFor="outbound-protocol">Protocol</label></div>
-              <select
+              <Select
                 id="outbound-protocol"
                 value={protocol}
                 disabled={disabled}
-                onChange={(event) => commit(changeOutboundProtocol(outbound, event.target.value))}
-              >
-                <option value="">Select protocol</option>
-                {protocolOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-              </select>
+                onChange={(next) => commit(changeOutboundProtocol(outbound, next))}
+                options={[
+                  { value: '', label: 'Select protocol' },
+                  ...protocolOptions.map((option) => ({ value: option, label: option }))
+                ]}
+              />
             </div>
             {protocolSupported ? COMMON_OUTBOUND_FIELDS.slice(1).map((field) => (
               <FieldControl

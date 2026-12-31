@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { CONFIG_JSON5_HINT, parseConfigJson } from '../common/configJson.js';
 import { Dialog } from '../common/Dialog';
 import { Json5Editor } from '../common/editorParts';
+import { Select } from '../common/Select';
 import { isPlainObject } from '../../dashboardShared';
 import { CONFIG_TARGETS, getTargetItemLabel, getTargetItems } from '../config/configTargets';
 import { SniffingFields } from '../inbounds/SniffingFields';
@@ -110,12 +111,17 @@ export const ItemEditorDialog = memo(function ItemEditorDialog({ editor, section
     >
       <label className="form-field">
         <span className="form-field-label">Position</span>
-        <select value={insertAfter} onChange={(event) => setInsertAfter(Number(event.target.value))}>
-          <option value={-1}>Top</option>
-          {getTargetItems(sections, target).map((item, index) => (
-            <option key={index} value={index}>{`After ${getTargetItemLabel(target, item, index)}`}</option>
-          ))}
-        </select>
+        <Select
+          value={insertAfter}
+          onChange={setInsertAfter}
+          options={[
+            { value: -1, label: 'Top' },
+            ...getTargetItems(sections, target).map((item, index) => ({
+              value: index,
+              label: `After ${getTargetItemLabel(target, item, index)}`
+            }))
+          ]}
+        />
       </label>
       <p className="form-note">{CONFIG_JSON5_HINT}</p>
       {target === 'inbound' && entry.value ? (

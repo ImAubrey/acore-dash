@@ -15,7 +15,10 @@
 }
 
 .history-source {
-  padding-inline-end: 21px;
+  min-height: var(--control-height);
+  padding-block: 3px;
+  font-size: var(--text-s);
+  font-weight: 600;
 }
 
 .history-list-bar,
@@ -47,8 +50,7 @@
   font-size: var(--text-s);
 }
 
-.history-form input:not([type='checkbox']),
-.history-form select {
+.history-form input:not([type='checkbox']) {
   box-sizing: border-box;
   min-width: 0;
   min-height: 28px;
@@ -124,7 +126,7 @@
 
 .history-table .row {
   display: table-row;
-  background: var(--card);
+  background: var(--tint);
   font-size: var(--text-m);
   line-height: 1.3;
 }
@@ -152,17 +154,11 @@
   font-weight: 600;
 }
 
-.history-table td {
-  border-block: 1px solid var(--stroke);
-}
-
 .history-table td:first-child {
-  border-inline-start: 1px solid var(--stroke);
   border-radius: var(--radius-s) 0 0 var(--radius-s);
 }
 
 .history-table td:last-child {
-  border-inline-end: 1px solid var(--stroke);
   border-radius: 0 var(--radius-s) var(--radius-s) 0;
 }
 
@@ -203,7 +199,6 @@
 
 .history-link {
   padding: 0;
-  border: 0;
   background: transparent;
   color: var(--accent-4);
   font: inherit;
@@ -272,10 +267,6 @@
   .history-table th,
   .history-table td {
     padding: 0;
-  }
-
-  .history-table .row td {
-    border: 0;
   }
 
   .history-domain {
@@ -439,7 +430,6 @@
   padding: 10px;
   overflow: auto;
   background: var(--surface-solid);
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-m);
   box-shadow: var(--shadow-float);
 }
@@ -486,7 +476,6 @@
 .history-popover-toggle {
   flex: 0 0 auto;
   padding: 0 3px;
-  border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--muted);
@@ -513,22 +502,19 @@
   max-width: 230px;
   height: 25px;
   overflow: hidden;
-  border: 1px solid var(--teal-line);
   border-radius: 999px;
-  background: #e0f1f0;
+  background: var(--teal-fill);
   color: var(--teal-ink);
   font: 700 11px/1 var(--mono);
 }
 
 .history-search-chip.is-excluded {
-  background: #ffe6a3;
-  border-color: #c9a142;
+  background: #ffe1a0;
   color: var(--amber-ink);
 }
 
 .history-search-chip button {
   background: transparent;
-  border: 0;
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -856,7 +842,6 @@
   width: 30px;
   height: 30px;
   padding: 0;
-  border: 0;
   border-radius: 50%;
   background: transparent;
   color: var(--ink);
@@ -893,7 +878,6 @@
   place-items: center;
   height: 36px;
   padding: 0;
-  border: 0;
   border-radius: 0;
   background: transparent;
   color: var(--ink);
@@ -994,9 +978,7 @@
   width: 100%;
   min-height: 30px;
   padding: 4px 8px;
-  border: 1px solid var(--stroke);
   border-radius: var(--radius-s);
-  background: #fff;
   color: var(--ink);
   font: 500 12px/1 var(--mono);
 }
