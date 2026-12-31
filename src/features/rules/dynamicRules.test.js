@@ -4,11 +4,13 @@ import {
   formatTriggerDuration,
   formatActiveTriggerBucket,
   getConfiguredDynamicRuleTriggers,
+  getDynamicRuleLifetime,
   getFirewallTriggerDetail,
   getRemainingTtl,
   getVisibleTriggerBuckets,
   normalizeDynamicRules,
   normalizeActiveTriggers,
+  parseKeepTime,
   validateFirewallTrigger
 } from './dynamicRules.js';
 
@@ -224,4 +226,101 @@ test('supports sustain duration strings and legacy alternatives', () => {
   compactRule.trigger.sustainMinutes = undefined;
   compactRule.trigger.sustainMinitues = 2;
   assert.equal(getFirewallTriggerDetail(compactRule), '>10 conn · srcIP+dport · ban 30m');
+});
+
+// Entries in the shape app/metrics writes for /rules/runtime.
+const routingInstance = () => ({
+  ruleTag: 'bt-source-quarantine',
+  targetTag: 'slow-exit',
+  outboundTag: 'slow-exit',
+  activatedAt: '2026-12-12T03:00:00.123456789Z',
+  expiresAt: '2026-12-12T03:10:00.123456789Z',
+  remainingMs: 599000,
+  id: 'dynamicRules:bt-source-quarantine:source=192.0.2.7',
+  source: 'dynamicRules',
+  target: 'routing',
+  bindings: { source: '192.0.2.7' },
+  keepTime: '10m',
+  flows: 0,
+  activations: 3,
+  hits: 14
+});
+
+const firewallInstance = () => ({
+  ruleTag: 'game-pin',
+  activatedAt: '2026-12-12T03:00:00Z',
+  remainingMs: 0,
+  id: 'dynamicRules:game-pin:ip=198.51.100.0/24:source=192.0.2.7',
+  source: 'dynamicRules',
+  target: 'firewall',
+  action: 'speed',
+  bindings: { ip: '198.51.100.0/24', source: '192.0.2.7' },
+  keepTime: 'follow-flow+30s',
+  flows: 2,
+  activations: 2,
+  hits: 5
+});
+
+test('normalizes dynamicRules family instances next to trigger-activated rules', () => {
+  const [legacy, routing, firewall] = normalizeDynamicRules([
+    { sourceRuleTag: 'icmp-burst-trigger', ruleTag: 'icmp-blackhole', targetTag: 'blackhole', expiresAt: '2026-12-12T03:00:10Z' },
+    routingInstance(),
+    firewallInstance()
+  ]);
+
+  assert.equal(legacy.target, 'blackhole');
+  assert.equal(legacy.source, undefined);
+
+  assert.equal(routing.source, 'dynamicRules');
+  assert.equal(routing.key, 'dynamicRules:bt-source-quarantine:source=192.0.2.7');
+  assert.equal(routing.target, 'routing');
+  assert.equal(routing.outboundTag, 'slow-exit');
+  assert.deepEqual(routing.bindings, [{ field: 'source', value: '192.0.2.7' }]);
+  assert.equal(routing.followFlow, false);
+  assert.equal(routing.hits, 14);
+
+  assert.equal(firewall.target, 'firewall');
+  assert.equal(firewall.action, 'speed');
+  assert.equal(firewall.followFlow, true);
+  assert.equal(firewall.flows, 2);
+  assert.deepEqual(firewall.bindings, [{ field: 'ip', value: '198.51.100.0/24' }, { field: 'source', value: '192.0.2.7' }]);
+});
+
+test('describes how long each dynamic rule stays', () => {
+  const receivedAt = Date.parse('2026-12-12T03:00:01Z');
+  const [routing, held] = normalizeDynamicRules([routingInstance(), firewallInstance()]);
+
+  const timed = getDynamicRuleLifetime(routing, { now: receivedAt, snapshotAt: receivedAt });
+  assert.equal(timed.state, 'timed');
+  assert.equal(timed.label, '9m 59s remaining');
+
+  // A held instance has no expiresAt and remainingMs 0: it must not read as expired.
+  const holding = getDynamicRuleLifetime(held, { now: receivedAt, snapshotAt: receivedAt });
+  assert.deepEqual(holding, { state: 'held', label: 'Held · 2 flows', expired: false, remainingMs: null });
+  const one = getDynamicRuleLifetime({ ...held, flows: 1 }, { now: receivedAt, snapshotAt: receivedAt });
+  assert.equal(one.label, 'Held · 1 flow');
+
+  const lingering = { ...held, flows: 0, expiresAt: '2026-12-12T03:00:26Z', remainingMs: 25000 };
+  const linger = getDynamicRuleLifetime(lingering, { now: receivedAt, snapshotAt: receivedAt });
+  assert.equal(linger.state, 'linger');
+  assert.equal(linger.label, 'Linger · 25s remaining');
+  const over = getDynamicRuleLifetime(lingering, { now: receivedAt + 26000, snapshotAt: receivedAt });
+  assert.equal(over.state, 'expired');
+  assert.equal(over.label, 'Expired');
+
+  // Trigger-activated rules keep counting down from the snapshot.
+  const legacy = { expiresAt: '2026-12-12T03:00:10Z', remainingMs: 9000 };
+  assert.equal(getDynamicRuleLifetime(legacy, { now: receivedAt, snapshotAt: receivedAt }).label, '9s remaining');
+  assert.equal(getDynamicRuleLifetime({}, { now: receivedAt, snapshotAt: receivedAt }).label, 'No expiry');
+});
+
+test('parses the keepTime grammar', () => {
+  assert.deepEqual(parseKeepTime('10m'), { followFlow: false, durationMs: 600000 });
+  assert.deepEqual(parseKeepTime('follow-flow'), { followFlow: true, durationMs: 0 });
+  assert.deepEqual(parseKeepTime('followFlow'), { followFlow: true, durationMs: 0 });
+  assert.deepEqual(parseKeepTime('flow'), { followFlow: true, durationMs: 0 });
+  assert.deepEqual(parseKeepTime('follow_flow+30s'), { followFlow: true, durationMs: 30000 });
+  for (const bad of ['', '10', '10m+5s', 'follow-flow+', 'follow-flow+0s', 'forever']) {
+    assert.equal(parseKeepTime(bad), null, bad);
+  }
 });

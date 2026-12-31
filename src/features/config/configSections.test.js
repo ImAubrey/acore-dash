@@ -47,6 +47,29 @@ test('a routing draft brings back its edits and what they were made from', () =>
   assert.deepEqual(restored.baseline, { rules: [{ ruleTag: 'old' }], balancers: [{ tag: 'b' }] });
 });
 
+test('a dynamic rule draft comes back like a routing draft, from either form of the section', () => {
+  const { read, body, draft } = CONFIG_SECTIONS.dynamicRules;
+  const [old, added] = [{ ruleTag: 'old' }, { ruleTag: 'new' }];
+  const baseline = read({ dynamicRules: [old] });
+  assert.deepEqual(baseline, { rules: [old] });
+  assert.deepEqual(body({ rules: [old, added] }), { dynamicRules: { rules: [old, added] } });
+  const stored = draft.pack({ rules: [old, added] }, baseline);
+  assert.deepEqual(draft.unpack(stored, { rules: [] }), { value: { rules: [old, added] }, baseline });
+  assert.deepEqual(read(null), CONFIG_SECTIONS.dynamicRules.empty);
+});
+
+test('an entry is checked against the others of its list', () => {
+  const { template, validate } = CONFIG_TARGETS.dynamicRule;
+  assert.equal(validate(template, [{ ruleTag: 'other' }]), template);
+  assert.throws(() => validate(template, [template]), /already used by another dynamic rule/);
+  assert.throws(() => validate({ ...template, keepTime: 'soon' }, []), /keepTime must be/);
+
+  const clock = (tag) => ({ tag, protocol: 'ntp', settings: { address: '162.159.200.1', systemSync: true } });
+  assert.deepEqual(CONFIG_TARGETS.outbound.validate(clock('a'), [{ tag: 'b', protocol: 'freedom' }]), clock('a'));
+  assert.throws(() => CONFIG_TARGETS.outbound.validate(clock('a'), [clock('b')]), /Only one NTP outbound/);
+  assert.throws(() => CONFIG_TARGETS.rule.validate({ ip: ['10.0.0.9-10.0.0.1'], outboundTag: 'direct' }, []), /IP range start/);
+});
+
 test('an entry is placed after the chosen one, also when it moves down itself', () => {
   const items = ['a', 'b', 'c'];
   assert.deepEqual(placeItem(items, 'x'), ['x', 'a', 'b', 'c']);

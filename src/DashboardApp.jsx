@@ -135,7 +135,9 @@ export default function App() {
     openDeleteConfirm,
     reorderRoutingRules,
     reorderFirewallRules,
-    toggleFirewallRuleEnabled
+    reorderDynamicRules,
+    toggleFirewallRuleEnabled,
+    toggleDynamicRuleEnabled
   } = useConfigItemEditor({ notify, sections, commitSection });
   const { saveSubscriptions, clearSubscriptions, toggleSubscription } = useSubscriptionActions({
     section: sections.subscription,
@@ -181,7 +183,7 @@ export default function App() {
   } = useControlActions({
     ...server,
     hotReload,
-    drafts: { routing: sections.routing.hasDraft, firewall: sections.firewall.hasDraft },
+    hasDraft: Object.values(sections).some((section) => section.hasDraft),
     uploadDraft,
     startupInfo,
     fetchNodes,
@@ -316,6 +318,7 @@ export default function App() {
     clearGroupOverride,
     clearSubscriptions,
     closeConnections,
+    discardDynamicRulesDraft: () => discardDraft('dynamicRules'),
     discardFirewallDraft: () => discardDraft('firewall'),
     discardRoutingDraft: () => discardDraft('routing'),
     editSection,
@@ -328,12 +331,14 @@ export default function App() {
     recheckReload,
     refreshNodes,
     reloadSection,
+    reorderDynamicRules,
     reorderFirewallRules,
     reorderRoutingRules,
     saveSubscriptions,
     selectGroupTarget,
     showSource,
     startDelayTest,
+    toggleDynamicRuleEnabled,
     toggleFirewallRuleEnabled,
     toggleStream: () => setUi.connStreamPaused((paused) => !paused),
     toggleSubscription,
@@ -366,6 +371,7 @@ export default function App() {
     rulesData,
     routing: sections.routing,
     firewall: sections.firewall,
+    dynamicRules: sections.dynamicRules,
     reloadSection: reload,
     openRulesModal: openEditor,
     openDeleteConfirm: confirmDelete,
@@ -373,7 +379,10 @@ export default function App() {
     reorderRoutingRules: actions.reorderRoutingRules,
     reorderFirewallRules: actions.reorderFirewallRules,
     toggleFirewallRuleEnabled: actions.toggleFirewallRuleEnabled,
-    discardFirewallDraft: actions.discardFirewallDraft
+    discardFirewallDraft: actions.discardFirewallDraft,
+    reorderDynamicRules: actions.reorderDynamicRules,
+    toggleDynamicRuleEnabled: actions.toggleDynamicRuleEnabled,
+    discardDynamicRulesDraft: actions.discardDynamicRulesDraft
   };
 
   const pageProps = {

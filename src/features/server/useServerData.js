@@ -15,7 +15,14 @@ const createServerData = () => ({
   groups: [],
   statusByTag: {},
   dnsCache: { ...EMPTY_DNS_CACHE_STATS },
-  rulesData: { dynamicRules: [], activeTriggers: [], receivedAt: 0, updatedAt: '' },
+  rulesData: {
+    dynamicRules: [],
+    dynamicRuleFamilies: [],
+    dynamicRulesTruncated: 0,
+    activeTriggers: [],
+    receivedAt: 0,
+    updatedAt: ''
+  },
   rulesError: '',
   settingsPath: '',
   startupInfo: { available: false, detail: '' }
@@ -96,6 +103,8 @@ export function useServerData({ apiBase, apiBaseRef, accessKey, notify, refreshC
       patch(base, {
         rulesData: {
           dynamicRules: toList(rules?.dynamicRules),
+          dynamicRuleFamilies: toList(rules?.dynamicRuleFamilies),
+          dynamicRulesTruncated: Number(rules?.dynamicRulesTruncated) || 0,
           activeTriggers: toList(rules?.activeTriggers),
           receivedAt: Date.now(),
           updatedAt: rules?.updatedAt || ''

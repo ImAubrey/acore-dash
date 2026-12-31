@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { getEditorModePreference, setEditorModePreference } from '../../dashboardShared';
+import { getEditorModePreference, isPlainObject, setEditorModePreference } from '../../dashboardShared';
+import { parseConfigJson } from '../common/configJson.js';
 import { EditorToolbar, Json5Editor } from '../common/editorParts';
 import { EmptyState } from '../common/panelPrimitives';
 import {
@@ -8,16 +9,18 @@ import {
   MUX_FIELDS,
   OUTBOUND_PROTOCOLS,
   PROXY_FIELDS,
-  STREAM_FIELD_GROUPS,
   appendOutboundArrayItem,
   blackholeResponseToArray,
   blackholeResponseToLegacy,
+  changeOutboundProtocol,
   coerceOutboundFieldValue,
   formatOutboundFieldValue,
   formatOutboundValue,
   getLegacyEndpointArrayPath,
+  getOutboundFieldValue,
   getPathValue,
   getProtocolGroups,
+  getStreamFieldGroups,
   isSupportedOutboundProtocol,
   parseOutboundValue,
   removeOutboundArrayItem,
@@ -33,11 +36,47 @@ const toProtocol = (value) => String(value || '').trim().toLowerCase();
 
 const hasValue = (value) => value !== undefined && value !== null;
 
+/** A field that holds an object. What is typed counts once it can be read. */
+const ObjectInput = ({ id, value, placeholder, disabled, onCommit }) => {
+  const [text, setText] = useState(() => (value === undefined ? '' : JSON.stringify(value, null, 2)));
+  const [error, setError] = useState('');
+  const change = (next) => {
+    setText(next);
+    try {
+      const parsed = next.trim() ? parseConfigJson(next) : undefined;
+      if (parsed !== undefined && !isPlainObject(parsed)) throw new Error('Enter a JSON object.');
+      setError('');
+      onCommit(parsed);
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+  return (
+    <>
+      <textarea
+        id={id}
+        rows={4}
+        value={text}
+        placeholder={placeholder}
+        disabled={disabled}
+        aria-invalid={Boolean(error)}
+        spellCheck={false}
+        onChange={(event) => change(event.target.value)}
+      />
+      {error ? <small className="status-danger" role="alert">{error}</small> : null}
+    </>
+  );
+};
+
 const FieldControl = ({ outbound, field, onUpdate, disabled, idPrefix = '' }) => {
-  const value = getPathValue(outbound, field.path);
+  const value = getOutboundFieldValue(outbound, field);
   const type = field.type || 'text';
   const id = `outbound-field-${idPrefix}${field.path.join('-')}`;
-  const clear = () => onUpdate(field, undefined, { coerced: true });
+  const [revision, setRevision] = useState(0);
+  const clear = () => {
+    onUpdate(field, undefined);
+    setRevision((current) => current + 1);
+  };
 
   let control;
   if (type === 'boolean') {
@@ -80,6 +119,17 @@ const FieldControl = ({ outbound, field, onUpdate, disabled, idPrefix = '' }) =>
         placeholder={field.placeholder || 'One value per line'}
         disabled={disabled}
         onChange={(event) => onUpdate(field, event.target.value)}
+      />
+    );
+  } else if (type === 'object') {
+    control = (
+      <ObjectInput
+        key={revision}
+        id={id}
+        value={value}
+        placeholder={field.placeholder}
+        disabled={disabled}
+        onCommit={(next) => onUpdate(field, next)}
       />
     );
   } else {
@@ -144,12 +194,7 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
               key={field.path.join('.')}
               outbound={response || {}}
               field={field}
-              onUpdate={(selectedField, rawValue, options = {}) => {
-                const nextValue = options.coerced
-                  ? rawValue
-                  : coerceOutboundFieldValue(rawValue, selectedField.type);
-                commitResponse(setPathValue(response || {}, selectedField.path, nextValue));
-              }}
+              onUpdate={(selectedField, rawValue) => commitResponse(updateOutboundField(response || {}, selectedField, rawValue))}
               disabled={disabled}
               idPrefix="blackhole-single-"
             />
@@ -172,10 +217,9 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
 
   const error = validateBlackholeResponseArray(response);
 
-  const updateEntry = (index, field, rawValue, options = {}) => {
-    const nextValue = options.coerced ? rawValue : coerceOutboundFieldValue(rawValue, field.type);
+  const updateEntry = (index, field, rawValue) => {
     const next = response.map((entry, currentIndex) => currentIndex === index
-      ? setPathValue(entry && typeof entry === 'object' && !Array.isArray(entry) ? entry : {}, field.path, nextValue)
+      ? updateOutboundField(isPlainObject(entry) ? entry : {}, field, rawValue)
       : entry);
     commitResponse(next);
   };
@@ -189,7 +233,7 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
           <FieldControl
             outbound={entry || {}}
             field={{ path: ['proto'], label: 'Proto', placeholder: 'http, tls, tcp, udp, or icmp' }}
-            onUpdate={(field, rawValue, options) => updateEntry(index, field, rawValue, options)}
+            onUpdate={(field, rawValue) => updateEntry(index, field, rawValue)}
             disabled={disabled}
             idPrefix={`blackhole-${index}-`}
           />
@@ -198,7 +242,7 @@ const BlackholeResponseEditor = ({ outbound, commit, disabled }) => {
               key={field.path.join('.')}
               outbound={entry || {}}
               field={field}
-              onUpdate={(selectedField, rawValue, options) => updateEntry(index, selectedField, rawValue, options)}
+              onUpdate={(selectedField, rawValue) => updateEntry(index, selectedField, rawValue)}
               disabled={disabled}
               idPrefix={`blackhole-${index}-`}
             />
@@ -264,10 +308,7 @@ const SendThroughEditor = ({ outbound, commit, disabled }) => {
           <FieldControl
             outbound={outbound}
             field={{ path: ['sendThrough'], label: 'Send through', placeholder: '0.0.0.0, origin, srcip, or CIDR' }}
-            onUpdate={(field, rawValue, options) => {
-              const nextValue = options?.coerced ? rawValue : coerceOutboundFieldValue(rawValue, field.type);
-              commit(setPathValue(outbound, field.path, nextValue));
-            }}
+            onUpdate={(field, rawValue) => commit(updateOutboundField(outbound, field, rawValue))}
             disabled={disabled}
           />
         </div>
@@ -741,13 +782,8 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
     onChange(formatOutboundValue(nextOutbound));
   }, [disabled, onChange]);
 
-  const updateField = useCallback((field, rawValue, options = {}) => {
-    if (!outbound) return;
-    if (options.coerced) {
-      commit(setPathValue(outbound, field.path, rawValue));
-      return;
-    }
-    commit(updateOutboundField(outbound, field, rawValue));
+  const updateField = useCallback((field, rawValue) => {
+    if (outbound) commit(updateOutboundField(outbound, field, rawValue));
   }, [commit, outbound]);
 
   const renderVisual = () => {
@@ -773,7 +809,7 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
                 id="outbound-protocol"
                 value={protocol}
                 disabled={disabled}
-                onChange={(event) => commit(setPathValue(outbound, ['protocol'], event.target.value || undefined))}
+                onChange={(event) => commit(changeOutboundProtocol(outbound, event.target.value))}
               >
                 <option value="">Select protocol</option>
                 {protocolOptions.map((option) => <option key={option} value={option}>{option}</option>)}
@@ -831,12 +867,20 @@ export function OutboundVisualEditor({ value, onChange, disabled = false, uiLang
           <WireGuardPeersEditor outbound={outbound} commit={commit} disabled={disabled} />
         ) : null}
 
-        <FieldGroup title="Outbound proxy" fields={PROXY_FIELDS} outbound={outbound} onUpdate={updateField} disabled={disabled} />
-        <FieldGroup title="Multiplexing" fields={MUX_FIELDS} outbound={outbound} onUpdate={updateField} disabled={disabled} />
+        {protocol === 'ntp' ? (
+          <div className="form-note">
+            The time source is authenticated with NTS. Only one outbound may set the system clock; the others can still serve time to clients.
+          </div>
+        ) : (
+          <>
+            <FieldGroup title="Outbound proxy" fields={PROXY_FIELDS} outbound={outbound} onUpdate={updateField} disabled={disabled} />
+            <FieldGroup title="Multiplexing" fields={MUX_FIELDS} outbound={outbound} onUpdate={updateField} disabled={disabled} />
+          </>
+        )}
 
         {protocol === 'wireguard' ? (
           <div className="form-note">WireGuard does not use streamSettings; any existing value is preserved.</div>
-        ) : STREAM_FIELD_GROUPS.map((group) => (
+        ) : getStreamFieldGroups(protocol).map((group) => (
           <FieldGroup
             key={group.title}
             title={group.title}

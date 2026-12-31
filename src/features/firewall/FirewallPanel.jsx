@@ -13,14 +13,14 @@ import {
 import { useListSearch } from '../common/useListSearch';
 import { getRuleOrderChanges, useSortableRuleList } from '../common/useSortableRuleList';
 import { getFirewallTriggerDetail } from '../rules/dynamicRules';
-import { RuleRow } from '../rules/RuleRow';
+import { RuleEntries } from '../rules/RuleEntries';
+import { RuleEnableToggle, RuleRow } from '../rules/RuleRow';
 
 function FirewallRuleRow({ rule, index, sortable, orderChange, highlight, onToggle, onDelete, onEdit }) {
   const title = getFirewallRuleTitle(rule, index);
   const action = getFirewallRuleAction(rule);
   const limitDetail = action.tone === 'limit' ? getFirewallLimitDetail(rule) : '';
   const triggerDetail = action.tone === 'trigger' ? getFirewallTriggerDetail(rule) : '';
-  const enabled = rule?.enable !== false;
   return (
     <RuleRow
       sortable={sortable}
@@ -32,17 +32,7 @@ function FirewallRuleRow({ rule, index, sortable, orderChange, highlight, onTogg
       onDelete={onDelete}
       onEdit={onEdit}
       beforeTitle={(
-        <label className="firewall-rule-enable-toggle" title={`${enabled ? 'Disable' : 'Enable'} firewall rule`}>
-          <input
-            type="checkbox"
-            checked={enabled}
-            aria-label={`${enabled ? 'Disable' : 'Enable'} firewall rule ${index + 1}`}
-            onChange={(event) => onToggle(index, event.target.checked)}
-          />
-          <span className="firewall-rule-enable-slider" aria-hidden="true">
-            <span className="firewall-rule-enable-slider-thumb" />
-          </span>
-        </label>
+        <RuleEnableToggle label="firewall rule" index={index} enabled={rule?.enable !== false} onToggle={onToggle} />
       )}
     >
       <span className={`meta-pill firewall-action-pill ${action.tone}`}>
@@ -60,6 +50,7 @@ function FirewallRuleRow({ rule, index, sortable, orderChange, highlight, onTogg
 
 export function FirewallRulesCard({
   section,
+  families,
   reloadSection,
   openRulesModal,
   openDeleteConfirm,
@@ -114,19 +105,24 @@ export function FirewallRulesCard({
       >
         {search.entries.length === 0 ? <EmptyState message="No matching firewall rules." /> : (
           <div className="entity-list">
-            {search.entries.map(({ item: rule, index }) => (
-              <FirewallRuleRow
-                key={`${index}:${getFirewallRuleTitle(rule, index)}`}
-                rule={rule}
-                index={index}
-                sortable={sortable}
-                orderChange={orderChanges.get(index)}
-                highlight={search.highlight}
-                onToggle={toggleFirewallRuleEnabled}
-                onDelete={() => openDeleteConfirm('firewallRule', index)}
-                onEdit={() => openRulesModal('firewallRule', 'edit', { index })}
-              />
-            ))}
+            <RuleEntries
+              search={search}
+              rules={rules}
+              families={families}
+              target="firewall"
+              renderRow={(rule, index) => (
+                <FirewallRuleRow
+                  rule={rule}
+                  index={index}
+                  sortable={sortable}
+                  orderChange={orderChanges.get(index)}
+                  highlight={search.highlight}
+                  onToggle={toggleFirewallRuleEnabled}
+                  onDelete={() => openDeleteConfirm('firewallRule', index)}
+                  onEdit={() => openRulesModal('firewallRule', 'edit', { index })}
+                />
+              )}
+            />
           </div>
         )}
       </SectionList>

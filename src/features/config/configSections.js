@@ -1,24 +1,29 @@
 import {
+  getDynamicRulesDraft,
   getFirewallDraft,
   getRoutingDraft,
   isPlainObject,
   normalizeFirewallConfig,
+  saveDynamicRulesDraft,
   saveFirewallDraft,
   saveRoutingDraft
 } from '../../dashboardShared';
 import { keepSame } from '../common/sameJson.js';
+import { readDynamicRuleEntries } from '../rules/dynamicRuleEntries.js';
 
 const toList = (value) => (Array.isArray(value) ? value : []);
 const toEntries = (value) => (isPlainObject(value) ? [value] : toList(value));
 
 const NO_ROUTING = { rules: [], balancers: [] };
 const NO_FIREWALL = { rules: [] };
+const NO_DYNAMIC_RULES = { rules: [] };
 const NO_SUBSCRIPTION = { inbound: '', outbounds: [], databases: [], full: [], extras: {} };
 
 // The parts of the server's config that are edited entry by entry. `read`
 // takes a section out of the server's answer and `body` puts it back.
 // Sections with a `draft` keep edits in this browser until the next hot
-// reload; the others are written to the server at once.
+// reload; the others are written to the server at once. An `optional` section
+// is `missing` on a core that does not know it.
 export const CONFIG_SECTIONS = {
   routing: {
     title: 'Routing',
@@ -53,6 +58,25 @@ export const CONFIG_SECTIONS = {
           ? normalizeFirewallConfig(draft.baseFirewall)
           : baseline
       })
+    }
+  },
+  dynamicRules: {
+    title: 'Dynamic rules',
+    optional: true,
+    empty: NO_DYNAMIC_RULES,
+    read: (resp) => ({ rules: readDynamicRuleEntries(resp?.dynamicRules) }),
+    body: ({ rules }) => ({ dynamicRules: { rules } }),
+    draft: {
+      get: getDynamicRulesDraft,
+      save: saveDynamicRulesDraft,
+      pack: (dynamicRules, baseDynamicRules) => ({ dynamicRules, baseDynamicRules }),
+      unpack: (draft, baseline) => {
+        const base = readDynamicRuleEntries(draft.baseDynamicRules);
+        return {
+          value: { rules: readDynamicRuleEntries(draft.dynamicRules) },
+          baseline: base.length > 0 ? { rules: base } : baseline
+        };
+      }
     }
   },
   outbounds: {
@@ -108,6 +132,7 @@ export const createConfigSections = (base) => Object.fromEntries(
     baseline: empty,
     path: '',
     ready: false,
+    missing: false,
     edited: false,
     error: '',
     hasDraft: Boolean(draft?.get(base))

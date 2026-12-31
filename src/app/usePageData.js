@@ -4,8 +4,8 @@ import { useEffect, useMemo } from 'react';
 const PAGE_DATA = {
   dashboard: ['nodes'],
   nodes: ['nodes', 'outbounds', 'routing'],
-  rules: ['routing', 'firewall'],
-  firewall: ['firewall'],
+  rules: ['routing', 'firewall', 'dynamicRules'],
+  firewall: ['firewall', 'dynamicRules'],
   subscriptions: ['subscription'],
   inbounds: ['inbounds', 'dns'],
   settings: ['main']

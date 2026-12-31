@@ -59,7 +59,7 @@ export function useConfigItemEditor({ notify, sections, commitSection }) {
     }
   };
 
-  const readItem = (target) => {
+  const readItem = (target, others) => {
     const { name, validate } = CONFIG_TARGETS[target];
     let item;
     try {
@@ -68,7 +68,7 @@ export function useConfigItemEditor({ notify, sections, commitSection }) {
       throw new Error(`Invalid JSON5: ${err.message}`);
     }
     if (!isPlainObject(item)) throw new Error(`${name} must be a JSON object.`);
-    return validate ? validate(item) : item;
+    return validate ? validate(item, others) : item;
   };
 
   const saveRulesModal = async () => {
@@ -78,7 +78,7 @@ export function useConfigItemEditor({ notify, sections, commitSection }) {
     let item;
     try {
       if (index >= items.length) throw new Error(`${CONFIG_TARGETS[target].name} is no longer in the config.`);
-      item = readItem(target);
+      item = readItem(target, items.filter((_, position) => position !== index));
     } catch (err) {
       setStatus(err.message);
       return;
@@ -133,11 +133,11 @@ export function useConfigItemEditor({ notify, sections, commitSection }) {
     if (result.changed) commit(target, result.items);
   };
 
-  const toggleFirewallRuleEnabled = (index, enabled) => {
-    const rules = getTargetItems(sections, 'firewallRule');
+  const toggleEnabled = (target) => (index, enabled) => {
+    const rules = getTargetItems(sections, target);
     if (!isPlainObject(rules[index])) return;
     const { enable: _enable, ...rule } = rules[index];
-    commit('firewallRule', rules.map((current, position) => (
+    commit(target, rules.map((current, position) => (
       position === index ? (enabled ? rule : { ...rule, enable: false }) : current
     )));
   };
@@ -156,6 +156,8 @@ export function useConfigItemEditor({ notify, sections, commitSection }) {
     openDeleteConfirm,
     reorderRoutingRules: reorder('rule'),
     reorderFirewallRules: reorder('firewallRule'),
-    toggleFirewallRuleEnabled
+    reorderDynamicRules: reorder('dynamicRule'),
+    toggleFirewallRuleEnabled: toggleEnabled('firewallRule'),
+    toggleDynamicRuleEnabled: toggleEnabled('dynamicRule')
   };
 }

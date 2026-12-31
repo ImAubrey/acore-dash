@@ -17,8 +17,8 @@ test('nothing edited means the topbar hot reload has no targets', () => {
 });
 
 test('browser drafts arm a full hot reload', () => {
-  assert.deepEqual(resolveHotReloadTargets({ hasRoutingDraft: true }), ['all']);
-  assert.deepEqual(resolveHotReloadTargets({ hasFirewallDraft: true, pendingTargets: ['dns'] }), ['all']);
+  assert.deepEqual(resolveHotReloadTargets({ hasDraft: true }), ['all']);
+  assert.deepEqual(resolveHotReloadTargets({ hasDraft: true, pendingTargets: ['dns'] }), ['all']);
 });
 
 test('a DNS-only save reloads DNS only, anything else reloads everything', () => {

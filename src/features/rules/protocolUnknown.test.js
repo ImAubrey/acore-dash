@@ -31,5 +31,5 @@ test('shared protocol choices describe unknown as an empty field, not an inbound
   assert.match(options, /value: 'unknown', label: 'unknown \(Empty protocol at evaluation\)'/);
   assert.match(options, /value: '!unknown', label: '!unknown \(Non-empty protocol\)'/);
   assert.match(source, /key: 'protocol', label: 'Protocol', kind: 'choices', options: PROTOCOL_OPTIONS/);
-  assert.match(source, /<MatchFields value=\{rule\} onChange=\{update\} disabled=\{disabled\} \/>/);
+  assert.match(source, /<MatchFields value=\{rule\} onChange=\{update\} disabled=\{disabled\} isFirewall=\{isFirewall\} \/>/);
 });

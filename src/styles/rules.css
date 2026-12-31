@@ -159,16 +159,20 @@
   line-height: 1.25;
 }
 
-/* On/off switch of a firewall rule */
+.rule-warning {
+  color: var(--amber-ink);
+}
 
-.firewall-rule-enable-toggle {
+/* On/off switch of a rule */
+
+.rule-enable-toggle {
   position: relative;
   display: inline-flex;
   flex: 0 0 auto;
   cursor: pointer;
 }
 
-.firewall-rule-enable-toggle input {
+.rule-enable-toggle input {
   position: absolute;
   inset: 0;
   margin: 0;
@@ -176,7 +180,7 @@
   cursor: pointer;
 }
 
-.firewall-rule-enable-slider {
+.rule-enable-slider {
   display: inline-flex;
   align-items: center;
   width: 30px;
@@ -188,7 +192,7 @@
   transition: background-color var(--motion-fast) ease;
 }
 
-.firewall-rule-enable-slider-thumb {
+.rule-enable-slider-thumb {
   width: 12px;
   height: 12px;
   border-radius: 50%;
@@ -197,21 +201,41 @@
   transition: transform var(--motion-fast) ease;
 }
 
-.firewall-rule-enable-toggle input:checked + .firewall-rule-enable-slider {
+.rule-enable-toggle input:checked + .rule-enable-slider {
   border-color: transparent;
   background: var(--accent-4);
 }
 
-.firewall-rule-enable-toggle input:checked + .firewall-rule-enable-slider .firewall-rule-enable-slider-thumb {
+.rule-enable-toggle input:checked + .rule-enable-slider .rule-enable-slider-thumb {
   transform: translateX(12px);
 }
 
-.firewall-rule-enable-toggle input:focus-visible + .firewall-rule-enable-slider {
+.rule-enable-toggle input:focus-visible + .rule-enable-slider {
   outline: 2px solid var(--teal-line);
   outline-offset: 1px;
 }
 
-/* Rules created at runtime by firewall triggers */
+/* Dynamic rules: their place in a rule list, and the ones that are on */
+
+.dynamic-rule-marker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 10px;
+}
+
+.dynamic-rule-marker > .mono {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dynamic-rule-marker .meta-pill {
+  flex-shrink: 0;
+}
 
 .dynamic-rule-item.is-expired {
   opacity: 0.68;

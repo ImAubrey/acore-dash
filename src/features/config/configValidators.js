@@ -3,16 +3,24 @@ import {
   normalizeFirewallRule,
   normalizeRuleDestination
 } from '../../dashboardShared';
+import { validateTimeOutbounds } from '../nodes/outboundVisualHelpers';
+import { validateDynamicRuleEntry } from '../rules/dynamicRuleEntries.js';
 import { validateFirewallTrigger } from '../rules/dynamicRules';
+import { validateRuleEditorValue } from '../rules/ruleVisualEditor';
 
-// Checks run on an entry before it is saved. Each takes the parsed entry,
-// returns what to store, and throws an Error with the text for the editor.
+// Checks run on an entry before it is saved. Each takes the parsed entry and
+// the other entries of its list, returns what to store, and throws an Error
+// with the text for the editor.
 
 const isUnset = (value) => value === undefined || value === null;
 const toText = (value) => String(value || '').trim();
 
 const fail = (message) => {
   throw new Error(message);
+};
+
+const failWith = (message) => {
+  if (message) fail(message);
 };
 
 const expectType = (entry, type, fields) => {
@@ -54,6 +62,7 @@ export const validateRoutingRule = (entry) => {
   if (targets.length === 0 && !ruleTag) {
     fail('Rule with no destination/outboundTag/balancerTag must set ruleTag.');
   }
+  failWith(validateRuleEditorValue(rule, 'rule'));
   return rule;
 };
 
@@ -76,13 +85,23 @@ export const validateFirewallRule = (entry) => {
     rule.action = FIREWALL_ACTION_LABELS[rule.action];
   }
   if (typeof rule.action === 'string') rule.action = rule.action.trim();
-  const triggerError = validateFirewallTrigger(rule);
-  if (triggerError) fail(triggerError);
+  failWith(validateFirewallTrigger(rule));
   if (!isUnset(rule.limit) && (typeof rule.limit !== 'object' || Array.isArray(rule.limit))) {
     fail('limit must be a JSON object.');
   }
   if (!toText(rule.ruleTag) && !toText(rule.action)) fail('Firewall rule without ruleTag must set action.');
+  failWith(validateRuleEditorValue(rule, 'firewallRule'));
   return rule;
+};
+
+export const validateDynamicRule = (entry, others) => {
+  failWith(validateDynamicRuleEntry(entry, { otherRuleTags: others.map((other) => other?.ruleTag) }));
+  return entry;
+};
+
+export const validateOutbound = (outbound, others) => {
+  if (toText(outbound.protocol).toLowerCase() === 'ntp') failWith(validateTimeOutbounds([...others, outbound]));
+  return outbound;
 };
 
 export const validateInbound = (inbound) => {

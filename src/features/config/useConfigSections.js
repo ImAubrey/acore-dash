@@ -9,6 +9,9 @@ const postJson = (url, body) => fetchJson(url, {
   body: JSON.stringify(body)
 });
 
+// What the core answers for an address it does not know.
+const isUnknownAddress = (err) => /^404 page not found/i.test(err.message);
+
 /**
  * The config sections of the current server. What was read is kept and shown
  * while it is read again, and it belongs to its server: after a switch every
@@ -28,7 +31,7 @@ export function useConfigSections({ apiBase, apiBaseRef, notify, markHotReloadPe
   /** Reads a section again. Returns false when that failed. */
   const loadSection = async (name, { base = apiBase, silent = false, force = false } = {}) => {
     if (!force && base === apiBase && sections[name].edited) return true;
-    const { title, read, draft } = CONFIG_SECTIONS[name];
+    const { title, read, draft, optional } = CONFIG_SECTIONS[name];
     const request = {};
     latest.current[name] = request;
     const isCurrent = () => latest.current[name] === request && base === apiBaseRef.current;
@@ -41,6 +44,7 @@ export function useConfigSections({ apiBase, apiBaseRef, notify, markHotReloadPe
         ...(stored ? draft.unpack(stored, value) : { value, baseline: value }),
         path: stored?.path || resp?.path || '',
         ready: true,
+        missing: false,
         edited: false,
         error: '',
         hasDraft: Boolean(stored)
@@ -50,6 +54,10 @@ export function useConfigSections({ apiBase, apiBaseRef, notify, markHotReloadPe
       if (!isCurrent()) return true;
       const error = `${title} config load failed: ${err.message}`;
       const stored = draft?.get(base);
+      if (optional && !stored && isUnknownAddress(err)) {
+        patch(name, base, { missing: true, error: '' });
+        return true;
+      }
       patch(name, base, (section) => ({
         error,
         ...(stored ? {

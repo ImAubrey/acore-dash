@@ -5,8 +5,11 @@ import {
   appendOutboundArrayItem,
   blackholeResponseToArray,
   blackholeResponseToLegacy,
+  changeOutboundProtocol,
+  coerceOutboundFieldValue,
   formatOutboundValue,
   getLegacyEndpointArrayPath,
+  getOutboundFieldValue,
   getPathValue,
   getProtocolGroups,
   isSupportedOutboundProtocol,
@@ -15,7 +18,8 @@ import {
   setPathValue,
   updateOutboundArrayItem,
   updateOutboundField,
-  validateBlackholeResponseArray
+  validateBlackholeResponseArray,
+  validateTimeOutbounds
 } from './outboundVisualHelpers.js';
 
 test('blackhole response conversion preserves legacy fields and assigns an explicit proto', () => {
@@ -152,4 +156,41 @@ test('protocol schemas cover requested settings and mark secrets as password fie
   assert.ok(fieldFor('blackhole', 'settings.response.delay'));
   assert.ok(fieldFor('blackhole', 'settings.response.icmp'));
   assert.ok(fieldFor('wireguard', 'settings.address'));
+});
+
+test('NTP uses flat IPv4 settings, a socket egress and one system sync owner', () => {
+  const node = changeOutboundProtocol({
+    protocol: 'vless', tag: 'clock', settings: { id: 'discard' },
+    streamSettings: { security: 'tls', sockopt: { dialerProxy: 'wan' } }
+  }, 'ntp');
+  assert.ok(isSupportedOutboundProtocol('ntp'));
+  assert.deepEqual(node.settings, { address: '162.159.200.1', port: 4460, systemSync: false });
+  assert.deepEqual(node.streamSettings, { sockopt: { dialerProxy: 'wan' } });
+  assert.equal(getProtocolGroups('ntp')[0].fields[2].label, 'Set the system clock');
+  const enabled = { ...node, settings: { ...node.settings, systemSync: true } };
+  const second = { ...enabled, tag: 'second' };
+  assert.equal(validateTimeOutbounds([node, second]), '');
+  assert.match(validateTimeOutbounds([enabled, second]), /clock, second/);
+  assert.match(validateTimeOutbounds([{ ...enabled, sendThrough: [{ tag: 'a' }, { tag: 'b' }] }]), /clock, a, b/);
+  assert.match(validateTimeOutbounds([{ ...node, settings: {address: 'time.cloudflare.com'} }]), /IPv4/);
+  assert.match(validateTimeOutbounds([{ ...node, settings: {address: '::1'} }]), /IPv4/);
+});
+
+test('a field that is cleared leaves the outbound, also a switch that was off', () => {
+  const outbound = { streamSettings: { network: 'raw', axpath: false, sockopt: { mark: 7 } } };
+  const axpath = { path: ['streamSettings', 'axpath'], type: 'boolean' };
+  assert.deepEqual(updateOutboundField(outbound, axpath, undefined).streamSettings, { network: 'raw', sockopt: { mark: 7 } });
+  assert.equal(updateOutboundField(outbound, axpath, true).streamSettings.axpath, true);
+  assert.equal(coerceOutboundFieldValue(false, 'boolean'), false);
+  const group = { id: 'pair' };
+  assert.equal(coerceOutboundFieldValue(group, 'object'), group);
+});
+
+test('an outbound with AXPath as its network moves to the switch when it is touched', () => {
+  const axpath = { path: ['streamSettings', 'axpath'], type: 'boolean' };
+  const legacy = { protocol: 'vless', streamSettings: { network: 'axpath', security: 'reality' } };
+  assert.equal(getOutboundFieldValue(legacy, axpath), true);
+  assert.deepEqual(updateOutboundField(legacy, axpath, true).streamSettings, { network: 'raw', security: 'reality', axpath: true });
+  assert.deepEqual(updateOutboundField(legacy, axpath, undefined).streamSettings, { network: 'raw', security: 'reality' });
+  assert.equal(legacy.streamSettings.network, 'axpath');
 });

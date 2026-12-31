@@ -37,10 +37,9 @@ export function clearAppliedTargets(current, appliedTargets) {
 // Returns the targets the topbar button should reload, or null when nothing changed.
 export function resolveHotReloadTargets({
   pendingTargets = [],
-  hasRoutingDraft = false,
-  hasFirewallDraft = false
+  hasDraft = false
 } = {}) {
-  if (hasRoutingDraft || hasFirewallDraft) return ['all'];
+  if (hasDraft) return ['all'];
   const pending = normalizePendingTargets(pendingTargets);
   return pending.length > 0 ? pending : null;
 }

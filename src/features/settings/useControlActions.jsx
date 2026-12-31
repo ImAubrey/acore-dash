@@ -3,11 +3,10 @@ import {
   clearIntervalRef,
   clearTimeoutRef,
   fetchJson,
-  getFirewallDraft,
-  getRoutingDraft,
   startCooldown
 } from '../../dashboardShared';
 import { useDialogState } from '../common/useDialogState';
+import { CONFIG_SECTIONS } from '../config/configSections';
 import { resolveHotReloadTargets } from './hotReloadPending';
 import { pollReloadTask, reloadResultMessage, reloadTaskId, settleReload } from './reloadTask.js';
 
@@ -16,10 +15,7 @@ const EVERYTHING = ['all'];
 const FOLLOW_UP_DELAYS_MS = [1500, 4000, 8000];
 const LATENCY_TEST_DELAY_S = 5;
 
-const DRAFTS = [
-  ['routing', getRoutingDraft],
-  ['firewall', getFirewallDraft]
-];
+const DRAFTS = Object.entries(CONFIG_SECTIONS).filter(([, { draft }]) => draft);
 
 const postJson = (url, body) => fetchJson(url, {
   method: 'POST',
@@ -37,7 +33,7 @@ export function useControlActions({
   apiBase,
   apiBaseRef,
   hotReload,
-  drafts,
+  hasDraft,
   uploadDraft,
   startupInfo,
   notify,
@@ -65,11 +61,7 @@ export function useControlActions({
     clearTimeoutRef(delayTestTimer);
   }, []);
 
-  const hotReloadTargets = resolveHotReloadTargets({
-    pendingTargets,
-    hasRoutingDraft: drafts.routing,
-    hasFirewallDraft: drafts.firewall
-  });
+  const hotReloadTargets = resolveHotReloadTargets({ pendingTargets, hasDraft });
 
   const recordReload = (base, job) => setUnconfirmedReloads((previous) => {
     const next = new Map(previous);
@@ -89,10 +81,10 @@ export function useControlActions({
   };
 
   const uploadDrafts = async (targets, announce) => {
-    for (const [name, read] of DRAFTS) {
+    for (const [name, { title, draft }] of DRAFTS) {
       if (!isCurrent(apiBase)) return;
-      if ((targets.includes('all') || targets.includes(name)) && read(apiBase)) {
-        announce(`Uploading pending ${name} edits...`);
+      if ((targets.includes('all') || targets.includes(name)) && draft.get(apiBase)) {
+        announce(`Uploading pending ${title.toLowerCase()} edits...`);
         await uploadDraft(name, apiBase);
       }
     }

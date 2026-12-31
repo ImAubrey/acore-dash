@@ -333,6 +333,8 @@ select.pill {
 .domain-source-pill.sniff,
 .dns-cache-state.expired,
 .firewall-action-pill.limit,
+.dynamic-ttl-pill.is-linger,
+.warning-pill,
 .rule-index-change {
   border-color: var(--amber-line);
   background: var(--amber-fill);

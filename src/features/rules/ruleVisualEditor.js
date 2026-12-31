@@ -1,23 +1,6 @@
 import { parseConfigJson } from '../common/configJson.js';
-export const RULE_MATCH_FIELDS = [
-  ['source', 'Source (alias)'],
-  ['sourceIP', 'Source IP'],
-  ['ip', 'Destination IP'],
-  ['domain', 'Domain'],
-  ['network', 'Network'],
-  ['ttl', 'TTL / Hop Limit'],
-  ['port', 'Port'],
-  ['sourcePort', 'Source port'],
-  ['localIP', 'Local IP'],
-  ['localPort', 'Local port'],
-  ['vlessRoute', 'VLESS route match'],
-  ['protocol', 'Protocol'],
-  ['alpn', 'ALPN'],
-  ['process', 'Process'],
-  ['inboundTag', 'Inbound tag'],
-  ['user', 'User'],
-  ['requireRuleTag', 'Required rule tag']
-];
+import { resolveLimitKey } from './firewallKeys.js';
+import { isIPRange, validateIPRangeMatch } from './ipRanges.js';
 
 export const FIREWALL_ACTIONS = ['allow', 'block', 'mark', 'limit', 'speed', 'trigger'];
 
@@ -205,6 +188,55 @@ export const validateTTLMatch = (ttl, hopLimit) => {
   return '';
 };
 
+const IP_MATCH_FIELDS = [
+  ['source', 'Source'],
+  ['sourceIP', 'Source IP'],
+  ['ip', 'Destination IP'],
+  ['localIP', 'Local IP']
+];
+
+const validateIPMatches = (rule) => {
+  for (const [field, label] of IP_MATCH_FIELDS) {
+    for (const item of normalizeRuleListValue(rule[field])) {
+      const error = validateIPRangeMatch(item);
+      if (error) return `${label} item "${item}": ${error}`;
+    }
+  }
+  return '';
+};
+
+/** A prefix bucket is the CIDR that matched, so a start-end range cannot name one. */
+export const validatePrefixBuckets = (rule, action) => {
+  const key = resolveLimitKey(rule[action]?.key ?? rule[action]?.countBy);
+  const hasRange = (...fields) => fields.some((field) => normalizeRuleListValue(rule[field]).some(isIPRange));
+  if (key === 'srcPrefix' && hasRange('source', 'sourceIP')) {
+    return `${action}.key=srcPrefix requires source/sourceIP CIDRs; start-end IP ranges cannot define prefix buckets.`;
+  }
+  if (key === 'dstPrefix' && hasRange('ip')) {
+    return `${action}.key=dstPrefix requires destination ip CIDRs; start-end IP ranges cannot define prefix buckets.`;
+  }
+  return '';
+};
+
+export const validateTCPFirstLength = (raw, network) => {
+  if (raw === undefined) return '';
+  const error = 'tcp-first-length requires byte lengths/ranges in 1..65535 (eBPF only).';
+  if (typeof raw !== 'string' && typeof raw !== 'number') return error;
+  const items = String(raw).split(',').map((item) => item.trim()).filter(Boolean);
+  if (!items.length) return error;
+  for (const item of items) {
+    const [, from, to = from] = /^(\d+)(?:\s*-\s*(\d+))?$/.exec(item) || [];
+    if (!from || Number(from) < 1 || Number(to) > 65535 || Number(from) > Number(to)) return error;
+  }
+  if (normalizeRuleListValue(network).some((item) => item !== 'tcp')) return 'tcp-first-length only supports network tcp (eBPF only).';
+  return '';
+};
+
+/** The checks of what a rule matches, the same for every kind of rule. */
+const validateMatches = (rule) => validateIPMatches(rule)
+  || validateTTLMatch(rule.ttl, rule.hopLimit)
+  || validateTCPFirstLength(rule['tcp-first-length'], rule.network);
+
 const validateTCPOverride = (rule) => {
   if (rule.tcpConcurrent == null) return '';
   if (typeof rule.tcpConcurrent !== 'boolean') return 'tcpConcurrent must be a boolean.';
@@ -216,8 +248,8 @@ const validateTCPOverride = (rule) => {
 
 export const validateRuleEditorValue = (value, target) => {
   const rule = asRuleRecord(value);
-  const ttlError = validateTTLMatch(rule.ttl, rule.hopLimit);
-  if (ttlError) return ttlError;
+  const matchError = validateMatches(rule);
+  if (matchError) return matchError;
   if (target !== 'firewallRule' && target !== 'firewall') return validateTCPOverride(rule);
   for (const key of ['destination', 'outboundTag', 'balancerTag', 'reLookup', 'tcpConcurrent']) {
     if (rule[key] !== undefined) return `Firewall rules do not support ${key}.`;
@@ -229,15 +261,14 @@ export const validateRuleEditorValue = (value, target) => {
   }
   if (action === 'limit' && !isRecord(rule.limit)) return 'limit action requires a limit object.';
   if (action === 'speed' && !isRecord(rule.speed)) return 'speed action requires a speed object.';
+  if (action === 'limit' || action === 'speed') return validatePrefixBuckets(rule, action);
   if (action === 'trigger') {
     if (!isRecord(rule.trigger)) return 'trigger action requires a trigger object.';
     const dynamicRule = rule.trigger.dynamicRule;
     if (dynamicRule !== undefined && !isRecord(dynamicRule)) return 'trigger.dynamicRule must be an object.';
     if (isRecord(dynamicRule)) {
-      const overrideError = validateTCPOverride(dynamicRule);
-      if (overrideError) return `trigger.dynamicRule ${overrideError}`;
-      const dynamicTTLError = validateTTLMatch(dynamicRule.ttl, dynamicRule.hopLimit);
-      if (dynamicTTLError) return `trigger.dynamicRule ${dynamicTTLError}`;
+      const error = validateMatches(dynamicRule) || validateTCPOverride(dynamicRule);
+      if (error) return `trigger.dynamicRule ${error}`;
     }
   }
   return '';

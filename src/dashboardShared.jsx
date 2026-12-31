@@ -1,5 +1,6 @@
 import { formatConfigJson } from './features/common/configJson.js';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { resolveLimitKey } from './features/rules/firewallKeys';
 import { normalizePendingTargets, parsePendingTargets } from './features/settings/hotReloadPending';
 import { SPLICE_LABEL, getConnectionECH, getConnectionProtocolView, getConnectionProtocol, mergeConnectionECH, mergeConnectionProtocol } from './features/connections/connectionProtocol';
 
@@ -15,6 +16,7 @@ const ACCESS_KEY_HEADER = 'X-Access-Key';
 const ACCESS_KEY_QUERY = 'access_key';
 const ROUTING_DRAFT_STORAGE_KEY = 'acore_ui_routing_draft';
 const FIREWALL_DRAFT_STORAGE_KEY = 'acore_ui_firewall_draft';
+const DYNAMIC_RULES_DRAFT_STORAGE_KEY = 'acore_ui_dynamic_rules_draft';
 const HOT_RELOAD_PENDING_STORAGE_KEY = 'acore_ui_hot_reload_pending';
 const EDITOR_MODE_STORAGE_PREFIX = 'acore_ui_editor_mode_';
 const UI_STATE_SAVE_DELAY_MS = 600;
@@ -276,6 +278,24 @@ const saveFirewallDraft = (draft, base) => {
   }
   window.localStorage.setItem(scopedKey, JSON.stringify(draft));
   window.localStorage.removeItem(FIREWALL_DRAFT_STORAGE_KEY);
+};
+
+const getDynamicRulesDraft = (base) => {
+  if (typeof window === 'undefined') return null;
+  try {
+    const key = getServerScopedStorageKey(DYNAMIC_RULES_DRAFT_STORAGE_KEY, base);
+    const draft = JSON.parse(window.localStorage.getItem(key));
+    return Array.isArray(draft?.dynamicRules?.rules) ? draft : null;
+  } catch (_err) {
+    return null;
+  }
+};
+
+const saveDynamicRulesDraft = (draft, base) => {
+  if (typeof window === 'undefined') return;
+  const key = getServerScopedStorageKey(DYNAMIC_RULES_DRAFT_STORAGE_KEY, base);
+  if (draft) window.localStorage.setItem(key, JSON.stringify(draft));
+  else window.localStorage.removeItem(key);
 };
 
 const getInitialMetricsHttp = () => {
@@ -1158,31 +1178,6 @@ const FIREWALL_ACTION_LABELS = {
   trigger: 'trigger'
 };
 const FIREWALL_ACTION_TONES = new Set(['mark', 'allow', 'block', 'limit', 'speed', 'trigger']);
-const FIREWALL_LIMIT_KEY_LABELS = {
-  0: 'srcIp',
-  1: 'dstIp',
-  2: 'srcDstIp',
-  3: 'srcPrefix',
-  4: 'dstPrefix',
-  srcip: 'srcIp',
-  sourceip: 'srcIp',
-  source_ip: 'srcIp',
-  dstip: 'dstIp',
-  destinationip: 'dstIp',
-  destination_ip: 'dstIp',
-  srcdstip: 'srcDstIp',
-  sourcedestinationip: 'srcDstIp',
-  source_destination_ip: 'srcDstIp',
-  'src-dst-ip': 'srcDstIp',
-  srcprefix: 'srcPrefix',
-  sourceprefix: 'srcPrefix',
-  source_prefix: 'srcPrefix',
-  'src-prefix': 'srcPrefix',
-  dstprefix: 'dstPrefix',
-  destinationprefix: 'dstPrefix',
-  destination_prefix: 'dstPrefix',
-  'dst-prefix': 'dstPrefix'
-};
 const FIREWALL_LIMIT_MODE_LABELS = {
   0: 'activeConnections',
   1: 'newConnections',
@@ -1224,9 +1219,7 @@ const getFirewallLimitDetail = (rule) => {
     : null;
   if (!limit) return '';
 
-  const rawKey = limit.key ?? limit.countBy;
-  const keyToken = typeof rawKey === 'string' ? rawKey.trim().toLowerCase() : rawKey;
-  const key = FIREWALL_LIMIT_KEY_LABELS[keyToken] || String(rawKey ?? '').trim() || 'key?';
+  const key = resolveLimitKey(limit.key ?? limit.countBy) || 'key?';
 
   const rawMax = limit.maxConnections ?? limit.max_connections ?? limit.max;
   const max = rawMax === null || rawMax === undefined || rawMax === ''
@@ -2168,6 +2161,8 @@ export {
   saveRoutingDraft,
   getFirewallDraft,
   saveFirewallDraft,
+  getDynamicRulesDraft,
+  saveDynamicRulesDraft,
   getHotReloadPending,
   saveHotReloadPending,
   getEditorModePreference,

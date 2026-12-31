@@ -18,9 +18,33 @@ function DelayPill({ status }) {
   );
 }
 
+/** The state of an NTP outbound, whose core measures the clock instead of a delay test. */
+const readClock = (runtime) => (runtime?.ntp && !runtime.ntp.legacy ? runtime.ntp : null);
+
+function ClockStatus({ clock, zh }) {
+  const egress = clock.egress || '—';
+  const answers = clock.generated || 0;
+  let sync = zh ? '系统同步关闭' : 'system sync off';
+  if (clock.systemSyncWarning) sync = zh ? '系统同步未生效' : 'system sync not in effect';
+  else if (clock.systemSyncActive) sync = zh ? '系统同步中' : 'system sync on';
+  else if (clock.systemSync) sync = zh ? '等待系统同步' : 'waiting for system sync';
+  const offset = clock.synchronized
+    ? `${((clock.offsetUs || 0) / 1000).toFixed(2)} ms`
+    : (zh ? '时源未同步' : 'source not in sync');
+  return (
+    <>
+      <p title={`${clock.address}:${clock.port} · ${egress}`}>NTS · {clock.address} · {egress}</p>
+      <p title={clock.systemSyncWarning || undefined}>
+        {sync} · {offset} · {zh ? `${answers} 次应答` : `${answers} answers`}
+      </p>
+    </>
+  );
+}
+
 function OutboundCard({ item, index, zh, runtime, status, stats, onInfo, onDelete, onEdit, onShowChildren }) {
   const { outbound, tag, children, isChild } = item;
   const dialScope = tcpDialScope(outbound);
+  const clock = readClock(runtime);
   const managed = String(outbound?.managed || '').trim();
   const label = `outbound ${tag || index}`;
   return (
@@ -54,11 +78,13 @@ function OutboundCard({ item, index, zh, runtime, status, stats, onInfo, onDelet
         </EntityActions>
       )}
     >
-      <p>
-        {outbound?.protocol || runtime?.type || 'unknown'}
-        {dialScope === 'axpath' ? ' · AXPath' : null}
-        {dialScope && dialScope !== 'axpath' ? ` · ${zh ? 'TCP 竞速' : 'TCP race'} ${tcpRaceSetting(outbound, zh)}` : null}
-      </p>
+      {clock ? <ClockStatus clock={clock} zh={zh} /> : (
+        <p>
+          {outbound?.protocol || runtime?.type || 'unknown'}
+          {dialScope === 'axpath' ? ' · AXPath' : null}
+          {dialScope && dialScope !== 'axpath' ? ` · ${zh ? 'TCP 竞速' : 'TCP race'} ${tcpRaceSetting(outbound, zh)}` : null}
+        </p>
+      )}
     </EntityCard>
   );
 }
@@ -180,7 +206,10 @@ export function NodesPanel({
   const renderOutbound = (item, index) => {
     const { tag, configIndex, outbound } = item;
     const runtime = runtimeByTag.get(tag) || null;
-    const status = statusByTag[tag] || null;
+    const clock = readClock(runtime);
+    const status = clock
+      ? { alive: clock.synchronized, delay: Math.max(1, Math.round((clock.rttUs || 0) / 1000)) }
+      : statusByTag[tag] || null;
     return (
       <OutboundCard
         key={item.key}

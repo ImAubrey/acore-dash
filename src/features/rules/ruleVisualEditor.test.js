@@ -19,10 +19,92 @@ import {
   setBalancerFallbackTag,
   setBalancerSelectorSelected,
   validateRuleEditorValue,
+  validateTCPFirstLength,
   validateTTLMatch,
   valueToText,
   visualTextToAttrs
 } from './ruleVisualEditor.js';
+import { validateIPRangeMatch } from './ipRanges.js';
+
+test('validates inclusive IP ranges while preserving existing IP matcher syntax', () => {
+  for (const value of [
+    '192.168.69.100-192.168.69.200',
+    '!192.168.69.100-192.168.69.200',
+    '::ffff:192.168.69.100-192.168.69.200',
+    '192.168.69.100-::ffff:c0a8:45c8',
+    '2001:db8::1-2001:db8::ffff',
+    '!2001:db8::1-2001:db8::ffff',
+    '192.168.69.0/24',
+    '!192.168.69.0/24',
+    'geoip:cn',
+    'geoip:!cn',
+    'ext:geoip.dat:cn',
+    'ext-ip:geoip.dat:!cn'
+  ]) {
+    assert.equal(validateIPRangeMatch(value), '', value);
+  }
+
+  assert.match(validateIPRangeMatch('192.168.69.200-192.168.69.100'), /start must not/);
+  assert.match(validateIPRangeMatch('192.168.69.100-2001:db8::1'), /same address family/);
+  assert.match(validateIPRangeMatch('192.168.69.100-999.1.1.1'), /two valid IP/);
+  assert.match(validateIPRangeMatch('192.168.69.100-'), /start-end/);
+});
+
+test('applies IP range validation to shared routing and firewall match fields', () => {
+  const valid = {
+    source: ['192.168.69.100-192.168.69.200'],
+    sourceIP: ['!10.0.0.0/8'],
+    ip: ['geoip:cn', '2001:db8::1-2001:db8::ff'],
+    localIP: ['127.0.0.1-127.0.0.10']
+  };
+  assert.equal(validateRuleEditorValue({ ...valid, destination: 'direct' }, 'rule'), '');
+  assert.equal(validateRuleEditorValue({ ...valid, action: 'block' }, 'firewallRule'), '');
+
+  const invalidSource = { source: ['192.168.69.200-192.168.69.100'], destination: 'direct' };
+  assert.match(validateRuleEditorValue(invalidSource, 'rule'), /Source item/);
+  const invalidDestination = { ip: ['10.0.0.1-999.0.0.1'], action: 'block' };
+  assert.match(validateRuleEditorValue(invalidDestination, 'firewallRule'), /Destination IP item/);
+  const invalidLocal = { localIP: ['2001:db8::2-2001:db8::1'], destination: 'direct' };
+  assert.match(validateRuleEditorValue(invalidLocal, 'rule'), /Local IP item/);
+});
+
+test('requires CIDRs when limit or speed groups by a matched prefix', () => {
+  const sourceRange = ['192.168.69.100-192.168.69.200'];
+  assert.match(validateRuleEditorValue({
+    source: sourceRange,
+    action: 'limit',
+    limit: { key: 'srcPrefix' }
+  }, 'firewallRule'), /requires source\/sourceIP CIDRs/);
+  assert.match(validateRuleEditorValue({
+    ip: sourceRange,
+    action: 'speed',
+    speed: { key: 'dstPrefix' }
+  }, 'firewallRule'), /requires destination ip CIDRs/);
+  assert.equal(validateRuleEditorValue({
+    source: sourceRange,
+    action: 'speed',
+    speed: { key: 'srcIp', downloadBps: 1024 }
+  }, 'firewallRule'), '');
+  assert.equal(validateRuleEditorValue({
+    source: ['192.168.69.0/24'],
+    action: 'limit',
+    limit: { key: 'srcPrefix', maxConnections: 10 }
+  }, 'firewallRule'), '');
+});
+
+test('TCP first length uses bounded ranges and TCP-only validation', () => {
+  for (const value of [96, '96-607', '1,96-607,65535']) {
+    assert.equal(validateTCPFirstLength(value, 'tcp'), '');
+    assert.equal(validateRuleEditorValue({ 'tcp-first-length': value, action: 'block' }, 'firewallRule'), '');
+  }
+  for (const value of [null, 0, -1, 65536, 1.5, '', '608-607', '0-607', [], true]) {
+    assert.notEqual(validateTCPFirstLength(value, 'tcp'), '');
+  }
+  assert.notEqual(validateTCPFirstLength(96, 'udp'), '');
+  assert.notEqual(validateRuleEditorValue({action:'trigger', trigger:{dynamicRule:{'tcp-first-length':0}}}, 'firewallRule'), '');
+  const rule = patchRuleText({ 'tcp-first-length': '96-607', destination: 'direct' }, 'ruleTag', 'first');
+  assert.equal(parseRuleEditorJson(formatRuleEditorJson(rule)).value['tcp-first-length'], '96-607');
+});
 
 test('visual text patches retain unknown rule fields and existing list semantics', () => {
   const original = {

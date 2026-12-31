@@ -21,6 +21,7 @@ import { ProtocolDefinitionsCard } from './ProtocolDefinitionsCard';
 import { useProtocolDefinitions } from './ProtocolDefinitionsContext';
 import { findPreviewRuleIndex } from './rulePreviewApi';
 import { RulePreviewWindow } from './RulePreviewWindow';
+import { RuleEntries } from './RuleEntries';
 import { RuleRow } from './RuleRow';
 
 const toText = (value) => String(value || '').trim();
@@ -91,6 +92,7 @@ export function RulesPanel({
   rulesData,
   routing,
   firewall,
+  dynamicRules,
   reloadSection,
   openRulesModal,
   openDeleteConfirm,
@@ -98,7 +100,10 @@ export function RulesPanel({
   reorderRoutingRules,
   reorderFirewallRules,
   toggleFirewallRuleEnabled,
-  discardFirewallDraft
+  discardFirewallDraft,
+  reorderDynamicRules,
+  toggleDynamicRuleEnabled,
+  discardDynamicRulesDraft
 }) {
   const protocols = useProtocolDefinitions();
   const zh = protocols?.uiLanguage?.startsWith('zh');
@@ -212,19 +217,24 @@ export function RulesPanel({
               >
                 {search.entries.length === 0 ? <EmptyState message="No matching routing rules." /> : (
                   <div ref={ruleListRef} className="entity-list">
-                    {search.entries.map(({ item: rule, index }) => (
-                      <RoutingRuleRow
-                        key={`${index}:${rule.ruleTag || ''}`}
-                        rule={rule}
-                        index={index}
-                        sortable={sortable}
-                        orderChange={orderChanges.get(index)}
-                        highlight={search.highlight}
-                        t={t}
-                        onDelete={() => openDeleteConfirm('rule', index)}
-                        onEdit={() => openRulesModal('rule', 'edit', { index })}
-                      />
-                    ))}
+                    <RuleEntries
+                      search={search}
+                      rules={rules}
+                      families={rulesData.dynamicRuleFamilies}
+                      target="routing"
+                      renderRow={(rule, index) => (
+                        <RoutingRuleRow
+                          rule={rule}
+                          index={index}
+                          sortable={sortable}
+                          orderChange={orderChanges.get(index)}
+                          highlight={search.highlight}
+                          t={t}
+                          onDelete={() => openDeleteConfirm('rule', index)}
+                          onEdit={() => openRulesModal('rule', 'edit', { index })}
+                        />
+                      )}
+                    />
                   </div>
                 )}
               </SectionList>
@@ -233,9 +243,20 @@ export function RulesPanel({
 
           {showFirewall ? (
             <div className="rules-firewall-column">
-              <DynamicRulesCard rulesData={rulesData} onAddTrigger={addTrigger} />
+              <DynamicRulesCard
+                section={dynamicRules}
+                rulesData={rulesData}
+                reloadSection={reloadSection}
+                openRulesModal={openRulesModal}
+                openDeleteConfirm={openDeleteConfirm}
+                reorderDynamicRules={reorderDynamicRules}
+                toggleDynamicRuleEnabled={toggleDynamicRuleEnabled}
+                discardDynamicRulesDraft={discardDynamicRulesDraft}
+                onAddTrigger={addTrigger}
+              />
               <FirewallRulesCard
                 section={firewall}
+                families={rulesData.dynamicRuleFamilies}
                 reloadSection={reloadSection}
                 openRulesModal={openRulesModal}
                 openDeleteConfirm={openDeleteConfirm}

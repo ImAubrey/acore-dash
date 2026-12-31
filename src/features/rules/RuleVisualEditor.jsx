@@ -27,11 +27,13 @@ import {
   TCP_CONCURRENT_INHERIT,
   setBalancerFallbackTag,
   setBalancerSelectorSelected,
+  validatePrefixBuckets,
   validateRuleEditorValue,
   valueToText,
   visualTextToAttrs
 } from './ruleVisualEditor';
 import { normalizeBandwidthDirection, normalizeBandwidthEffect, normalizeTriggerKey, normalizeTriggerMetric } from './dynamicRules';
+import { LIMIT_KEY_OPTIONS, SPEED_KEY_OPTIONS, TUPLE_KEY_OPTIONS, resolveLimitKey } from './firewallKeys';
 
 const NETWORK_OPTIONS = [
   { value: 'tcp', label: 'TCP' },
@@ -44,10 +46,9 @@ const NETWORK_OPTIONS = [
 ];
 const PROTOCOL_OPTIONS = [
   'http', 'http1', 'http2', 'tls', 'quic', 'dns', 'dot', 'ssh',
-  'socks4', 'socks5', 'rdp', 'mqtt', 'postgres', 'bittorrent', 'stun',
+  'socks4', 'socks5', 'rdp', 'mqtt', 'mmtls', 'wps-msgcenter', 'postgres', 'bittorrent', 'stun',
   'turn', 'wireguard', 'zerotier', 'ntp', 'ikev2', 'dtls', 'trojan',
-  'utp', 'mtproto', 'fakedns', 'alpn', 'alpn:h2', 'flow:trojan-tls-in-tls',
-  'flow:shadowsocks'
+  'utp', 'mtproto', 'fakedns', 'alpn', 'alpn:h2'
 ].map((value) => ({ value, label: value })).concat([
   { value: 'ech:present', label: 'ech:present (ECH extension; may be GREASE)' },
   { value: '!ech:present', label: '!ech:present (No observed valid ECH extension)' },
@@ -55,16 +56,24 @@ const PROTOCOL_OPTIONS = [
   { value: 'unknown', label: 'unknown (Empty protocol at evaluation)' },
   { value: '!unknown', label: '!unknown (Non-empty protocol)' }
 ]);
+// Found by following a connection, which only the firewall does.
+const FLOW_PROTOCOL_OPTIONS = ['flow:trojan-tls-in-tls', 'flow:shadowsocks', 'flow:bittorrent-mse']
+  .map((value) => ({ value, label: `${value} (Firewall flow)` }));
+const IP_LIST = {
+  placeholder: '192.168.69.100-192.168.69.200',
+  hint: 'One IP, CIDR, geoip/ext reference, reverse match, or inclusive start-end range per row.'
+};
 const MATCH_FIELD_DEFINITIONS = [
-  { key: 'source', label: 'Source (alias)', kind: 'array' },
-  { key: 'sourceIP', label: 'Source IP', kind: 'array' },
-  { key: 'ip', label: 'Destination IP', kind: 'array' },
+  { key: 'source', label: 'Source (alias)', kind: 'array', ...IP_LIST },
+  { key: 'sourceIP', label: 'Source IP', kind: 'array', ...IP_LIST },
+  { key: 'ip', label: 'Destination IP', kind: 'array', ...IP_LIST },
   { key: 'domain', label: 'Domain', kind: 'array' },
   { key: 'network', label: 'Network', kind: 'select', options: NETWORK_OPTIONS },
+  { key: 'tcp-first-length', label: 'TCP first payload bytes (eBPF only)', kind: 'text', placeholder: '96-607 or 96,128-512' },
   { key: 'ttl', label: 'TTL / Hop Limit', kind: 'text', placeholder: '64 or 1-64' },
   { key: 'port', label: 'Port', kind: 'text', placeholder: '53,443,1000-2000' },
   { key: 'sourcePort', label: 'Source port', kind: 'text', placeholder: '53,443,1000-2000' },
-  { key: 'localIP', label: 'Local IP', kind: 'array' },
+  { key: 'localIP', label: 'Local IP', kind: 'array', ...IP_LIST },
   { key: 'localPort', label: 'Local port', kind: 'text', placeholder: '53,443,1000-2000' },
   { key: 'vlessRoute', label: 'VLESS route match', kind: 'text', placeholder: '1-128' },
   { key: 'protocol', label: 'Protocol', kind: 'choices', options: PROTOCOL_OPTIONS },
@@ -74,24 +83,7 @@ const MATCH_FIELD_DEFINITIONS = [
   { key: 'requireRuleTag', label: 'Required rule tag', kind: 'array' },
   { key: 'attrs', label: 'HTTP attributes', kind: 'attrs' }
 ];
-const TRIGGER_KEY_OPTIONS = [
-  { value: 'ruleWide', label: 'Whole rule (legacy)' },
-  { value: 'srcIp', label: 'Source IP' },
-  { value: 'srcPort', label: 'Source port' },
-  { value: 'srcIpSrcPort', label: 'Source IP + source port' },
-  { value: 'dstIp', label: 'Destination IP' },
-  { value: 'srcIpDstIp', label: 'Source IP + destination IP' },
-  { value: 'srcPortDstIp', label: 'Source port + destination IP' },
-  { value: 'srcIpSrcPortDstIp', label: 'Source IP + source port + destination IP' },
-  { value: 'dstPort', label: 'Destination port' },
-  { value: 'srcIpDstPort', label: 'Source IP + destination port' },
-  { value: 'srcPortDstPort', label: 'Source port + destination port' },
-  { value: 'srcIpSrcPortDstPort', label: 'Source IP + source port + destination port' },
-  { value: 'dstIpDstPort', label: 'Destination IP + destination port' },
-  { value: 'srcIpDstIpDstPort', label: 'Source IP + destination IP + destination port' },
-  { value: 'srcPortDstIpDstPort', label: 'Source port + destination IP + destination port' },
-  { value: 'srcIpSrcPortDstIpDstPort', label: 'Full four-tuple' }
-];
+const TRIGGER_KEY_OPTIONS = [{ value: 'ruleWide', label: 'Whole rule (legacy)' }, ...TUPLE_KEY_OPTIONS];
 const FLOW_TRIGGER_KEY_OPTION = { value: 'flow', label: 'Per flow' };
 
 function TextField({ label, value, onChange, disabled, placeholder = '' }) {
@@ -112,7 +104,7 @@ function NumberField({ label, value, onChange, disabled, min = 0 }) {
   );
 }
 
-function ArrayListField({ label, value, onChange, disabled }) {
+function ArrayListField({ label, value, onChange, disabled, placeholder, hint = 'Edit one list item per row.' }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState([]);
   const items = normalizeRuleListValue(value);
@@ -147,7 +139,7 @@ function ArrayListField({ label, value, onChange, disabled }) {
         <Dialog
           nested
           title={label}
-          description="Edit one list item per row. Changes apply only after Save."
+          description={`${hint} Changes apply only after Save.`}
           dismissible
           closeDisabled={disabled}
           onClose={closeEditor}
@@ -166,6 +158,7 @@ function ArrayListField({ label, value, onChange, disabled }) {
                 <input
                   autoFocus={index === 0}
                   value={item}
+                  placeholder={placeholder}
                   disabled={disabled}
                   aria-label={`${label} item ${index + 1}`}
                   onChange={(event) => updateItem(index, event.target.value)}
@@ -295,13 +288,13 @@ function isVisualFieldSet(value, key) {
   return value[key] !== undefined && value[key] !== null && String(value[key]).trim() !== '';
 }
 
-function MatchFields({ value, onChange, disabled }) {
+function MatchFields({ value, onChange, disabled, isFirewall }) {
   const [addedFields, setAddedFields] = useState(() => new Set());
   const [addOpen, setAddOpen] = useState(false);
   const protocols = useProtocolDefinitions();
-  const matchFieldDefinitions = MATCH_FIELD_DEFINITIONS.map(field => (
-    field.key === 'protocol' ? { ...field, options: protocolOptions(protocols?.snapshot, PROTOCOL_OPTIONS) } : field
-  ));
+  const matchFieldDefinitions = MATCH_FIELD_DEFINITIONS.map((field) => (field.key === 'protocol'
+    ? { ...field, options: protocolOptions(protocols?.snapshot, isFirewall ? [...field.options, ...FLOW_PROTOCOL_OPTIONS] : field.options) }
+    : field));
   const activeDefinitions = matchFieldDefinitions.filter(
     (definition) => isVisualFieldSet(value, definition.key) || addedFields.has(definition.key)
   );
@@ -347,7 +340,7 @@ function MatchFields({ value, onChange, disabled }) {
         return (
           <div className="rule-visual-optional-field" key={field}>
             {definition.kind === 'array' ? (
-              <ArrayListField label={definition.label} value={value[field]} disabled={disabled} onChange={(items) => updateField(definition, items)} />
+              <ArrayListField label={definition.label} value={value[field]} placeholder={definition.placeholder} hint={definition.hint} disabled={disabled} onChange={(items) => updateField(definition, items)} />
             ) : definition.kind === 'select' ? (
               <SelectField label={definition.label} value={valueToText(value[field])} disabled={disabled} onChange={(item) => updateField(definition, item)} options={definition.options} />
             ) : definition.kind === 'choices' ? (
@@ -403,6 +396,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
   const triggerKeyOption = triggerKeyOptions.find((item) => item.value.toLowerCase() === triggerKey)?.value;
   const dynamicRule = isRecord(trigger.dynamicRule) ? trigger.dynamicRule : {};
   const hasDynamicRule = isRecord(trigger.dynamicRule);
+  const bucketError = action === 'limit' || action === 'speed' ? validatePrefixBuckets(value, action) : '';
   const updateAction = (nextAction) => onChange(patchRuleValue(value, 'action', nextAction));
   const updateNested = (key, field, nextValue) => onChange(patchRuleNested(value, key, field, nextValue));
   const updateTriggerDuration = (field, counterpart, nextValue) => {
@@ -460,15 +454,7 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
       </label>
       {action === 'limit' ? (
         <div className="form-grid">
-          <SelectField label="Count by" value={valueToText(limit.key ?? limit.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('limit', 'key', item)} options={[
-            { value: 'srcIp', label: 'Source IP' },
-            { value: 'dstIp', label: 'Destination IP' },
-            { value: 'srcDstIp', label: 'Source + destination IP' },
-            { value: 'srcPrefix', label: 'Source prefix' },
-            { value: 'dstPrefix', label: 'Destination prefix' },
-            { value: 'dstDomain', label: 'Destination domain' },
-            { value: 'srcIpDstDomain', label: 'Source IP + destination domain' }
-          ]} />
+          <SelectField label="Count by" value={resolveLimitKey(limit.key ?? limit.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('limit', 'key', item)} options={LIMIT_KEY_OPTIONS} />
           <SelectField label="Mode" value={valueToText(limit.mode)} disabled={disabled} onChange={(item) => updateNested('limit', 'mode', item)} options={[
             { value: 'activeConnections', label: 'Active connections' },
             { value: 'newConnections', label: 'New connections in a window' }
@@ -485,18 +471,13 @@ function FirewallOptions({ value, onChange, disabled, onValidationChange, uiLang
       ) : null}
       {action === 'speed' ? (
         <div className="form-grid">
-          <SelectField label="Count by" value={valueToText(speed.key ?? speed.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('speed', 'key', item)} options={[
-            { value: 'srcIp', label: 'Source IP' },
-            { value: 'dstIp', label: 'Destination IP' },
-            { value: 'srcDstIp', label: 'Source + destination IP' },
-            { value: 'srcPrefix', label: 'Source prefix' },
-            { value: 'dstPrefix', label: 'Destination prefix' }
-          ]} />
+          <SelectField label="Count by" value={resolveLimitKey(speed.key ?? speed.countBy ?? 'srcIp')} disabled={disabled} onChange={(item) => updateNested('speed', 'key', item)} options={SPEED_KEY_OPTIONS} />
           <NumberField label="Upload Bps" value={speed.uploadBps} disabled={disabled} onChange={(item) => updateNested('speed', 'uploadBps', item)} />
           <NumberField label="Download Bps" value={speed.downloadBps} disabled={disabled} onChange={(item) => updateNested('speed', 'downloadBps', item)} />
           <NumberField label="Burst bytes" value={speed.burstBytes} disabled={disabled} onChange={(item) => updateNested('speed', 'burstBytes', item)} />
         </div>
       ) : null}
+      {bucketError ? <p className="rule-warning" role="alert">{bucketError}</p> : null}
       {action === 'trigger' ? (
         <div className="form-stack">
           <div className="form-grid">
@@ -779,7 +760,7 @@ export function RuleVisualEditor({ target, value, sourceText, onChange, onValida
                 </label>
               ) : null}
               <TextField label="Rule tag" value={valueToText(rule.ruleTag)} disabled={disabled} onChange={(text) => update(patchRuleText(rule, 'ruleTag', text))} />
-              <MatchFields value={rule} onChange={update} disabled={disabled} />
+              <MatchFields value={rule} onChange={update} disabled={disabled} isFirewall={isFirewall} />
             </section>
             {isFirewall ? <FirewallOptions value={rule} onChange={update} disabled={disabled} onValidationChange={onValidationChange} uiLanguage={uiLanguage} /> : (
             <section className="form-group">

@@ -82,6 +82,9 @@ export const ItemEditorDialog = memo(function ItemEditorDialog({ editor, section
   let description = editing
     ? `Update this ${title} and choose where to place it. JSON5 remains available under Advanced.`
     : 'Complete the visual form, then choose where to insert it. JSON5 remains available under Advanced.';
+  if (target === 'dynamicRule') {
+    description = 'What triggers it, the rule it switches on and for how long. "current-source-ip" and the like in the rule stand for the values of the triggering connection.';
+  }
   if (target === 'inbound') {
     description = zh ? '嗅探设置与下方 JSON5 同步。' : 'Sniffing settings stay in sync with the JSON5 below.';
   }

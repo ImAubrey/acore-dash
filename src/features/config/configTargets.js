@@ -10,9 +10,12 @@ import {
   getSubscriptionUrlDisplay,
   normalizeRuleDestination
 } from '../../dashboardShared';
+import { DYNAMIC_RULE_TEMPLATE } from '../rules/dynamicRuleEntries.js';
 import {
+  validateDynamicRule,
   validateFirewallRule,
   validateInbound,
+  validateOutbound,
   validateRoutingRule,
   validateSubscription,
   validateSubscriptionDatabase
@@ -54,13 +57,23 @@ export const CONFIG_TARGETS = {
     describe: (rule, index) => getFirewallRuleTitle(rule, index, { numberedFallback: false }),
     validate: validateFirewallRule
   },
+  dynamicRule: {
+    section: 'dynamicRules',
+    field: 'rules',
+    name: 'Dynamic rule',
+    title: 'dynamic rule',
+    template: DYNAMIC_RULE_TEMPLATE,
+    describe: (rule) => toText(rule?.ruleTag),
+    validate: validateDynamicRule
+  },
   outbound: {
     section: 'outbounds',
     field: 'outbounds',
     name: 'Outbound',
     title: 'outbound',
     template: OUTBOUND_TEMPLATE,
-    describe: (outbound) => toText(outbound?.tag)
+    describe: (outbound) => toText(outbound?.tag),
+    validate: validateOutbound
   },
   inbound: {
     section: 'inbounds',

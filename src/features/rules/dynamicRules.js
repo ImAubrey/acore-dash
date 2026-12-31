@@ -1,8 +1,8 @@
-const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+export const isRecord = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
-const toText = (value) => String(value ?? '').trim();
+export const toText = (value) => String(value ?? '').trim();
 
-const firstText = (...values) => {
+export const firstText = (...values) => {
   for (const value of values) {
     const text = toText(value);
     if (text) return text;
@@ -10,7 +10,7 @@ const firstText = (...values) => {
   return '';
 };
 
-const toPositiveInteger = (value) => {
+export const toPositiveInteger = (value) => {
   if (value === undefined || value === null || value === '') return null;
   const number = Number(value);
   if (!Number.isInteger(number) || number <= 0) return null;
@@ -19,7 +19,7 @@ const toPositiveInteger = (value) => {
 
 const isNonNegativeInteger = (value) => Number.isInteger(value) && value >= 0;
 
-const durationMillis = (value) => {
+export const durationMillis = (value) => {
   const match = /^([1-9][0-9]*)(ms|s|m|h|d)$/.exec(toText(value));
   if (!match) return null;
   const factors = { ms: 1, s: 1000, m: 60000, h: 3600000, d: 86400000 };
@@ -52,6 +52,11 @@ export const normalizeTriggerKey = (value) => {
   if (['', 'rule', 'global'].includes(key)) return 'rulewide';
   if (key === 'fourtuple' || key === '4tuple') return 'srcipsrcportdstipdstport';
   return key.replaceAll('source', 'src').replaceAll('destination', 'dst');
+};
+
+export const toCount = (value) => {
+  const number = Number(value);
+  return Number.isInteger(number) && number > 0 ? number : 0;
 };
 
 const pluralize = (value, unit) => `${value} ${unit}${value === 1 ? '' : 's'}`;
@@ -93,6 +98,54 @@ export const getDynamicRuleTarget = (value) => {
   return balancer ? `balancer:${balancer}` : '';
 };
 
+// An active rule is either one that a firewall trigger switched on, or an
+// instance of an entry of the config's dynamicRules, which has this source.
+const INSTANCE_SOURCE = 'dynamicRules';
+
+export const isDynamicRuleInstance = (item) => isRecord(item) && toText(item.source) === INSTANCE_SOURCE;
+
+/** The values of the triggering connection that an instance is bound to. */
+export const normalizeDynamicRuleBindings = (value) => {
+  const entries = Array.isArray(value)
+    ? value.filter(isRecord).map((item) => [item.field, item.value])
+    : Object.entries(isRecord(value) ? value : {});
+  return entries
+    .map(([field, bound]) => ({ field: toText(field), value: toText(bound) }))
+    .filter((binding) => binding.field);
+};
+
+/**
+ * Reads "<duration>", "follow-flow" (also followFlow, flow) or
+ * "follow-flow+<duration>". Returns null for anything else.
+ */
+export const parseKeepTime = (value) => {
+  const text = toText(value);
+  const plus = text.indexOf('+');
+  const head = (plus < 0 ? text : text.slice(0, plus)).toLowerCase().replace(/[-_\s]/g, '');
+  if (head === 'followflow' || head === 'flow') {
+    const linger = plus < 0 ? 0 : durationMillis(text.slice(plus + 1));
+    return linger === null ? null : { followFlow: true, durationMs: linger };
+  }
+  const duration = durationMillis(text);
+  return duration === null ? null : { followFlow: false, durationMs: duration };
+};
+
+const readInstance = (item) => {
+  const keepTime = firstText(item.keepTime);
+  return {
+    source: INSTANCE_SOURCE,
+    target: firstText(item.target).toLowerCase(),
+    outboundTag: firstText(item.outboundTag),
+    balancerTag: firstText(item.balancerTag),
+    action: firstText(item.action).toLowerCase(),
+    bindings: normalizeDynamicRuleBindings(item.bindings),
+    keepTime,
+    followFlow: parseKeepTime(keepTime)?.followFlow ?? false,
+    flows: toCount(item.flows),
+    hits: toCount(item.hits)
+  };
+};
+
 export const normalizeDynamicRules = (value) => {
   if (!Array.isArray(value)) return [];
   return value.filter(isRecord).map((item, index) => {
@@ -111,7 +164,8 @@ export const normalizeDynamicRules = (value) => {
       expiresAt: firstText(item.expiresAt),
       target: getDynamicRuleTarget({ ...item, rule }),
       rule,
-      raw: item.raw ?? item
+      raw: item.raw ?? item,
+      ...(isDynamicRuleInstance(item) ? readInstance(item) : {})
     };
   });
 };
@@ -208,6 +262,25 @@ export const getRemainingTtl = (expiresAt, now = Date.now()) => {
     remainingMs,
     expired: false
   };
+};
+
+/**
+ * How long an active rule stays: held by its open connections, lingering
+ * after the last one, or counting down. The countdown starts from the time
+ * left when the snapshot arrived, so the two clocks may differ.
+ */
+export const getDynamicRuleLifetime = (item, { now = Date.now(), snapshotAt = 0 } = {}) => {
+  const { expiresAt, flows, followFlow } = item;
+  const remainingMs = Number(item.remainingMs);
+  const expiry = expiresAt && snapshotAt > 0 && remainingMs >= 0 ? snapshotAt + remainingMs : expiresAt;
+  if (followFlow && (flows > 0 || !expiry)) {
+    return { state: 'held', label: `Held · ${pluralize(flows, 'flow')}`, expired: false, remainingMs: null };
+  }
+  const ttl = getRemainingTtl(expiry, now);
+  if (ttl.expired) return { state: 'expired', ...ttl };
+  return followFlow
+    ? { state: 'linger', ...ttl, label: `Linger · ${ttl.label}` }
+    : { state: 'timed', ...ttl };
 };
 
 export const formatTriggerDuration = (trigger, prefix = 'block') => {

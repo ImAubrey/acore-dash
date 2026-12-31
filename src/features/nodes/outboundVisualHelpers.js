@@ -5,6 +5,7 @@ export const OUTBOUND_PROTOCOLS = [
   'blackhole',
   'block',
   'dns',
+  'ntp',
   'socks',
   'http',
   'vmess',
@@ -128,6 +129,8 @@ export const tcpDialError = (outbound, zh) => {
   return '';
 };
 
+const NTP_DEFAULTS = { address: '162.159.200.1', port: 4460, systemSync: false };
+
 export const PROTOCOL_FIELD_GROUPS = {
   blackhole: [{
     title: 'Response',
@@ -161,6 +164,14 @@ export const PROTOCOL_FIELD_GROUPS = {
       { path: ['settings', 'fragment', 'length'], label: 'Fragment length', placeholder: '100-200' },
       { path: ['settings', 'fragment', 'interval'], label: 'Fragment interval (ms)', placeholder: '10-20' },
       { path: ['settings', 'fragment', 'maxSplit'], label: 'Maximum splits', placeholder: '2-4' }
+    ]
+  }],
+  ntp: [{
+    title: 'NTP over NTS',
+    fields: [
+      { path: ['settings', 'address'], label: 'IPv4 address', placeholder: NTP_DEFAULTS.address },
+      { path: ['settings', 'port'], label: 'NTS key exchange port', type: 'integer', min: 1, max: 65535, placeholder: String(NTP_DEFAULTS.port) },
+      { path: ['settings', 'systemSync'], label: 'Set the system clock', type: 'boolean' }
     ]
   }],
   dns: [{
@@ -344,8 +355,9 @@ export const STREAM_FIELD_GROUPS = [
         path: ['streamSettings', 'network'],
         label: 'Network',
         type: 'select',
-        options: ['tcp', 'kcp', 'ws', 'http', 'httpupgrade', 'grpc', 'xhttp', 'quic', 'hysteria', 'axpath']
+        options: ['raw', 'tcp', 'kcp', 'ws', 'http', 'httpupgrade', 'grpc', 'xhttp', 'quic', 'hysteria']
       },
+      { path: ['streamSettings', 'axpath'], label: 'AXPath', type: 'boolean' },
       { path: ['streamSettings', 'security'], label: 'Security', type: 'select', options: ['none', 'tls', 'reality'] },
       { path: ['streamSettings', 'tlsSettings', 'serverName'], label: 'TLS server name' },
       { path: ['streamSettings', 'tlsSettings', 'allowInsecure'], label: 'Allow insecure TLS', type: 'boolean' },
@@ -367,7 +379,16 @@ export const STREAM_FIELD_GROUPS = [
       { path: ['streamSettings', 'httpSettings', 'path'], label: 'HTTP path' },
       { path: ['streamSettings', 'grpcSettings', 'serviceName'], label: 'gRPC service name' },
       { path: ['streamSettings', 'grpcSettings', 'multiMode'], label: 'gRPC multi mode', type: 'boolean' },
-      { path: ['streamSettings', 'axpathSettings', 'subflows'], label: 'AXPath subflows', type: 'integer', min: 1 },
+      { path: ['streamSettings', 'httpupgradeSettings', 'path'], label: 'HTTP Upgrade path' },
+      { path: ['streamSettings', 'httpupgradeSettings', 'host'], label: 'HTTP Upgrade Host' },
+      { path: ['streamSettings', 'axpathSettings', 'subflows'], label: 'AXPath subflows per address family', type: 'integer', min: 1, max: 16 },
+      { path: ['streamSettings', 'axpathSettings', 'psk'], label: 'AXPath PSK', type: 'password' },
+      {
+        path: ['streamSettings', 'axpathSettings', 'serverGroup'],
+        label: 'AXPath server group (JSON5)',
+        type: 'object',
+        placeholder: '{ members: [{ address: "192.0.2.10", port: 443 }] }'
+      },
       { path: ['streamSettings', 'axpathSettings', 'reconnect'], label: 'AXPath reconnect', type: 'boolean' }
     ]
   },
@@ -383,6 +404,17 @@ export const STREAM_FIELD_GROUPS = [
     ]
   }
 ];
+
+// What an NTP outbound can use of the transport: how its packets leave.
+const NTP_SOCKET_FIELDS = ['interface', 'mark', 'dialerProxy'];
+
+/** The transport fields that apply to a protocol. */
+export const getStreamFieldGroups = (protocol) => (protocol === 'ntp'
+  ? STREAM_FIELD_GROUPS.slice(-1).map((group) => ({
+    ...group,
+    fields: group.fields.filter((field) => NTP_SOCKET_FIELDS.includes(field.path.at(-1)))
+  }))
+  : STREAM_FIELD_GROUPS);
 
 const FORBIDDEN_PATH_KEYS = new Set(['__proto__', 'prototype', 'constructor']);
 
@@ -450,9 +482,12 @@ export const setPathValue = (source, path, value) => {
   return root;
 };
 
+/** What a control was given as the value to store; undefined takes the field out. */
 export const coerceOutboundFieldValue = (rawValue, type = 'text') => {
+  if (rawValue === undefined) return undefined;
   if (type === 'boolean') return Boolean(rawValue);
-  if (rawValue === '' || rawValue === null || rawValue === undefined) return undefined;
+  if (rawValue === '' || rawValue === null) return undefined;
+  if (type === 'object') return rawValue;
   if (type === 'integer') {
     const value = Number(rawValue);
     return Number.isInteger(value) ? value : undefined;
@@ -477,11 +512,67 @@ export const formatOutboundFieldValue = (value, type = 'text') => {
   return String(value);
 };
 
+// AXPath used to be a network of its own; now it is a switch beside the network
+// that carries it. Touching the switch moves an old outbound to the new form.
+const usesAXPathNetwork = (outbound, field) => (
+  field.path.join('.') === 'streamSettings.axpath' && outbound?.streamSettings?.network === 'axpath'
+);
+
+export const getOutboundFieldValue = (outbound, field) => (
+  usesAXPathNetwork(outbound, field) ? true : getPathValue(outbound, field.path)
+);
+
 export const updateOutboundField = (outbound, field, rawValue) => setPathValue(
-  outbound,
+  usesAXPathNetwork(outbound, field) ? setPathValue(outbound, ['streamSettings', 'network'], 'raw') : outbound,
   field.path,
   coerceOutboundFieldValue(rawValue, field.type)
 );
+
+/** Changes the protocol. To and from NTP nothing of the settings can be kept. */
+export const changeOutboundProtocol = (outbound, protocol) => {
+  if (protocol === outbound?.protocol) return outbound;
+  if (protocol === 'ntp') {
+    const { mux: _mux, proxySettings: _proxySettings, streamSettings, ...rest } = outbound;
+    const sockopt = Object.entries(streamSettings?.sockopt || {}).filter(([key]) => NTP_SOCKET_FIELDS.includes(key));
+    return {
+      ...rest,
+      protocol,
+      settings: { ...NTP_DEFAULTS },
+      ...(sockopt.length > 0 ? { streamSettings: { sockopt: Object.fromEntries(sockopt) } } : {})
+    };
+  }
+  const next = setPathValue(outbound, ['protocol'], protocol || undefined);
+  return outbound?.protocol === 'ntp' ? { ...next, settings: {} } : next;
+};
+
+const isUnicastIPv4 = (value) => {
+  const octets = String(value || '').split('.');
+  if (octets.length !== 4 || !octets.every((octet) => /^(0|[1-9]\d{0,2})$/.test(octet) && Number(octet) <= 255)) return false;
+  const [first, second] = octets.map(Number);
+  const isMulticast = first >= 224 && first < 240;
+  const isLinkLocal = first === 169 && second === 254;
+  return !isMulticast && !isLinkLocal && !['0.0.0.0', '255.255.255.255'].includes(value);
+};
+
+/** Checks every NTP outbound of the list; only one of them may set the system clock. */
+export const validateTimeOutbounds = (outbounds) => {
+  const owners = [];
+  for (const outbound of outbounds) {
+    if (String(outbound?.protocol || '').toLowerCase() !== 'ntp') continue;
+    const { address, port, allowClients, systemSync } = outbound.settings || {};
+    // Without a source it hands out the time of this machine.
+    if (!address && allowClients && !systemSync) continue;
+    if (!isUnicastIPv4(address)) return 'The NTP source must be a fixed IPv4 unicast address.';
+    if (port != null && !(Number.isInteger(port) && port >= 1 && port <= 65535)) {
+      return 'The NTS key exchange port must be between 1 and 65535.';
+    }
+    if (systemSync !== true) continue;
+    // Every entry of sendThrough runs as an outbound of its own.
+    const paths = Array.isArray(outbound.sendThrough) ? outbound.sendThrough.map((path) => path?.tag) : [];
+    owners.push(...new Set([outbound.tag, ...paths].filter(Boolean)));
+  }
+  return owners.length > 1 ? `Only one NTP outbound may set the system clock, not ${owners.join(', ')}.` : '';
+};
 
 export const updateOutboundArrayItem = (outbound, arrayPath, index, itemPath, value) => {
   const current = getPathValue(outbound, arrayPath);
